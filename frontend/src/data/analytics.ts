@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { BRANCHES, type Bill } from './mock'
+import { OWN_OUTLET, BRANCHES, type Bill } from './mock'
 import { cashIn, inMonth, useEntries, type DayEntry, type PayoutType } from './entries'
 import { groupOf, ledgerKey, reportOf, sides, useCustomLedgers, useManualVouchers, type CustomLedger, type ManualVoucher } from './ledgerStore'
 import { imprestLedger } from './books'
@@ -260,7 +260,7 @@ export function useReportData() {
   const d = useMemo<Data>(() => ({ entries, manual, custom, bills }), [entries, manual, custom, bills])
   const months = useMemo(() => monthsWithData(d), [d])
   const [picked, setMonth] = useState<string | null>(null)
-  const [branch, setBranch] = useState('')
+  const [branch, setBranch] = useState(OWN_OUTLET ?? '')
   // Until someone picks, show the latest month that has figures.
   const month = picked ?? months[0] ?? ''
   const scope: Scope = { month: month || undefined, branch: branch || undefined }

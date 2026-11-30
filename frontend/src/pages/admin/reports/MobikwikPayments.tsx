@@ -6,7 +6,7 @@ import { useApp } from '../../../context/AppContext'
 import { useAuth } from '../../../context/AuthContext'
 import { monthName, useReportData } from '../../../data/analytics'
 import { inMonth, niceDate } from '../../../data/entries'
-import { BRANCHES, branchName, inr } from '../../../data/mock'
+import { BRANCHES, OWN_OUTLET, branchName, inr } from '../../../data/mock'
 import { payDays, saveSplit, saveSplits, usePaySplits, type PayDay } from '../../../data/settlements'
 import { readMobikwikFile } from '../../../lib/readMobikwik'
 import { recordUpload } from '../../../data/uploads'
@@ -134,6 +134,7 @@ export default function MobikwikPayments() {
     const r = await readMobikwikFile(file).finally(() => setReading(false))
     if (fileInput.current) fileInput.current.value = ''
     if (!r.ok) return setNote({ ok: false, text: r.reason })
+    if (OWN_OUTLET && [...r.days, ...(r.payouts ?? [])].some((d) => d.branch !== OWN_OUTLET)) return setNote({ ok: false, text: 'This report covers other outlets too. Ask the Central Kitchen to upload it.' })
     const now = new Date().toISOString(), by = auth.email ?? 'Demo user'
     saveSplits(r.days.map((d) => ({ branch: d.branch, date: d.date, upi: d.upi, card: d.card, report: d.total, payments: d.payments, file: file.name, addedBy: by, addedAt: now })))
     const all = r2(r.days.reduce((t, d) => t + d.total, 0))

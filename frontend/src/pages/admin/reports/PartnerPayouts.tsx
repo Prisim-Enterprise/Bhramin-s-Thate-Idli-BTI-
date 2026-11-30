@@ -5,7 +5,7 @@ import { EmptyReport, ReportHeader, ScopePicker, Tile, downloadCsv, money } from
 import { Badge } from '../../../components/ui'
 import { monthName, useReportData } from '../../../data/analytics'
 import { niceDate } from '../../../data/entries'
-import { BRANCHES, branchName, inr } from '../../../data/mock'
+import { BRANCHES, OWN_OUTLET, branchName, inr } from '../../../data/mock'
 import { useBankLines } from '../../../data/banking'
 import {
   DEDUCTION_KINDS, PARTNERS, PAYER, TOLERANCE, addDays, partnerName, statementRow, usePartnerTerms, useSettlements, weekStart,
@@ -204,7 +204,7 @@ export default function PartnerPayouts({ partner }: { partner: Exclude<PartnerId
                   </tr>
                 )
               })}
-              {!monthCredits.length && <tr><td colSpan={5} className="!py-6 text-center text-slate-500">No {P} credits in the bank statements uploaded for {label}.</td></tr>}
+              {!monthCredits.length && <tr><td colSpan={5} className="!py-6 text-center text-slate-500">{OWN_OUTLET ? 'Bank statements are kept by the Central Kitchen.' : <>No {P} credits in the bank statements uploaded for {label}.</>}</td></tr>}
             </tbody>
           </table>
         </div>

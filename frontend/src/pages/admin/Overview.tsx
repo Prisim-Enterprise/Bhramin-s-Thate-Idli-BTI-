@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import {
   ArrowDownWideNarrow, ArrowRight, ArrowUpWideNarrow, BarChart3, Banknote, CalendarDays, Check, CheckCircle2, Download, FileWarning,
-  Globe, List, ReceiptText, ScanLine, Store, Wallet, WifiOff, type LucideIcon,
+  ClipboardList, Globe, List, ReceiptText, ScanLine, Store, Wallet, WifiOff, type LucideIcon,
 } from 'lucide-react'
 import { downloadCsv } from '../../components/report'
 import { useApp } from '../../context/AppContext'
@@ -11,6 +11,7 @@ import { BRANCHES, branchName, inr } from '../../data/mock'
 import { billTotal, cashIn, niceDate, useEntries, type DayEntry } from '../../data/entries'
 import { FOOD_COST_TARGET, profitLoss, purchases, useReportData } from '../../data/analytics'
 import { billSums } from '../../data/billStore'
+import { useCentreKitchen } from '../../data/kitchen'
 
 // Sales figures for a set of day entries. Online = Swiggy, Zomato and Rapido orders; offline = counter (cash, UPI, cards).
 function stats(list: DayEntry[]) {
@@ -38,14 +39,16 @@ function StatCard({ icon: Icon, title, value, note }: { icon: LucideIcon; title:
 }
 
 export default function Overview() {
-  const { can } = useApp()
+  // The Central Kitchen sees every outlet; an outlet login sees only itself. Each section needs its own permission.
+  const { can, outlet: own } = useApp()
+  const ck = useCentreKitchen()
   const entries = useEntries()
   const R = useReportData()
   const outlets = BRANCHES.filter((b) => b.id !== 'CK')
 
   // Pickers: outlet, and a day or a whole month. Starts on the latest day that has figures.
   const days = useMemo(() => [...new Set(entries.map((e) => e.date))].sort().reverse(), [entries])
-  const [outlet, setOutlet] = useState('')
+  const [outlet, setOutlet] = useState(own ?? '')
   const [mode, setMode] = useState<'day' | 'month'>('day')
   const [pickedDay, setDay] = useState<string | null>(null)
   const day = pickedDay ?? days[0] ?? new Date().toLocaleDateString('en-CA')
@@ -65,7 +68,12 @@ export default function Overview() {
     .filter((x) => !outlet || x.b.id === outlet)
   const reporting = perOutlet.filter((x) => x.s.days)
   const ranked = [...reporting].sort((a, b) => (order === 'top' ? b.s[metric] - a.s[metric] : a.s[metric] - b.s[metric]))
-  const missing = mode === 'day' && !outlet ? outlets.filter((o) => !entries.some((e) => e.date === day && e.branch === o.id)) : []
+  // One outlet has nothing to be ranked against: show its last 14 days instead.
+  const trend = own ? [...new Set(entries.filter((e) => e.branch === own && e.date <= (mode === 'day' ? day : month + '-31')).map((e) => e.date))].sort().slice(-14)
+    .map((d) => ({ name: shortDate(d), v: stats(entries.filter((e) => e.branch === own && e.date === d))[metric] })) : []
+  const chart = own ? trend : ranked.map(({ b, s: x }) => ({ name: b.name, v: x[metric] }))
+  const indentsWaiting = ck.indents.filter((i) => (i.status === 'open' || i.status === 'part') && (!outlet || outlet === 'CK' || i.branch === outlet))
+  const missing = mode === 'day' && (!outlet || own) ? outlets.filter((o) => !entries.some((e) => e.date === day && e.branch === o.id)) : []
 
   // Money side for the same month (bills and imprest payouts), and what needs doing.
   const scope = { month, branch: outlet || undefined }
@@ -79,30 +87,30 @@ export default function Overview() {
     .sort((a, b) => b.when.localeCompare(a.when)).slice(0, 5)
   const todos = [
     can('ocr') && allPur.waiting > 0 && { icon: ScanLine, to: '/admin/accounting/bills', title: `${allPur.waiting} bill(s) waiting in the OCR Bill Inbox`, text: 'Check them and post to Account Books so they count in the reports.' },
-    missing.length > 0 && can('accounts') && { icon: FileWarning, to: '/admin/accounting/sales', title: `${missing.length} outlet(s) have no Imprest Book for ${shortDate(day)}`, text: missing.map((m) => m.name).join(', ') },
-    pl.foodPct != null && pl.foodPct > FOOD_COST_TARGET && { icon: ReceiptText, to: '/admin/accounting/costing', title: `Food cost is ${pl.foodPct.toFixed(1)}% in ${monthLabel(month)}`, text: `Above the ${FOOD_COST_TARGET}% target. See which ingredients and outlets push it up.` },
+    missing.length > 0 && can('sales') && can('accounts') && { icon: FileWarning, to: '/admin/accounting/sales', title: `${missing.length} outlet(s) have no Imprest Book for ${shortDate(day)}`, text: missing.map((m) => m.name).join(', ') },
+    can('accounts') && pl.foodPct != null && pl.foodPct > FOOD_COST_TARGET && { icon: ReceiptText, to: '/admin/accounting/costing', title: `Food cost is ${pl.foodPct.toFixed(1)}% in ${monthLabel(month)}`, text: `Above the ${FOOD_COST_TARGET}% target. See which ingredients and outlets push it up.` },
     allPur.owedTotal > 0 && can('purchase') && { icon: Wallet, to: '/admin/accounting/purchases', title: `${money(allPur.owedTotal)} owed to vendors`, text: allPur.owedList.slice(0, 3).map((o) => `${o.vendor} ${money(o.v)}`).join(' · ') },
   ].filter(Boolean) as { icon: LucideIcon; to: string; title: string; text: string }[]
 
   const csv = () => downloadCsv(`BTI-Outlets-${mode === 'day' ? day : month}.csv`, [
     ['Outlet', 'Days', 'Gross sales', 'Net sales', 'Online sales', 'Offline sales', 'Cash collected'],
     ...reporting.map(({ b, s: x }) => [b.name, x.days, x.gross, x.net, x.online, x.offline, x.cash]),
-    ['All outlets', s.days, s.gross, s.net, s.online, s.offline, s.cash],
+    [own ? 'Total' : 'All outlets', s.days, s.gross, s.net, s.online, s.offline, s.cash],
   ])
 
   const sel = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700'
   return (
     <div className="mx-auto max-w-7xl">
       {/* Outlet picker and entry buttons */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {!own && <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <select aria-label="Outlet" className={sel + ' min-w-[200px]'} value={outlet} onChange={(e) => setOutlet(e.target.value)}>
           <option value="">All Outlets</option>
           {BRANCHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
-      </div>
+      </div>}
 
       {/* Latest bills */}
-      <div className="mb-6 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-[#fdf8ee] p-4 sm:p-5">
+      {can('ocr') && <div className="mb-6 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-[#fdf8ee] p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-4">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-700 text-white"><ReceiptText size={20} /></span>
           <div className="min-w-0 flex-1">
@@ -137,8 +145,24 @@ export default function Overview() {
             ))}
           </ul>
         )}
-      </div>
+      </div>}
 
+      {/* Indents: an outlet's own, or everyone's at the Central Kitchen */}
+      {can('indent') && (
+        <Link to="/admin/kitchen/indents" className="mb-6 flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-[#d9a441] sm:p-5">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#fbf3e4] text-[#7a2228]"><ClipboardList size={20} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-slate-900">{indentsWaiting.length} indent{indentsWaiting.length === 1 ? '' : 's'} waiting</span>
+            <span className="block truncate text-sm text-slate-500">
+              {own ? 'Items asked for from the Centre Kitchen and not fully sent yet'
+                : indentsWaiting.length ? [...new Set(indentsWaiting.map((i) => branchName(i.branch)))].join(', ') : 'Everything the outlets asked for has been sent'}
+            </span>
+          </span>
+          <ArrowRight size={16} className="shrink-0 text-[#7a2228]" />
+        </Link>
+      )}
+
+      {can('sales') && <>
       {/* All outlet statistics */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-slate-900">{outlet ? branchName(outlet) : 'All Outlet'} Statistics</h2>
@@ -165,10 +189,30 @@ export default function Overview() {
         <StatCard icon={Banknote} title="Cash Collected" value={money(s.cash)} note={`${pctOf(s.cash, s.gross)}% of sales collected in cash`} />
       </div>
 
+      {/* Every location at a glance, including those with nothing entered */}
+      {!own && (
+        <>
+          <h2 className="mb-3 mt-8 text-lg font-semibold text-slate-900">All Outlets</h2>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+            {BRANCHES.map((b) => {
+              const x = stats(entries.filter((e) => inPeriod(e) && e.branch === b.id))
+              return (
+                <button key={b.id} onClick={() => setOutlet(outlet === b.id ? '' : b.id)} aria-pressed={outlet === b.id}
+                  className={`min-w-0 rounded-xl border p-3 text-left transition ${outlet === b.id ? 'border-[#7a2228] bg-[#fbf3e4]' : 'border-slate-200 bg-white hover:border-[#d9a441]'}`}>
+                  <span className="block truncate text-sm font-medium text-slate-900">{b.name}</span>
+                  <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900">{x.days ? money(x.gross) : '—'}</span>
+                  <span className="block text-xs text-slate-500">{x.days ? 'gross sales' : b.id === 'CK' ? 'no counter sales' : 'nothing entered'}</span>
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+
       {/* Outlet statistics: graph or list */}
       <div className="mb-3 mt-8 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-slate-900">Outlet Statistics</h2>
-        <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm">
+        <h2 className="text-lg font-semibold text-slate-900">{own ? 'Sales Trend' : 'Outlet Statistics'}</h2>
+        <div className={own ? 'hidden' : 'flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm'}>
           {(['graph', 'list'] as const).map((v) => (
             <button key={v} onClick={() => setView(v)} className={`inline-flex items-center gap-1.5 rounded-md px-4 py-1.5 font-medium ${view === v ? 'bg-[#fbf3e4] text-[#7a2228]' : 'text-slate-600'}`}>
               {view === v && <Check size={15} />}{v === 'graph' ? 'Graph' : <><List size={15} /> List</>}
@@ -181,11 +225,11 @@ export default function Overview() {
           <select aria-label="Figure" className={sel} value={metric} onChange={(e) => setMetric(e.target.value as Metric)}>
             {(Object.keys(METRICS) as Metric[]).map((m) => <option key={m} value={m}>{METRICS[m]}</option>)}
           </select>
-          <button onClick={() => setOrder(order === 'top' ? 'bottom' : 'top')} className={sel + ' inline-flex items-center gap-1.5'}>
+          {!own && <button onClick={() => setOrder(order === 'top' ? 'bottom' : 'top')} className={sel + ' inline-flex items-center gap-1.5'}>
             {order === 'top' ? <ArrowDownWideNarrow size={16} /> : <ArrowUpWideNarrow size={16} />} {order === 'top' ? 'Top Outlets' : 'Bottom Outlets'}
-          </button>
+          </button>}
         </div>
-        {!ranked.length ? (
+        {!chart.length ? (
           <div className="flex flex-col items-center py-12 text-center text-slate-500">
             <Store size={30} className="text-slate-300" />
             <p className="mt-2 font-medium text-slate-700">No figures for {periodText}</p>
@@ -194,7 +238,7 @@ export default function Overview() {
         ) : view === 'graph' ? (
           <div className="h-72">
             <ResponsiveContainer>
-              <BarChart data={ranked.map(({ b, s: x }) => ({ name: b.name, v: x[metric] }))} margin={{ left: 0, right: 8 }}>
+              <BarChart data={chart} margin={{ left: 0, right: 8 }}>
                 <CartesianGrid vertical={false} stroke="#eef2f7" />
                 <XAxis dataKey="name" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} interval={0} />
                 <YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => (v >= 1000 ? '₹' + Math.round(v / 1000) + 'k' : '₹' + v)} width={52} />
@@ -223,6 +267,8 @@ export default function Overview() {
           </div>
         )}
       </div>
+
+      </>}
 
       {/* Money and things to do */}
       <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-5">

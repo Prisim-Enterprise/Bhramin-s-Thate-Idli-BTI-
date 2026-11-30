@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { FileUp, Loader2, PencilLine, Trash2, X } from 'lucide-react'
 import { Badge, Card, Table } from './ui'
 import { ReportHeader, money } from './report'
-import { branchName, inr } from '../data/mock'
+import { OWN_OUTLET, branchName, inr } from '../data/mock'
 import {
   PAYOUT_TYPES, billTotal, cashIn, closing, deleteEntry, findDuplicate, fmtDateTime, getEntry, inMonth, niceDate, paidOut, saveEntry, useEntries, viaApps,
   type DayEntry, type PayoutType,
@@ -28,6 +28,7 @@ const signed = (n: number) => `${inr(Math.abs(n))} ${n < 0 ? 'Cr' : 'Dr'}`
 
 /** A Tally Cash Book: posted voucher by voucher against Cash, only when its vouchers come to its closing balance. */
 async function importCashBook(file: File, text: string[], by: string): Promise<Upload> {
+  if (OWN_OUTLET) return { file: file.name, outcome: 'failed', text: 'This is the head-office Cash Book. Only the Central Kitchen can upload it.' }
   const { parseCashBook } = await import('../lib/readCashBook')
   const { CASH_LEDGER, cashBalanceBefore, postCashBook } = await import('../data/cashBook')
   const r = parseCashBook(text)
@@ -64,6 +65,7 @@ export async function importImprest(file: File, by: string): Promise<Upload> {
   const what = `${branchName(e.branch)} · ${niceDate(e.date)}`
   // Never guess the branch: if the PDF doesn't say, open it so the branch can be picked.
   if (!r.branchFound) return { file: file.name, outcome: 'check', entry: e, text: `${niceDate(e.date)}: couldn't tell which branch this Imprest Book is for. Pick the branch, then save.` }
+  if (OWN_OUTLET && e.branch !== OWN_OUTLET) return { file: file.name, outcome: 'failed', text: `This Imprest Book is for ${branchName(e.branch)}. Your login works in ${branchName(OWN_OUTLET)} only.` }
   // The original PDF is kept (Accounting → Documents), one per outlet and day.
   const keep = (savedId?: string) => recordUpload(file, {
     id: `imprest:${e.branch}:${e.date}`, kind: 'imprest', date: e.date, branch: e.branch, amount: e.sales,
@@ -197,12 +199,14 @@ export function EntriesList({ canEdit, canDelete }: { canEdit: boolean; canDelet
   }
   return (
     <Card title={`Day entries (${entries.length})`} pad={false}>
-      <Table head={['Date', 'Branch', 'From', 'Total billed', 'Cash collected', 'Paid out', 'Closing', 'Added by', '']}>
+      <Table head={['Date', 'Branch', 'From', 'Item Amount (excl)', 'GST', 'Total billed', 'Cash collected', 'Paid out', 'Closing', 'Added by', '']}>
         {entries.map((e) => (
           <tr key={e.id}>
             <td>{niceDate(e.date)}</td>
             <td className="font-medium text-slate-900">{branchName(e.branch)}</td>
             <td><Badge tone={e.source === 'pdf' ? 'blue' : 'slate'}>{e.source === 'pdf' ? 'PDF' : 'Manual'}</Badge></td>
+            <td className="tabular-nums">{inr(e.sales)}</td>
+            <td className="tabular-nums">{inr(e.cgst + e.sgst)}</td>
             <td className="tabular-nums">{inr(billTotal(e))}</td>
             <td className="tabular-nums">{inr(cashIn(e))}</td>
             <td className="tabular-nums">{inr(paidOut(e))}</td>
@@ -234,13 +238,14 @@ export function EntrySales({ month, branch }: { month?: string; branch?: string 
   const sum = (f: (e: (typeof list)[number]) => number) => list.reduce((s, e) => s + f(e), 0)
   return (
     <Card title="From day entries" pad={false}>
-      <Table head={['Date', 'Branch', 'Food sales', 'GST', 'Container', 'Discount', 'Total billed', 'Apps & UPI', 'Cash']}>
+      <Table head={['Date', 'Branch', 'Item Amount (excl)', 'CGST', 'SGST', 'Container', 'Discount', 'Total billed', 'Apps & UPI', 'Cash']}>
         {list.map((e) => (
           <tr key={e.id}>
             <td>{niceDate(e.date)}</td>
             <td className="font-medium text-slate-900">{branchName(e.branch)}</td>
             <td className="tabular-nums">{inr(e.sales)}</td>
-            <td className="tabular-nums">{inr(e.cgst + e.sgst)}</td>
+            <td className="tabular-nums">{inr(e.cgst)}</td>
+            <td className="tabular-nums">{inr(e.sgst)}</td>
             <td className="tabular-nums">{inr(e.container)}</td>
             <td className="tabular-nums">{inr(e.discount)}</td>
             <td className="tabular-nums font-medium">{inr(billTotal(e))}</td>
@@ -251,7 +256,8 @@ export function EntrySales({ month, branch }: { month?: string; branch?: string 
         <tr className="bg-slate-50 font-semibold">
           <td colSpan={2}>Total</td>
           <td className="tabular-nums">{inr(sum((e) => e.sales))}</td>
-          <td className="tabular-nums">{inr(sum((e) => e.cgst + e.sgst))}</td>
+          <td className="tabular-nums">{inr(sum((e) => e.cgst))}</td>
+          <td className="tabular-nums">{inr(sum((e) => e.sgst))}</td>
           <td className="tabular-nums">{inr(sum((e) => e.container))}</td>
           <td className="tabular-nums">{inr(sum((e) => e.discount))}</td>
           <td className="tabular-nums">{inr(sum(billTotal))}</td>

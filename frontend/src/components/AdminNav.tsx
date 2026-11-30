@@ -3,14 +3,14 @@ import { NavLink, useLocation } from 'react-router-dom'
 import {
   Boxes, Briefcase, Calculator, ChefHat, ChevronDown, ChevronRight, Clock, ClipboardCheck, Contact, FileBarChart, Globe, LayoutDashboard,
   LayoutGrid, ListChecks, Wallet, Megaphone, PackageSearch, Receipt, Store, UtensilsCrossed, type LucideIcon,
-  PackageCheck,
+  PackageCheck, Settings2,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { accountingOnly, type ModuleId } from '../data/mock'
 import { HUBS } from './Layout'
 
 // Sidebar of the Centre Kitchen Dashboard: single tabs, sections and groups that fold open.
-export type SideLink = { to: string; label: string; icon: LucideIcon; module: ModuleId; anyOf?: ModuleId[]; badge?: string }
+export type SideLink = { to: string; label: string; icon: LucideIcon; module: ModuleId; anyOf?: ModuleId[]; central?: boolean; badge?: string }
 export type SideEntry =
   | ({ kind: 'link' } & SideLink)
   | { kind: 'section'; label: string; items: SideLink[] }
@@ -18,7 +18,7 @@ export type SideEntry =
 
 const hubItems = (id: 'accounting' | 'kitchen', overview: string): SideLink[] => [
   { to: HUBS[id].to, label: overview, icon: LayoutGrid, module: HUBS[id].items[0].module, anyOf: HUBS[id].items.map((i) => i.module) },
-  ...HUBS[id].items.map((i) => ({ to: i.to, label: i.label, icon: i.icon, module: i.module })),
+  ...HUBS[id].items.map((i) => ({ to: i.to, label: i.label, icon: i.icon, module: i.module, central: i.central })),
 ]
 
 // Built on first use: this file and Layout import each other, so HUBS isn't ready while files are still loading.
@@ -27,6 +27,8 @@ export const adminSidebar = (): SideEntry[] => (cached ??= [
   { kind: 'link', to: '/admin', label: 'Dashboard', icon: LayoutDashboard, module: 'dashboard' },
   { kind: 'link', to: '/admin/branches', label: 'Branch Dashboards', icon: Store, module: 'dashboard' },
   { kind: 'section', label: 'Daily Operations', items: [
+    { to: '/admin/pos', label: 'POS Billing', icon: Calculator, module: 'sales' },
+    { to: '/admin/pos/setup', label: 'POS Setup', icon: Settings2, module: 'settings', central: true },
     { to: '/admin/live-orders', label: 'Live Orders', icon: Clock, module: 'sales' },
     { to: '/admin/online-orders', label: 'Online Orders', icon: Globe, module: 'sales' },
     { to: '/admin/store-actions', label: 'Menu & Store Actions', icon: Receipt, module: 'sales' },
@@ -51,10 +53,12 @@ export const adminSidebar = (): SideEntry[] => (cached ??= [
 /** Every link in the sidebar, in order (used to find a role's first page after sign-in). */
 export const allSideLinks = (): SideLink[] => adminSidebar().flatMap((e) => (e.kind === 'link' ? [e] : e.items))
 
-const canOpen = (l: SideLink, can: (m: ModuleId) => boolean) => (l.anyOf ?? [l.module]).some((m) => can(m))
+/** May this login open the link? Company-wide pages stay with the Central Kitchen. */
+export const canOpen = (l: SideLink, can: (m: ModuleId) => boolean, outlet: string | null) =>
+  !(l.central && outlet) && (l.anyOf ?? [l.module]).some((m) => can(m))
 
 export default function AdminNav({ slim, onPick }: { slim: boolean; onPick: () => void }) {
-  const { can, role } = useApp()
+  const { can: allowed, role, outlet } = useApp()
   const { pathname } = useLocation()
   const inGroup = (items: SideLink[]) => items.some((i) => pathname === i.to || (i.to !== '/admin' && pathname.startsWith(i.to + '/')))
   // Groups start open when you're on one of their pages; you can open or close the rest.
@@ -68,7 +72,7 @@ export default function AdminNav({ slim, onPick }: { slim: boolean; onPick: () =
       active ? 'bg-[#d9a441] font-semibold text-[#2a0f12] shadow' : 'font-medium text-[#f6e3b8]/85 hover:bg-white/5 hover:text-white'}`
   const label = (text: string) => <span className={`min-w-0 flex-1 truncate text-left ${slim ? 'lg:hidden' : ''}`}>{text}</span>
   const link = (l: SideLink, child = false) => (
-    <NavLink key={l.to} to={l.to} end={l.to === '/admin' || l.to === HUBS.accounting.to || l.to === HUBS.kitchen.to} onClick={onPick} title={l.label}
+    <NavLink key={l.to} to={l.to} end={l.to === '/admin' || l.to === '/admin/pos' || l.to === HUBS.accounting.to || l.to === HUBS.kitchen.to} onClick={onPick} title={l.label}
       className={({ isActive }) => `${row(isActive)} ${child && !slim ? 'pl-9' : ''}`}>
       <l.icon size={child ? 15 : 17} strokeWidth={2.25} className="shrink-0" />{label(l.label)}
       {l.badge && <span className={`rounded bg-violet-400/25 px-1.5 text-[10px] font-semibold text-violet-200 ${slim ? 'lg:hidden' : ''}`}>{l.badge}</span>}
@@ -78,8 +82,8 @@ export default function AdminNav({ slim, onPick }: { slim: boolean; onPick: () =
   return (
     <nav className="flex-1 space-y-0.5" aria-label="Dashboard">
       {adminSidebar().filter((e) => !accountingOnly(role) || (e.kind === 'group' && e.label === 'Accounting')).map((e) => {
-        if (e.kind === 'link') return canOpen(e, can) ? link(e) : null
-        const items = e.items.filter((i) => canOpen(i, can))
+        if (e.kind === 'link') return canOpen(e, allowed, outlet) ? link(e) : null
+        const items = e.items.filter((i) => canOpen(i, allowed, outlet))
         if (!items.length) return null
         if (e.kind === 'section') {
           return (

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Link2, Upload } from 'lucide-react'
 import { Button, Card, inputCls } from '../../../components/ui'
-import { BRANCHES, branchName } from '../../../data/mock'
+import { ALL_BRANCHES, branchName } from '../../../data/mock'
 import { keepFile } from '../../../data/ledgerStore'
 import { API_ON, importGoogleSheet } from '../../../lib/api'
 import { readZomatoFile, type ZRead } from '../../../lib/readZomato'
@@ -29,7 +29,7 @@ export default function StatementImport({ R, by, canEdit, onImported }: { R: Rec
       // Outlet: remembered for this restaurant ID, otherwise found in the name / address.
       const st = r.statement
       const known = st && R.outlets.find((o) => o.partner === 'zomato' && o.resId === st.resId)?.branch
-      const byText = st && BRANCHES.find((b) => b.id !== 'CK' && new RegExp(b.name.replace(/\s+/g, '\\s*'), 'i').test(`${st.resName} ${st.address}`))?.id
+      const byText = st && ALL_BRANCHES.find((b) => b.id !== 'CK' && new RegExp(b.name.replace(/\s+/g, '\\s*'), 'i').test(`${st.resName} ${st.address}`))?.id
       setBranch(known || byText || '')
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(null) }
   }
@@ -86,7 +86,7 @@ export default function StatementImport({ R, by, canEdit, onImported }: { R: Rec
                 <dt className="text-slate-500">Orders</dt><dd>{st.orders ?? '—'}</dd>
                 <dt className="text-slate-500">Outlet</dt>
                 <dd><select aria-label="Outlet" className={inputCls + ' !w-auto !py-1'} value={branch} onChange={(e) => setBranch(e.target.value)}>
-                  <option value="">Pick the outlet…</option>{BRANCHES.filter((b) => b.id !== 'CK').map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  <option value="">Pick the outlet…</option>{ALL_BRANCHES.filter((b) => b.id !== 'CK').map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select></dd>
               </dl>
               <table className="mt-3 w-full text-sm tabular-nums" data-testid="preview-values">

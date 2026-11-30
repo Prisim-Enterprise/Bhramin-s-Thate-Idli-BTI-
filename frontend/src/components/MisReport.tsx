@@ -4,7 +4,7 @@ import { Button, Card, inputCls } from './ui'
 import { Big, Summary, Tile, downloadCsv, money } from './report'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
-import { BRANCHES, branchName } from '../data/mock'
+import { OWN_OUTLET, BRANCHES, branchName } from '../data/mock'
 import { BANK_LEDGER, imprestLedger } from '../data/books'
 import { addManualVoucher, deleteManualVoucher, ledgerKey, type ManualVoucher } from '../data/ledgerStore'
 import { moneyLines, monthName, type Data, type Scope } from '../data/analytics'
@@ -25,7 +25,7 @@ const fixedId = (branch: string, month: string, key: string) => `fixed-${branch}
 
 function FixedCostsForm({ d, month, branch }: { d: Data; month: string; branch: string }) {
   const auth = useAuth()
-  const [b, setB] = useState(branch || 'B1')
+  const [b, setB] = useState(branch || OWN_OUTLET || 'B1')
   const [m, setM] = useState(month || new Date().toLocaleDateString('en-CA').slice(0, 7))
   const [paidFrom, setPaidFrom] = useState<'bank' | 'cash'>('bank')
   const existing = (key: string) => d.manual.find((v) => v.id === fixedId(b, m, key))
@@ -145,8 +145,8 @@ export default function MisReport({ d, scope }: { d: Data; scope: Scope }) {
   const find = (list: { k: string; v: number }[], k: string) => list.find((x) => x.k === k)?.v ?? 0
   const rows: Row[] = [
     { label: 'Sales', get: () => 0, kind: 'head' },
-    { label: 'Dine-in (cash + UPI)', get: (m) => m.dineIn, kind: 'line', indent: 1 },
-    { label: 'Online (Swiggy, Zomato, others)', get: (m) => m.online, kind: 'line', indent: 1 },
+    { label: 'Dine-in (cash + UPI): Item Amount (excl)', get: (m) => m.dineIn, kind: 'line', indent: 1 },
+    { label: 'Online (Swiggy, Zomato, others): Item Amount (excl)', get: (m) => m.online, kind: 'line', indent: 1 },
     { label: 'Container charges', get: (m) => m.container, kind: 'line', indent: 1 },
     ...(all.roundOff ? [{ label: 'Round off', get: (m: Mis) => m.roundOff, kind: 'line' as const, indent: 1 as const }] : []),
     { label: 'Less: settlement discounts', get: (m) => -m.discount, kind: 'line', indent: 1, minus: true },

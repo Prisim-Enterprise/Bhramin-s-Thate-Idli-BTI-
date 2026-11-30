@@ -11,9 +11,9 @@ const TONE = { good: 'text-emerald-700', warn: 'text-amber-700', bad: 'text-rose
 export default function Hub({ id, stats, action, children }: {
   id: HubId; stats: Record<string, HubStat>; action?: ReactNode; children?: ReactNode
 }) {
-  const { can } = useApp()
+  const { can, outlet } = useApp()
   const hub = HUBS[id]
-  const items = hub.items.filter((i) => can(i.module))
+  const items = hub.items.filter((i) => can(i.module) && !(i.central && outlet))
 
   return (
     <div className="mx-auto max-w-7xl">

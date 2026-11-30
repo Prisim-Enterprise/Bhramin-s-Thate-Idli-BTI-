@@ -2,7 +2,7 @@
 // Needs the Worker secret SUPABASE_SECRET_KEY (npx wrangler secret put SUPABASE_SECRET_KEY).
 // The key stays on Cloudflare; the browser never sees it.
 
-import { ROLES, type Role } from './permissions'
+import { ROLES, outletOf, type Role } from './permissions'
 
 type Cfg = { SUPABASE_URL: string; SUPABASE_SECRET_KEY?: string }
 
@@ -72,7 +72,15 @@ export async function listLogins(env: Cfg): Promise<Login[]> {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const cleanBranch = (b: unknown) => (typeof b === 'string' && /^[A-Z0-9]{1,6}$/.test(b) ? b : 'HO')
+// A bad or missing outlet is refused: falling back to "every outlet" would give away more than was asked for.
+function cleanBranch(b: unknown): string {
+  if (typeof b !== 'string' || !/^[A-Z0-9]{1,6}$/.test(b)) throw new UserError('Pick the Central Kitchen or an outlet.')
+  return b
+}
+/** Admin is the Central Kitchen's main account; an outlet can't hold it. */
+function checkPlace(role: string | undefined, branch: string | undefined) {
+  if (role === 'admin' && outletOf(branch)) throw new UserError('Admin is the Central Kitchen account. Pick another role for an outlet login.')
+}
 function cleanRole(r: unknown): Role {
   if (!ROLES.includes(r as Role)) throw new UserError('Pick a role.')
   return r as Role
@@ -86,13 +94,15 @@ function checkPassword(p: unknown): string {
 export async function createLogin(env: Cfg, input: Record<string, unknown>): Promise<Login> {
   const email = String(input.email ?? '').trim().toLowerCase()
   if (!EMAIL.test(email)) throw new UserError('Type a valid email address.')
+  const role = cleanRole(input.role), branch = cleanBranch(input.branch)
+  checkPlace(role, branch)
   const body = await sb(env, '/users', {
     method: 'POST',
     body: JSON.stringify({
       email,
       password: checkPassword(input.password),
       email_confirm: true,
-      app_metadata: { role: cleanRole(input.role), branch: cleanBranch(input.branch) },
+      app_metadata: { role, branch },
       user_metadata: { name: String(input.name ?? '').trim().slice(0, 80) },
     }),
   })
@@ -105,11 +115,13 @@ export async function updateLogin(env: Cfg, id: string, input: Record<string, un
   const current = (await sb(env, `/users/${id}`)) as SbUser
   const patch: Record<string, unknown> = {}
   if ('role' in input || 'branch' in input) {
-    patch.app_metadata = {
+    const next = {
       ...current.app_metadata,
       ...('role' in input ? { role: cleanRole(input.role) } : {}),
       ...('branch' in input ? { branch: cleanBranch(input.branch) } : {}),
     }
+    checkPlace(next.role, next.branch)
+    patch.app_metadata = next
   }
   if ('name' in input) patch.user_metadata = { ...current.user_metadata, name: String(input.name ?? '').trim().slice(0, 80) }
   if ('active' in input) patch.ban_duration = input.active ? 'none' : '876000h' // about 100 years

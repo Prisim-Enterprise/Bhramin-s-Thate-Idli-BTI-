@@ -4,6 +4,7 @@ import { Button, Card, PageHeader } from '../../components/ui'
 import { useApp } from '../../context/AppContext'
 import { fillPermissions } from '../../context/AuthContext'
 import { ACTIONS, DEFAULT_PERMISSIONS, MODULES, ROLES, type Action, type ModuleId, type PermissionMatrix, type RoleId } from '../../data/mock'
+import OutletAccessCard from '../../components/OutletAccessCard'
 import { fmtDateTime } from '../../data/entries'
 import { API_ON, getPermissions, listLogins, putPermissions, type Login } from '../../lib/api'
 
@@ -66,8 +67,8 @@ export default function Roles() {
   return (
     <>
       <PageHeader
-        title="Role Permissions"
-        subtitle="Choose what each role can see and do. Saved for everyone; the server also blocks anything not allowed here."
+        title="Roles & Outlet Access"
+        subtitle="Choose what each role can see and do, then what each outlet may open. Saved for everyone; the server also blocks anything not allowed here."
         actions={edit && (
           <>
             <Button variant="secondary" icon={RotateCcw} onClick={() => setDraft(DEFAULT_PERMISSIONS)}>Defaults</Button>
@@ -134,6 +135,8 @@ export default function Roles() {
           {role === 'auditor' && <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Auditor is meant to be view only. Avoid ticking create, edit, approve or delete.</p>}
         </Card>
       </div>
+
+      <OutletAccessCard />
     </>
   )
 }

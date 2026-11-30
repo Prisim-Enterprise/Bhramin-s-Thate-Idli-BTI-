@@ -5,7 +5,7 @@ import { Badge, Button, Card, EmptyState, PageHeader, Tabs, inputCls } from '../
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
 import { KNOWN_LEDGERS, fmtDateTime } from '../../data/entries'
-import { BILL_SCRIPTS, BRANCHES, ROLES, branchName, inr, type Bill, type BillLine, type BillScript } from '../../data/mock'
+import { OWN_OUTLET, BILL_SCRIPTS, BRANCHES, ROLES, branchName, inr, type Bill, type BillLine, type BillScript } from '../../data/mock'
 import { keepFile, openReceipt, useCustomLedgers, useManualVouchers } from '../../data/ledgerStore'
 import { API_ON, dataUrlToBlob, fileBlob, readUsage, type Usage } from '../../lib/api'
 import { billPostings, billSums, billTds, deleteBill, getBills, lineBase, lineGst, nextBillId, postBill, saveBill, unpostBill, useBills } from '../../data/billStore'
@@ -223,7 +223,7 @@ export default function OcrBills() {
   const newManualBill = () => {
     const id = nextBillId()
     const b: Bill = {
-      id, vendor: '', branch: 'CK', uploadedBy: by, uploadedAt: new Date().toISOString(), date: new Date().toISOString().slice(0, 10),
+      id, vendor: '', branch: OWN_OUTLET ?? 'CK', uploadedBy: by, uploadedAt: new Date().toISOString(), date: new Date().toISOString().slice(0, 10),
       status: 'extracted', confidence: 0, type: 'credit', script: 'manual',
       lines: [{ item: '', qty: 1, unit: 'kg', rate: 0, gst: 0, ledger: '' }],
       readNote: 'Typed in by hand. Pick the vendor first: if they billed before, their usual items and rates fill in.',

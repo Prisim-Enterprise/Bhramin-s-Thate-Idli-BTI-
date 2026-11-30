@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChefHat, MapPin, User } from 'lucide-react'
 import { Badge, Card, PageHeader, Stat, Table } from '../../components/ui'
+import { useApp } from '../../context/AppContext'
 import { BRANCHES, branchName, inr } from '../../data/mock'
 import { niceDate } from '../../data/entries'
 import { FOOD_COST_TARGET, daily, monthName, profitLoss, useReportData } from '../../data/analytics'
@@ -14,6 +15,7 @@ import { CK, useCentreKitchen } from '../../data/kitchen'
 const sel = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700'
 
 export default function Branches() {
+  const { can, outlet } = useApp()
   const R = useReportData()
   const ck = useCentreKitchen()
   const [picked, setPicked] = useState<string | null>(null)
@@ -23,7 +25,7 @@ export default function Branches() {
   const all = useMemo(() => BRANCHES.map((b) => ({ b, p: profitLoss(R.d, { ...scope, branch: b.id }) })), [R.d, R.month]) // eslint-disable-line react-hooks/exhaustive-deps
   // Until someone picks, open the outlet with the most sales.
   const busiest = [...all].filter((x) => x.b.id !== CK).sort((a, b) => b.p.income - a.p.income)[0]
-  const id = picked ?? (busiest?.p.income ? busiest.b.id : 'B1')
+  const id = outlet ?? picked ?? (busiest?.p.income ? busiest.b.id : outlet ?? 'B1')
   const b = BRANCHES.find((x) => x.id === id)!
   const p = all.find((x) => x.b.id === id)!.p
   const isCK = id === CK
@@ -44,7 +46,7 @@ export default function Branches() {
 
   return (
     <>
-      <PageHeader title="Branch Dashboards" subtitle={`Pick the central kitchen or an outlet to see how it's doing · ${period}`}
+      <PageHeader title={outlet ? branchName(outlet) : 'Branch Dashboards'} subtitle={outlet ? period : `Pick the central kitchen or an outlet to see how it's doing · ${period}`}
         actions={
           <select aria-label="Month" className={sel} value={R.month} onChange={(e) => R.setMonth(e.target.value)}>
             {R.months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
@@ -52,7 +54,7 @@ export default function Branches() {
           </select>
         } />
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      {!outlet && <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {all.map(({ b: x, p: xp }) => {
           const live = x.id === CK ? ck.flows.length > 0 : xp.sales.days > 0
           return (
@@ -64,21 +66,21 @@ export default function Branches() {
               </div>
               <p className="mt-1 flex items-center gap-1.5 font-medium text-slate-900">{x.id === CK && <ChefHat size={14} />}{x.name}</p>
               <p className="text-xs text-slate-500">
-                {x.id === CK ? `${ckWaiting.length} indent(s) waiting` : xp.sales.days ? `${inr(Math.round(xp.income))} · ${xp.sales.days} day(s)` : 'No Imprest Book yet'}
+                {x.id === CK ? (can('indent') ? `${ckWaiting.length} indent(s) waiting` : '') : !can('sales') ? '' : xp.sales.days ? `${inr(Math.round(xp.income))} · ${xp.sales.days} day(s)` : 'No Imprest Book yet'}
               </p>
             </button>
           )
         })}
-      </div>
+      </div>}
 
       <div className="mb-4 flex flex-wrap items-center gap-4 text-sm text-slate-600">
         <span className="flex items-center gap-1"><MapPin size={14} /> {b.city}</span>
         {b.manager && <span className="flex items-center gap-1"><User size={14} /> {b.manager}</span>}
-        {!isCK && <span>{lastDay ? `Last Imprest Book: ${niceDate(lastDay)}` : 'No Imprest Book uploaded yet'}</span>}
+        {!isCK && can('sales') && <span>{lastDay ? `Last Imprest Book: ${niceDate(lastDay)}` : 'No Imprest Book uploaded yet'}</span>}
         <Badge tone={b.ocr ? 'green' : 'slate'}>{b.ocr ? 'OCR on' : 'OCR off'}</Badge>
       </div>
 
-      {isCK ? (
+      {isCK && !can('indent') ? <p className="text-sm text-slate-500">Your role doesn't include Indents &amp; Storage.</p> : isCK ? (
         <>
           <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
             <Stat label="Indents waiting" value={String(ckWaiting.length)} tone={ckWaiting.length ? 'amber' : 'green'} />
@@ -110,15 +112,15 @@ export default function Branches() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-            <Stat label="Net sales" value={inr(Math.round(p.income))} hint={p.sales.days ? `${p.sales.days} day(s) · cash ${inr(Math.round(p.sales.cash))}` : 'Upload the Imprest Book'} />
-            <Stat label="Food cost" value={p.foodPct == null ? '—' : p.foodPct.toFixed(1) + '%'}
+            {can('sales') && <Stat label="Net sales" value={inr(Math.round(p.income))} hint={p.sales.days ? `${p.sales.days} day(s) · cash ${inr(Math.round(p.sales.cash))}` : 'Upload the Imprest Book'} />}
+            {can('accounts') && <Stat label="Food cost" value={p.foodPct == null ? '—' : p.foodPct.toFixed(1) + '%'}
               tone={p.foodPct == null ? 'brand' : p.foodPct > FOOD_COST_TARGET ? 'red' : 'green'}
-              hint={p.foodPct == null ? undefined : `${inr(Math.round(p.food))} of ingredients · target ${FOOD_COST_TARGET}%`} />
-            <Stat label="Open indents" value={String(openIndents.length)} tone="amber" />
-            <Stat label="Expenses" value={inr(Math.round(spent))} hint={spent ? `running ${inr(Math.round(p.running))} · staff ${inr(Math.round(p.staff))}` : undefined} />
+              hint={p.foodPct == null ? undefined : `${inr(Math.round(p.food))} of ingredients · target ${FOOD_COST_TARGET}%`} />}
+            {can('indent') && <Stat label="Open indents" value={String(openIndents.length)} tone="amber" />}
+            {can('expenses') && <Stat label="Expenses" value={inr(Math.round(spent))} hint={spent ? `running ${inr(Math.round(p.running))} · staff ${inr(Math.round(p.staff))}` : undefined} />}
           </div>
           <div className="mt-4 grid gap-4 xl:grid-cols-2">
-            <Card title="Daily sales">
+            {can('sales') && <Card title="Daily sales">
               {days.length ? (
                 <div className="h-60">
                   <ResponsiveContainer>
@@ -131,8 +133,8 @@ export default function Branches() {
                   </ResponsiveContainer>
                 </div>
               ) : <p className="py-10 text-center text-sm text-slate-500">No sales for {b.name} in {period}. Upload its Imprest Book.</p>}
-            </Card>
-            <Card title="Branch expenses" pad={false}>
+            </Card>}
+            {can('expenses') && <Card title="Branch expenses" pad={false}>
               {spends.length ? (
                 <Table head={['Date', 'Ledger', 'Amount', 'Type']}>
                   {spends.slice(0, 15).map((l) => (
@@ -141,7 +143,7 @@ export default function Branches() {
                 </Table>
               ) : <p className="p-4 text-sm text-slate-500">No expenses for {b.name} in {period}.</p>}
               {spends.length > 15 && <p className="px-4 py-2 text-xs text-slate-500">Showing the latest 15 of {spends.length}. See the Expenses Report for all.</p>}
-            </Card>
+            </Card>}
           </div>
         </>
       )}

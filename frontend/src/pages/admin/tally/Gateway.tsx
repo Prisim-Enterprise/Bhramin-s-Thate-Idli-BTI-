@@ -59,7 +59,7 @@ export default function Gateway() {
   const { can } = useApp()
   const auth = useAuth()
   const by = auth.email ?? 'Demo user'
-  const myBranch = (() => { const b = auth.session?.user.app_metadata?.branch as string | undefined; return b && b !== 'HO' ? b : null })()
+  const { outlet: myBranch } = useApp()
   const company = useCompany()
   const books = useBooks()
   const [date, setDate] = useState(today())
@@ -70,7 +70,11 @@ export default function Gateway() {
   const [note, setNote] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null)
   const [box, setBox] = useState<null | 'date' | 'goto' | 'help'>(null)
   const top = stack[stack.length - 1]
-  const go = useCallback((s: Screen) => { setNote(null); setStack((st) => [...st, s]) }, [])
+  const go = useCallback((s: Screen) => {
+    // The company and its bank accounts belong to the whole business.
+    if (myBranch && (s.s === 'company' || s.s === 'banking' || s.s === 'brs')) return setNote({ text: 'The company details and bank reconciliation are kept by the Central Kitchen.', tone: 'warn' })
+    setNote(null); setStack((st) => [...st, s])
+  }, [myBranch])
   const back = useCallback(() => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)), [])
   const replace = (s: Screen) => setStack((st) => [...st.slice(0, -1), s])
   const fyFrom = company?.fyFrom ?? fyStartOf(date)
@@ -184,7 +188,7 @@ export default function Gateway() {
     body = <CompanyForm key="company" company={company} today={date} by={by} onCancel={back}
       onDone={(t) => { back(); setNote({ text: t, tone: 'ok' }) }} />
   } else if (top.s === 'ledger') {
-    body = <LedgerForm key={top.name ?? 'new'} books={books} alter={top.name} by={by} fyFrom={fyFrom} canDelete={permits.delete} onCancel={back}
+    body = <LedgerForm key={top.name ?? 'new'} books={books} alter={top.name} by={by} fyFrom={fyFrom} canDelete={permits.delete && !myBranch} onCancel={back}
       onDone={(_, t) => { back(); setNote({ text: t, tone: 'ok' }) }} />
   } else if (top.s === 'ledgers') {
     body = <LedgerList books={books} onPick={(name) => (permits.edit ? go({ s: 'ledger', name }) : blocked('ledgers'))} />

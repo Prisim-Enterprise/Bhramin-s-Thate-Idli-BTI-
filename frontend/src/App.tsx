@@ -44,6 +44,8 @@ import InventoryItems from './pages/admin/inventory/InventoryItems'
 import ClosingStock from './pages/admin/inventory/ClosingStock'
 import { PendingPurchases, PoApproval } from './pages/admin/inventory/Approvals'
 import ReportsCentre from './pages/admin/ReportsCentre'
+import Pos from './pages/admin/pos/Pos'
+import PosSetup from './pages/admin/pos/PosSetup'
 import { CrmPage, ManagementPage, MarketingPage, MenuPage } from './pages/admin/MoreTabs'
 
 import ControlHome from './pages/control/ControlHome'
@@ -66,7 +68,8 @@ function Guard({ module, children }: { module: ModuleId; children: ReactNode }) 
   return <>{children}</>
 }
 
-type R = { path: string; module: ModuleId; el: ReactNode }
+// central: company-wide pages, for Central Kitchen logins only.
+type R = { path: string; module: ModuleId; el: ReactNode; central?: boolean }
 
 // Re-mount the entry screen when moving between saved entries.
 function DayEntryKeyed() {
@@ -98,13 +101,15 @@ const adminRoutes: R[] = [
   { path: 'accounting/rapido', module: 'accounts', el: <PartnerPayouts key="rapido" partner="rapido" /> },
   { path: 'accounting/reconcile', module: 'accounts', el: <WeeklyStatement /> },
   { path: 'accounting/documents', module: 'accounts', el: <Documents /> },
-  { path: 'accounting/aggregator', module: 'accounts', el: <AggregatorRecon /> },
+  { path: 'accounting/aggregator', module: 'accounts', central: true, el: <AggregatorRecon /> },
   { path: 'accounting/weekly-statement', module: 'accounts', el: <Navigate to="/admin/accounting/reconcile" replace /> }, // old address
   { path: 'accounting/pnl', module: 'accounts', el: <ProfitLoss /> },
-  { path: 'kitchen/centre', module: 'indent', el: <CentreKitchen /> },
+  { path: 'kitchen/centre', module: 'indent', central: true, el: <CentreKitchen /> },
   { path: 'kitchen/indents', module: 'indent', el: <CentreKitchen key="indents" initial="indents" /> },
-  { path: 'kitchen/storage', module: 'indent', el: <CentreKitchen key="stock" initial="stock" /> },
+  { path: 'kitchen/storage', module: 'indent', central: true, el: <CentreKitchen key="stock" initial="stock" /> },
   { path: 'kitchen/purchase-orders', module: 'purchase', el: <PurchaseOrders /> },
+  { path: 'pos', module: 'sales', el: <Pos /> },
+  { path: 'pos/setup', module: 'settings', central: true, el: <PosSetup /> },
   { path: 'live-orders', module: 'sales', el: <LiveOrders /> },
   { path: 'online-orders', module: 'sales', el: <OnlineOrders /> },
   { path: 'store-actions', module: 'sales', el: <StoreActions /> },
@@ -157,7 +162,7 @@ function BackLink({ hub }: { hub: HubId }) {
 
 function Portal({ portal, routes }: { portal: 'admin' | 'control'; routes: R[] }) {
   const auth = useAuth()
-  const { role } = useApp()
+  const { role, outlet } = useApp()
   const system = useSystem(!!auth.session)
   // With Supabase on, only signed-in users can open a portal.
   if (auth.enabled && auth.loading) return null
@@ -179,6 +184,7 @@ function Portal({ portal, routes }: { portal: 'admin' | 'control'; routes: R[] }
           <Route key={r.path} path={r.path} element={
             // An accounting-only login is sent back to Accounting from any other page.
             portal === 'admin' && accountingOnly(role) && !(r.path === 'accounting' || r.path.startsWith('accounting/')) ? <Navigate to={ACCOUNTING_HOME} replace /> :
+            r.central && outlet ? <NoAccess module="this page (Central Kitchen only)" /> :
             <Guard module={r.module}>
               {portal === 'admin' && hubFor(r.path) && <BackLink hub={hubFor(r.path)!} />}
               {r.el}

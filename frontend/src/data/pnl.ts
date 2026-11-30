@@ -1,6 +1,6 @@
-import { AGGREGATOR_COMMISSION, AGGREGATOR_SHARE, BRANCHES, BRANCH_COSTS, CENTRAL_COSTS, LAST_MONTH } from './mock'
+import { AGGREGATOR_COMMISSION, AGGREGATOR_SHARE, ALL_BRANCHES, BRANCH_COSTS, CENTRAL_COSTS, LAST_MONTH } from './mock'
 
-export const OUTLETS = BRANCHES.filter((b) => b.id !== 'CK')
+export const OUTLETS = ALL_BRANCHES.filter((b) => b.id !== 'CK')
 export const CENTRAL_TOTAL = CENTRAL_COSTS.salaries + CENTRAL_COSTS.rent + CENTRAL_COSTS.utilities
 
 export type Period = 'this' | 'last'

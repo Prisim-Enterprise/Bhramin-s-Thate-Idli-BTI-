@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Download, Info, Lightbulb, Printer } from 'lucide-react'
 import { Button, Card, EmptyState } from './ui'
-import { inr } from '../data/mock'
+import { OWN_OUTLET, inr } from '../data/mock'
 import { IS_SHARE } from '../config'
 
 // Shared pieces for the plain-language accounting reports.
@@ -132,7 +132,7 @@ export function ScopePicker({ months, month, setMonth, branch, setBranch, monthN
         <option value="">All months</option>
       </select>
       <select aria-label="Branch" className={sel} value={branch} onChange={(e) => setBranch(e.target.value)}>
-        <option value="">All branches</option>
+        {!OWN_OUTLET && <option value="">All branches</option>}
         {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
       </select>
     </>

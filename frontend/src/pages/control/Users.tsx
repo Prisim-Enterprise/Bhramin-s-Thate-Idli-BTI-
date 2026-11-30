@@ -4,11 +4,17 @@ import { Activity, KeyRound, Plus, RefreshCw, UserCheck, UserX } from 'lucide-re
 import { Badge, Button, Card, Field, PageHeader, Table, inputCls } from '../../components/ui'
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
+import { outletOf } from '../../data/access'
 import { BRANCHES, ROLES, branchName, type RoleId } from '../../data/mock'
 import { fmtDateTime } from '../../data/entries'
 import { API_ON, createLogin, listLogins, updateLogin, type Login } from '../../lib/api'
 
-const blank = { name: '', email: '', role: 'cashier' as RoleId, branch: 'HO', password: '' }
+const blank = { name: '', email: '', role: 'cashier' as RoleId, branch: '', password: '' }
+
+/** Roles a login there can have: Admin, the main account, exists only at the Central Kitchen. */
+const rolesAt = (branch: string) => ROLES.filter((r) => r.id !== 'admin' || !outletOf(branch))
+/** Older Central Kitchen logins are saved as HO (Head Office): the same thing, shown as one choice. */
+const placeOf = (branch: string) => outletOf(branch) ?? 'CK'
 
 /** A random temporary password the admin can pass on. */
 function tempPassword() {
@@ -91,20 +97,21 @@ export default function Users() {
             <Field label="Email (used to sign in)"><input type="email" className={inputCls} value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} /></Field>
             <Field label="Role">
               <select aria-label="New login role" className={inputCls} value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value as RoleId })}>
-                {ROLES.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                {rolesAt(nu.branch).map((r) => <option key={r.id} value={r.id}>{r.id === 'admin' ? 'Admin (main account)' : r.name}</option>)}
               </select>
             </Field>
-            <Field label="Branch">
-              <select aria-label="New login branch" className={inputCls} value={nu.branch} onChange={(e) => setNu({ ...nu, branch: e.target.value })}>
-                <option value="HO">All branches (Head Office)</option>
-                {BRANCHES.map((b) => <option key={b.id} value={b.id}>{b.name} only</option>)}
+            <Field label="Works in">
+              <select aria-label="New login branch" className={inputCls} value={nu.branch}
+                onChange={(e) => setNu({ ...nu, branch: e.target.value, role: outletOf(e.target.value) && nu.role === 'admin' ? 'manager' : nu.role })}>
+                <option value="" disabled>Pick one…</option>
+                {BRANCHES.map((b) => <option key={b.id} value={b.id}>{b.id === 'CK' ? `${b.name} (every outlet)` : `${b.name} only`}</option>)}
               </select>
             </Field>
             <Field label="Temporary password"><input className={inputCls + ' font-mono'} value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} /></Field>
           </div>
-          <p className="mt-2 text-xs text-slate-500">{ROLES.find((r) => r.id === nu.role)?.desc}. {nu.branch === 'HO' ? 'Sees every branch.' : `Sees and changes ${branchName(nu.branch)} only.`}</p>
+          <p className="mt-2 text-xs text-slate-500">{ROLES.find((r) => r.id === nu.role)?.desc}. {!nu.branch ? 'Pick where this person works.' : outletOf(nu.branch) ? `${branchName(nu.branch)} only, limited by its outlet access.` : 'Works across every outlet.'}</p>
           <div className="mt-3 flex gap-2">
-            <Button disabled={busy === 'add' || !nu.email || nu.password.length < 8} onClick={() => void add()}>{busy === 'add' ? 'Creating…' : 'Create login'}</Button>
+            <Button disabled={busy === 'add' || !nu.email || !nu.branch || nu.password.length < 8} onClick={() => void add()}>{busy === 'add' ? 'Creating…' : 'Create login'}</Button>
             <Button variant="ghost" onClick={() => setAdding(false)}>Cancel</Button>
           </div>
         </Card>
@@ -121,23 +128,24 @@ export default function Users() {
       )}
 
       <Card pad={false} title={users ? `${users.length} logins · ${active} active` : 'Loading logins…'}>
-        <Table head={['Person', 'Role', 'Branch', 'Last signed in', 'Status', '']}>
+        <Table head={['Person', 'Role', 'Works in', 'Last signed in', 'Status', '']}>
           {(users ?? []).map((u) => {
             const me = u.email === auth.email
+            const misplaced = u.role === 'admin' && !!outletOf(u.branch)
             return (
               <tr key={u.id} className={u.active ? '' : 'opacity-60'}>
                 <td><p className="font-medium text-slate-900">{u.name || u.email.split('@')[0]}{me && <span className="ml-1.5 text-xs text-brand-600">(you)</span>}</p><p className="text-xs text-slate-500">{u.email}</p></td>
                 <td>
                   <select aria-label={`Role of ${u.email}`} className={inputCls + ' !w-auto !py-1'} disabled={!edit || me || !!busy} value={u.role}
                     onChange={(e) => void run(u.id, () => updateLogin(u.id, { role: e.target.value }), (l) => `${l.email} is now ${ROLES.find((r) => r.id === l.role)?.name}.`)}>
-                    {ROLES.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                    {(misplaced ? ROLES : rolesAt(u.branch)).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                   </select>
+                  {misplaced && <span className="mt-1 block text-xs text-amber-700">Works as Manager: Admin is only for the Central Kitchen.</span>}
                 </td>
                 <td>
-                  <select aria-label={`Branch of ${u.email}`} className={inputCls + ' !w-auto !py-1'} disabled={!edit || !!busy} value={u.branch}
-                    onChange={(e) => void run(u.id, () => updateLogin(u.id, { branch: e.target.value }), (l) => `${l.email} now works in ${l.branch === 'HO' ? 'all branches' : branchName(l.branch)}.`)}>
-                    <option value="HO">All branches</option>
-                    {BRANCHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  <select aria-label={`Branch of ${u.email}`} className={inputCls + ' !w-auto !py-1'} disabled={!edit || me || !!busy} value={placeOf(u.branch)}
+                    onChange={(e) => void run(u.id, () => updateLogin(u.id, { branch: e.target.value }), (l) => `${l.email} now works in ${outletOf(l.branch) ? branchName(l.branch) : 'the Central Kitchen (every outlet)'}.`)}>
+                    {BRANCHES.map((b) => <option key={b.id} value={b.id} disabled={u.role === 'admin' && !!outletOf(b.id)}>{b.id === 'CK' ? `${b.name} (every outlet)` : b.name}</option>)}
                   </select>
                 </td>
                 <td className="text-slate-500">{u.lastSignIn ? fmtDateTime(u.lastSignIn) : 'Never'}</td>
@@ -160,7 +168,7 @@ export default function Users() {
         </Table>
       </Card>
       <p className="mt-3 text-xs text-slate-500">
-        A login tied to one branch only sees and changes that branch's day entries, bills and vouchers. What each role can do is set in <Link className="text-[#7a2228] underline" to="/control/roles">Role Permissions</Link>.
+        Central Kitchen logins work across every outlet, and Admin is its main account. An outlet login works in its own outlet only. What each role can do, and what each outlet may open, is set in <Link className="text-[#7a2228] underline" to="/control/roles">Roles &amp; Outlet Access</Link>.
         Passwords are never stored here; Supabase keeps them.
       </p>
     </>

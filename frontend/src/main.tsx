@@ -19,6 +19,11 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload()
 })
 
+// Keep a copy of the app on this device so a POS counter can open it without internet (see vite.config.ts).
+if (import.meta.env.PROD && !IS_SHARE && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => { /* the app still works with internet */ })
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     {IS_SHARE ? (

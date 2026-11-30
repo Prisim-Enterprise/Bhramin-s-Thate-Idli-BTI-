@@ -1,0 +1,268 @@
+import './setup'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import worker, { type Env } from '../../backend/src/index'
+import { billNo, blankConfig, blankOutlet, cleanBill, cleanConfig, exclAmounts, fyOf, indiaDate, menuFor, missingSetup, toPaise, totalsFor, type PosBill, type PosConfig } from '../src/data/posRules'
+import { receiptHtml } from '../src/lib/posPrint'
+
+// Run from frontend/ (npm run test:pos). Nothing leaves this computer.
+
+/* ---------- The real API on an in-memory SQLite database built from the real migrations ---------- */
+
+const sqlite = new DatabaseSync(':memory:')
+for (const f of readdirSync('../backend/migrations').sort()) sqlite.exec(readFileSync('../backend/migrations/' + f, 'utf8'))
+let queries = 0
+const DB = {
+  prepare(sql: string) {
+    let args: (string | number | null)[] = []
+    const run = <T,>(f: (s: ReturnType<DatabaseSync['prepare']>) => T) => { queries++; return f(sqlite.prepare(sql)) }
+    const stmt = {
+      bind(...a: typeof args) { args = a; return stmt },
+      async first() { return run((s) => s.get(...args)) ?? null },
+      async all() { return { results: run((s) => s.all(...args)) } },
+      async run() { return { meta: { changes: Number(run((s) => s.run(...args)).changes) } } },
+    }
+    return stmt
+  },
+}
+const env = { DB, FILES: {}, SUPABASE_URL: 'https://auth.test', SUPABASE_PUBLISHABLE_KEY: 'k', ALLOWED_ORIGINS: '' } as unknown as Env
+// Stands in for Supabase: the token is "role@branch".
+globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+  const [role, branch] = new Headers(init?.headers).get('Authorization')!.replace('Bearer ', '').split('@')
+  return Response.json({ id: `${role}-${branch}`, email: `${role}@${branch}`, app_metadata: { role, branch } })
+}) as typeof fetch
+async function call(who: string, method: string, path: string, body?: unknown) {
+  const res = await worker.fetch(new Request('https://api.test/api/pos/' + path, {
+    method, headers: { Authorization: 'Bearer ' + who }, body: body === undefined ? undefined : JSON.stringify(body),
+  }), env)
+  return { status: res.status, body: (await res.json()) as any }
+}
+const pause = () => new Promise((r) => setTimeout(r, 5)) // so two saves never share a time
+
+const config: PosConfig = {
+  ...blankConfig(), gstMode: 'included', gstRate: 500, business: 'Test Foods', gstin: '29AAQFP6766L1Z5',
+  outlets: { B1: { ...blankOutlet(), own: true, address: 'Road 1' }, B2: { ...blankOutlet(), own: true, petpooja: true, address: 'Road 2' } },
+  menu: [
+    { id: 'idli', name: 'Thatte Idli', category: 'Idli', price: 5000, active: true, outlets: { B2: { price: 6000 }, B3: { off: true } } },
+    { id: 'old', name: 'Old', category: 'Idli', price: 1000, active: false, outlets: {} },
+  ],
+}
+const DEVICE1 = '00000000-0000-4000-8000-000000000001', DEVICE2 = '00000000-0000-4000-8000-000000000002'
+function makeBill(seq: number, p: Partial<PosBill> = {}): PosBill {
+  const at = p.at ?? '2026-11-30T06:00:00.000Z'
+  const branch = p.branch ?? 'B1', register = p.register ?? 1
+  const lines = p.lines ?? [{ id: 'idli', name: 'Thatte Idli', price: 5000, qty: 2 }]
+  const totals = totalsFor(lines, 'included', 500, true)
+  return {
+    no: billNo(branch, register, indiaDate(at), seq), cart: `cart-${branch}-${register}-${seq}`, branch, register, token: `${register}-${seq}`,
+    date: indiaDate(at), at, by: 'cashier@B1', type: 'dinein', lines, gstMode: 'included', gstRate: 500, rounded: true, totals,
+    pay: { cash: totals.total, upi: 0, card: 0 }, given: 0,
+    seller: { business: 'Test Foods', gstin: config.gstin, address: 'Road 1', phone: '', fssai: '', sac: '', footer: '' }, ...p,
+  }
+}
+const send = (who: string, bills: unknown[], cancels: unknown[] = [], device = DEVICE1) => call(who, 'POST', 'sync', { device, bills, cancels })
+
+/* ---------- Rules ---------- */
+
+test('The app and the server use the same rules file', () => {
+  assert.equal(readFileSync('src/data/posRules.ts', 'utf8'), readFileSync('../backend/src/posRules.ts', 'utf8'))
+})
+
+test('GST: included in the price, or added on top', () => {
+  const one = [{ price: 5000, qty: 1 }]
+  assert.deepEqual(totalsFor(one, 'included', 500, true), { items: 5000, taxable: 4762, cgst: 119, sgst: 119, roundOff: 0, total: 5000 })
+  assert.deepEqual(totalsFor(one, 'added', 500, false), { items: 5000, taxable: 5000, cgst: 125, sgst: 125, roundOff: 0, total: 5250 })
+  assert.deepEqual(totalsFor(one, 'added', 500, true), { items: 5000, taxable: 5000, cgst: 125, sgst: 125, roundOff: 50, total: 5300 })
+})
+
+test('Outlet sales default to 5% GST (2.5% CGST + 2.5% SGST), but how prices work must still be chosen', () => {
+  assert.equal(blankConfig().gstRate, 500)
+  assert.equal(blankConfig().gstMode, null)
+  const old = cleanConfig({ ...config, gstRate: null, gstMode: null }) // saved before 5% became the default
+  assert.ok(typeof old !== 'string' && old.gstRate === 500 && old.gstMode === null)
+  const t = totalsFor([{ price: 10_000, qty: 1 }], 'added', 500, false)
+  assert.deepEqual([t.taxable, t.cgst, t.sgst, t.total], [10_000, 250, 250, 10_500])
+})
+
+test('Item amounts (excl) add up exactly to the amount before GST', () => {
+  for (const mode of ['included', 'added'] as const) for (let p = 1; p < 9000; p += 41) {
+    const lines = [{ price: p, qty: 3 }, { price: 2550, qty: 1 }, { price: p + 7, qty: 2 }, { price: 2550, qty: 1 }]
+    const t = totalsFor(lines, mode, 500, true)
+    const excl = exclAmounts(lines, t)
+    assert.equal(excl.reduce((s, n) => s + n, 0), t.taxable)
+    excl.forEach((n, i) => assert.ok(Math.abs(n - (lines[i].price * lines[i].qty * t.taxable) / t.items) < 1))
+    if (mode === 'added') assert.deepEqual(excl, lines.map((l) => l.price * l.qty))
+  }
+  assert.deepEqual(exclAmounts([], { items: 0, taxable: 0 }), [])
+})
+
+test('The receipt shows item amounts as excl, with CGST and SGST on their own lines', () => {
+  const lines = [{ id: 'idli', name: 'Thatte Idli', price: 5000, qty: 2 }, { id: 'coffee', name: 'Coffee', price: 2550, qty: 1 }]
+  const show = (gstMode: 'included' | 'added') => {
+    const totals = totalsFor(lines, gstMode, 500, true)
+    const bill = makeBill(1, { lines, gstMode, totals, pay: { cash: totals.total, upi: 0, card: 0 } })
+    assert.deepEqual(cleanBill(bill), bill)
+    return receiptHtml({ no: bill.no, cart: bill.cart, branch: 'B1', date: bill.date, bill, pending: 0, sent: true }, { paper: 80, kitchenSlip: false, copy: false, demo: false })
+      .replace(/<style>.*<\/style>/s, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  }
+  const incl = show('included')
+  assert.match(incl, /Item Item Amount \(excl\) Thatte Idli 2 × 50\.00 incl\. GST 95.24 Coffee 1 × 25\.50 incl\. GST 24.28 Item Amount \(excl\) 119\.52 CGST 2\.5% 2\.99 SGST 2\.5% 2\.99 Round off 0\.50 TOTAL ₹126\.00/)
+  const added = show('added')
+  assert.match(added, /Thatte Idli 2 × 50\.00 100\.00 Coffee 1 × 25\.50 25\.50 Item Amount \(excl\) 125\.50 CGST 2\.5% 3\.14 SGST 2\.5% 3\.14 Round off 0\.22 TOTAL ₹132\.00/)
+})
+
+test('Every bill adds up to the paisa', () => {
+  for (const mode of ['included', 'added'] as const) for (const rate of [1, 500, 1200, 1800, 4000]) for (const rounded of [true, false]) {
+    for (let price = 1; price < 12_000; price += 37) {
+      const t = totalsFor([{ price, qty: 3 }], mode, rate, rounded)
+      assert.equal(t.taxable + t.cgst + t.sgst + t.roundOff, t.total)
+      assert.ok(Math.abs(t.roundOff) <= 50)
+      if (rounded) assert.equal(t.total % 100, 0)
+      else if (mode === 'included') assert.equal(t.total, price * 3)
+    }
+  }
+})
+
+test('Bill numbers fit the GST limit and follow the financial year in India', () => {
+  assert.equal(billNo('B1', 1, '2026-11-30', 1), 'B101-2627-000001')
+  assert.equal(billNo('B9', 99, '2026-11-30', 999_999).length, 16)
+  assert.throws(() => billNo('B1', 100, '2026-11-30', 1))
+  assert.throws(() => billNo('B1', 1, '2026-11-30', 1_000_000))
+  assert.equal(fyOf('2027-03-31'), '2627')
+  assert.equal(fyOf('2027-04-01'), '2728')
+  assert.equal(indiaDate('2027-03-31T18:29:59.000Z'), '2027-03-31')
+  assert.equal(indiaDate('2027-03-31T18:30:00.000Z'), '2027-04-01')
+})
+
+test('Rupees as typed', () => {
+  assert.deepEqual(['50', '52.5', '1,250.05', '0.29'].map(toPaise), [5000, 5250, 125005, 29])
+  assert.deepEqual(['', '-5', '5.123', 'abc', '1e3'].map(toPaise), [null, null, null, null, null])
+})
+
+test('An outlet sells only its own items, at its own prices, once setup is finished', () => {
+  assert.deepEqual(menuFor(config, 'B1').map((i) => [i.id, i.price]), [['idli', 5000]])
+  assert.equal(menuFor(config, 'B2')[0].price, 6000)
+  assert.deepEqual(menuFor(config, 'B3'), [])
+  assert.deepEqual(missingSetup(config, 'B1'), [])
+  assert.equal(missingSetup({ ...config, gstMode: null }, 'B1').length, 1)
+  assert.equal(missingSetup({ ...config, gstRate: null }, 'B1').length, 1)
+  assert.ok(missingSetup(config, 'B4').length > 0)
+  assert.deepEqual(cleanConfig(config), config)
+  assert.equal(typeof cleanConfig({ ...config, menu: [{ ...config.menu[0], price: 0 }] }), 'string')
+})
+
+test('A bill that does not add up, or has the wrong number, is refused', () => {
+  const good = makeBill(1)
+  assert.deepEqual(cleanBill(good), good)
+  const bad: Partial<PosBill>[] = [
+    { no: 'B102-2627-000001' }, { no: 'B101-2728-000001' }, { date: '2026-12-01' }, { totals: { ...good.totals, total: 1 } },
+    { pay: { cash: 1, upi: 0, card: 0 } }, { pay: { cash: 20000, upi: -10000, card: 0 } }, { given: 100 }, { lines: [] },
+    { lines: [{ ...good.lines[0], qty: 1.5 }] }, { branch: 'CK' },
+  ]
+  for (const p of bad) assert.equal(typeof cleanBill({ ...good, ...p }), 'string', JSON.stringify(p))
+})
+
+/* ---------- The server ---------- */
+
+test('Only the Central Kitchen admin changes the setup, and two admins cannot overwrite each other', async () => {
+  assert.equal((await call('cashier@B1', 'GET', 'config')).body.config, null)
+  assert.equal((await call('kitchen@CK', 'GET', 'config')).status, 403, 'no access to Sales')
+  for (const who of ['manager@B1', 'admin@B1', 'cashier@CK']) assert.equal((await call(who, 'PUT', 'config', { config, at: null })).status, 403, who)
+  const first = await call('admin@CK', 'PUT', 'config', { config, at: null })
+  assert.equal(first.status, 200)
+  assert.equal((await call('admin@CK', 'PUT', 'config', { config, at: null })).status, 409)
+  assert.equal((await call('admin@CK', 'PUT', 'config', { config, at: '2020-01-01' })).status, 409)
+  await pause()
+  assert.equal((await call('admin@CK', 'PUT', 'config', { config, at: first.body.at })).status, 200)
+  assert.deepEqual((await call('cashier@B1', 'GET', 'config')).body.config, config)
+})
+
+test('Each device gets its own number at an outlet, and keeps it', async () => {
+  const reg = async (who: string, branch: string, device: string) => {
+    const r = await call(who, 'POST', 'registers', { branch, device })
+    return r.status === 200 ? r.body.register : r.status
+  }
+  assert.equal(await reg('cashier@B1', 'B1', DEVICE1), 1)
+  assert.equal(await reg('cashier@B1', 'B1', DEVICE1), 1)
+  assert.equal(await reg('cashier@B1', 'B1', DEVICE2), 2)
+  assert.equal(await reg('cashier@B2', 'B2', DEVICE2), 1)
+  assert.equal(await reg('cashier@B1', 'B2', DEVICE1), 403)
+  assert.equal(await reg('auditor@CK', 'B1', DEVICE1), 403, 'view only')
+  assert.equal(await reg('admin@CK', 'B3', DEVICE1), 409, 'our POS is off there')
+})
+
+test('A bill sent twice is saved once; a different bill with the same number is refused', async () => {
+  assert.equal((await send('cashier@B1', [makeBill(1)])).body.results[0].error, undefined)
+  assert.equal((await send('cashier@B1', [makeBill(1)])).body.results[0].error, undefined)
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM pos_bills').get()!.n, 1)
+  const other = makeBill(1, { lines: [{ id: 'idli', name: 'Thatte Idli', price: 5000, qty: 9 }] })
+  assert.match((await send('cashier@B1', [other])).body.results[0].error, /already has this number/)
+  assert.equal(sqlite.prepare('SELECT total FROM pos_bills').get()!.total, 10000, 'the first bill is unchanged')
+})
+
+test('One refused bill does not hold up the rest; no sending for another outlet or device', async () => {
+  const r = (await send('cashier@B1', [{ no: 'junk' }, null, makeBill(1, { branch: 'B2' }), makeBill(1, { register: 2 }), makeBill(2)])).body.results
+  assert.deepEqual(r.map((x: any) => !x.error), [false, false, false, false, true])
+  assert.ok((await send('auditor@B1', [makeBill(3)])).body.results[0].error)
+})
+
+test('A bill made offline is still accepted after its outlet is turned off or prices change', async () => {
+  const now = (await call('admin@CK', 'GET', 'config')).body
+  const changed = { ...config, outlets: { ...config.outlets, B1: { ...config.outlets.B1, own: false } }, menu: [{ ...config.menu[0], price: 9900 }] }
+  const saved = await call('admin@CK', 'PUT', 'config', { config: changed, at: now.at })
+  assert.equal(saved.status, 200)
+  assert.equal((await send('cashier@B1', [makeBill(3)])).body.results[0].error, undefined)
+  await pause()
+  assert.equal((await call('admin@CK', 'PUT', 'config', { config, at: saved.body.at })).status, 200)
+})
+
+test('Cancelling: same day, with a reason, by someone who can edit sales; the bill is kept', async () => {
+  const no = makeBill(2).no
+  const cancel = async (who: string, p: object = {}) =>
+    (await send(who, [], [{ no, branch: 'B1', reason: 'Wrong item', at: '2026-11-30T07:00:00.000Z', by: who, ...p }])).body.results[0].error
+  assert.ok(await cancel('cashier@B1'))
+  assert.ok(await cancel('manager@B2'))
+  assert.ok(await cancel('manager@B1', { by: 'someone@else' }))
+  assert.ok(await cancel('manager@B1', { reason: ' ' }))
+  assert.ok(await cancel('manager@B1', { at: '2026-11-30T18:30:00.000Z' }), 'the next day in India')
+  assert.ok(await cancel('manager@B1', { at: '2026-11-30T05:00:00.000Z' }), 'before the bill')
+  assert.equal(await cancel('manager@B1'), undefined)
+  assert.equal(await cancel('manager@B1', { reason: 'Again' }), undefined, 'sending again is fine')
+  const row = sqlite.prepare('SELECT * FROM pos_bills WHERE no = ?').get(no)!
+  assert.equal(row.cancelled_reason, 'Wrong item')
+  assert.equal(row.cancelled_by, 'manager@B1')
+  assert.deepEqual(JSON.parse(row.data as string), makeBill(2))
+  // A bill made and cancelled offline arrives together.
+  const both = await send('manager@B1', [makeBill(4)], [{ no: makeBill(4).no, branch: 'B1', reason: 'Test', at: '2026-11-30T07:00:00.000Z', by: 'manager@B1' }])
+  assert.equal(both.body.results.length, 2)
+  assert.ok(both.body.results.every((r: any) => !r.error))
+})
+
+test('Totals leave out cancelled bills, keep sources separate, and stay within the outlet', async () => {
+  assert.equal((await send('cashier@B2', [makeBill(1, { branch: 'B2' })], [], DEVICE2)).body.results[0].error, undefined)
+  sqlite.exec(`INSERT INTO pos_bills (source, branch, no, date, at, taxable, tax, round_off, total, cash, upi, card, data, received_at, sent_by)
+    VALUES ('petpooja', 'B2', 'B201-2627-000001', '2026-11-30', '', 900, 100, 0, 1000, 0, 1000, 0, '{}', '', '')`)
+  const get = async (who: string) => (await call(who, 'GET', 'summary?from=2026-11-30&to=2026-11-30')).body
+  const all = await get('admin@CK')
+  assert.deepEqual(all.map((r: any) => [r.branch, r.source, r.bills, r.cancelled, r.total]),
+    [['B1', 'own', 2, 2, 20000], ['B2', 'own', 1, 0, 10000], ['B2', 'petpooja', 1, 0, 1000]])
+  for (const r of all) {
+    assert.equal(r.cash + r.upi + r.card, r.total)
+    assert.equal(r.taxable + r.tax + r.roundOff, r.total)
+  }
+  assert.deepEqual((await get('manager@B1')).map((r: any) => r.branch), ['B1'])
+  assert.deepEqual((await call('admin@CK', 'GET', 'summary?from=2026-12-01&to=2026-12-01')).body, [])
+})
+
+test('A full batch stays under 50 database queries, and a bigger one is refused', async () => {
+  const bills = Array.from({ length: 8 }, (_, i) => makeBill(100 + i))
+  const cancels = bills.map((b) => ({ no: b.no, branch: 'B1', reason: 'Test', at: '2026-11-30T07:00:00.000Z', by: 'manager@B1' }))
+  queries = 0
+  const r = await send('manager@B1', bills, cancels)
+  assert.equal(r.body.results.length, 16)
+  assert.ok(r.body.results.every((x: any) => !x.error))
+  assert.ok(queries < 50, `${queries} queries`)
+  assert.equal((await send('manager@B1', Array.from({ length: 17 }, (_, i) => makeBill(200 + i)))).status, 413)
+})

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FileUp, Loader2, X } from 'lucide-react'
 import { Button, Field, inputCls } from './ui'
-import { BRANCHES, inr } from '../data/mock'
+import { OWN_OUTLET, BRANCHES, inr } from '../data/mock'
 import { BANK_LEDGER, GROUPS, imprestLedger, type GroupId } from '../data/books'
 import { API_ON } from '../lib/api'
 import { addLedger, addManualVoucher, groupOf, keepFile, useCustomLedgers, type ManualType, type ReceiptFile } from '../data/ledgerStore'
@@ -104,7 +104,7 @@ export function VoucherDialog({ ledger, names, branch: startBranch, by, pickFile
 }) {
   const custom = useCustomLedgers()
   const input = useRef<HTMLInputElement>(null)
-  const [branch, setBranch] = useState(startBranch === 'ALL' ? 'CK' : startBranch)
+  const [branch, setBranch] = useState(startBranch === 'ALL' ? OWN_OUTLET ?? 'CK' : startBranch)
   const bank = custom.find((l) => l.group === 'bank')?.name ?? BANK_LEDGER
   const group = groupOf(ledger, custom)
   const startType: ManualType = group === 'creditors' || group === 'indirectExp' || group === 'directExp' ? 'Payment' : 'Journal'

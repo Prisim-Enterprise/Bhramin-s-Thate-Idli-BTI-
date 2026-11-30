@@ -9,13 +9,15 @@ import {
   ScanLine, BookOpenCheck, ClipboardList, Warehouse, ShoppingCart, Store, Settings2, Building2, IndianRupee, Receipt, Cpu, PackagePlus, MinusCircle, Wallet, Users, ShieldCheck, Plug, Scale, Calculator, Library, ChevronRight, ChefHat, Menu, X, LogOut, CreditCard, FileCheck2, type LucideIcon, Truck, ArrowLeftRight, Activity, Network, PanelLeftClose, PanelLeftOpen, Landmark, FolderOpen, Banknote } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
+import { usePosSync } from '../data/posStore'
 import { IS_DEMO } from '../config'
 import Logo, { RESTO_NAME } from './Logo'
-import type { ModuleId } from '../data/mock'
+import { branchName, type ModuleId } from '../data/mock'
 
 export type NavItem = {
   to: string; label: string; icon: LucideIcon; module: ModuleId
   anyOf?: ModuleId[] // shown if the role can view any of these
+  central?: boolean  // Central Kitchen logins only: company-wide, so never shown at an outlet
   big?: boolean      // rendered as a large button
 }
 /** Can this role open the nav item? */
@@ -34,7 +36,7 @@ export const CONTROL_NAV: NavItem[] = [
   { to: '/control/deductions', label: 'Deductions', icon: MinusCircle, module: 'deductions' },
   { to: '/control/salary', label: 'Salary', icon: Wallet, module: 'salary' },
   { to: '/control/users', label: 'Users & Login', icon: Users, module: 'users' },
-  { to: '/control/roles', label: 'Role Permissions', icon: ShieldCheck, module: 'users' },
+  { to: '/control/roles', label: 'Roles & Outlet Access', icon: ShieldCheck, module: 'users' },
   { to: '/control/activity', label: 'Activity', icon: Activity, module: 'users' },
   { to: '/control/flow', label: 'Data Flow', icon: Network, module: 'settings' },
   { to: '/control/integrations', label: 'Integrations & AI', icon: Plug, module: 'settings' },
@@ -54,7 +56,7 @@ export const HUBS: Record<HubId, { label: string; icon: LucideIcon; to: string; 
     label: 'Accounting', icon: Calculator, to: '/admin/accounting', subtitle: 'Pick a report to open it',
     items: [
       { to: '/admin/accounting/tally', label: 'Gateway of Tally', icon: Library, module: 'accounts', desc: 'Company, ledgers, vouchers and Day Book, Tally style' },
-      { to: '/admin/accounting/books?book=cash&cash=Cash', label: 'Cash Book', icon: Banknote, module: 'accounts', desc: 'Head-office cash from the Tally Cash Book, day by day' },
+      { to: '/admin/accounting/books?book=cash&cash=Cash', label: 'Cash Book', icon: Banknote, module: 'accounts', central: true, desc: 'Head-office cash from the Tally Cash Book, day by day' },
       { to: '/admin/accounting/pnl', label: 'Profit & Loss', icon: Scale, module: 'accounts', desc: 'Did we make money this month?' },
       { to: '/admin/accounting/sales', label: 'Sales Report', icon: IndianRupee, module: 'sales', desc: 'How much each outlet sold' },
       { to: '/admin/accounting/expenses', label: 'Expenses Report', icon: Receipt, module: 'expenses', desc: 'Where the money went' },
@@ -70,15 +72,15 @@ export const HUBS: Record<HubId, { label: string; icon: LucideIcon; to: string; 
       { to: '/admin/accounting/zomato', label: 'Zomato', icon: Store, module: 'accounts', desc: 'Zomato sales, what Zomato kept, payouts received' },
       { to: '/admin/accounting/rapido', label: 'Rapido', icon: Store, module: 'accounts', desc: 'Rapido sales, what Rapido kept, payouts received' },
       { to: '/admin/accounting/reconcile', label: 'Reconcile', icon: FileCheck2, module: 'accounts', desc: 'Partner payouts: deductions approved, receipts matched' },
-      { to: '/admin/accounting/aggregator', label: 'Aggregator Reconciliation', icon: Landmark, module: 'accounts', desc: 'Zomato: what is owed, what reached the bank, the difference' },
+      { to: '/admin/accounting/aggregator', label: 'Aggregator Reconciliation', icon: Landmark, module: 'accounts', central: true, desc: 'Zomato: what is owed, what reached the bank, the difference' },
     ],
   },
   kitchen: {
     label: 'Kitchen Manager', icon: ChefHat, to: '/admin/kitchen', subtitle: 'Indents from outlets, stock in the central kitchen, and orders to vendors',
     items: [
-      { to: '/admin/kitchen/centre', label: 'Centre Kitchen', icon: ChefHat, module: 'indent', desc: 'Goods in and out, indents and stock' },
+      { to: '/admin/kitchen/centre', label: 'Centre Kitchen', icon: ChefHat, module: 'indent', central: true, desc: 'Goods in and out, indents and stock' },
       { to: '/admin/kitchen/indents', label: 'Branch Indents', icon: ClipboardList, module: 'indent', desc: 'What outlets have asked for' },
-      { to: '/admin/kitchen/storage', label: 'Storage / Stock', icon: Warehouse, module: 'indent', desc: 'What we have in the kitchen' },
+      { to: '/admin/kitchen/storage', label: 'Storage / Stock', icon: Warehouse, module: 'indent', central: true, desc: 'What we have in the kitchen' },
       { to: '/admin/kitchen/purchase-orders', label: 'Purchase Orders', icon: ShoppingCart, module: 'purchase', desc: 'Orders placed with vendors' },
     ],
   },
@@ -106,14 +108,16 @@ const PORTALS = {
 }
 
 export default function Layout({ portal, children }: { portal: keyof typeof PORTALS; children: ReactNode }) {
-  const { can, role } = useApp()
+  const { can, role, outlet } = useApp()
   const auth = useAuth()
+  usePosSync(auth.email, outlet, can('sales'))
   const [open, setOpen] = useState(false)
   // Desktop only: tuck the sidebar away to a slim strip of icons, for more room (e.g. Tally screens). Remembered per browser.
   const [slim, setSlimState] = useState(() => { try { return localStorage.getItem('prisim.sidebarSlim') === '1' } catch { return false } })
   const setSlim = (v: boolean) => { setSlimState(v); try { localStorage.setItem('prisim.sidebarSlim', v ? '1' : '0') } catch { /* ignore */ } }
   const navigate = useNavigate()
-  const p = PORTALS[portal]
+  // An outlet login sees its own outlet's name; the Central Kitchen sees the full dashboard's.
+  const p = portal === 'admin' && outlet ? { ...PORTALS.admin, name: `${branchName(outlet)} Dashboard` } : PORTALS[portal]
   const close = () => setOpen(false)
 
   return (
@@ -189,7 +193,7 @@ export default function Layout({ portal, children }: { portal: keyof typeof PORT
               <ArrowLeftRight size={16} className="shrink-0" /> <span className={slim ? 'lg:hidden' : ''}>Centre Kitchen Dashboard</span>
             </Link>
           )}
-          <button onClick={async () => { await auth.signOut(); navigate('/') }} title="Sign out"
+          <button onClick={async () => { if (await auth.signOut()) navigate('/') }} title="Sign out"
             className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white ${slim ? 'lg:justify-center lg:px-0' : ''}`}>
             <LogOut size={16} className="shrink-0" /> <span className={slim ? 'lg:hidden' : ''}>Sign out</span>
           </button>

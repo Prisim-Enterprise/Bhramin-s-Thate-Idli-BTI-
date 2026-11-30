@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { CheckCircle2, Plus, Trash2, X } from 'lucide-react'
 import { Button, inputCls } from './ui'
 import { useAuth } from '../context/AuthContext'
-import { BRANCHES, branchName, inr } from '../data/mock'
+import { ALL_BRANCHES, branchName, inr } from '../data/mock'
 import { CK, addMove, raiseIndent, rateOf, type Indent, type MoveLine, type StockItem } from '../data/kitchen'
 import { itemKey } from '../data/inventory'
 
 const today = () => new Date().toLocaleDateString('en-CA')
-const OUTLETS = BRANCHES.filter((b) => b.id !== CK)
+const OUTLETS = ALL_BRANCHES.filter((b) => b.id !== CK)
 
 /** Item lines with quantity (and rate, for goods received). Known items fill in their unit and rate. */
 function Lines({ lines, setLines, stock, withRate, showStock }: {

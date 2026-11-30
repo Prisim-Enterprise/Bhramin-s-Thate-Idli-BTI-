@@ -9,7 +9,7 @@ import { API_ON, getActivity, listLogins, type Activity, type ActivityEvent, typ
 
 export const KIND_NAMES: Record<string, string> = {
   dayEntries: 'Day entry', bills: 'Bill', manualVouchers: 'Voucher', ledgers: 'Ledger', file: 'File', bill: 'Bill',
-  login: 'Login', settings: 'Settings', system: 'Dashboards',
+  login: 'Login', settings: 'Settings', system: 'Dashboards', posBill: 'POS bill', posDevice: 'Billing device',
 }
 
 /** One audit row in plain words. */
@@ -23,6 +23,9 @@ export function describe(e: ActivityEvent): { text: string; tone: 'green' | 'red
     case 'login-create': return { text: `Created login ${e.id}`, tone: 'green' }
     case 'login-change': return { text: `Changed login ${e.id}`, tone: 'amber' }
     case 'permissions': return { text: 'Changed role permissions', tone: 'amber' }
+    case 'pos-setup': return { text: 'Changed the POS menu or settings', tone: 'amber' }
+    case 'pos-device': return { text: `Set up a billing device: ${e.id}`, tone: 'green' }
+    case 'pos-cancel': return { text: `Cancelled POS bill ${e.id}`, tone: 'red' }
     case 'turn-off': return { text: 'Turned the dashboards OFF', tone: 'red' }
     case 'turn-on': return { text: 'Turned the dashboards ON', tone: 'green' }
     default: return { text: `${e.action} ${what} ${e.id}`, tone: 'slate' }

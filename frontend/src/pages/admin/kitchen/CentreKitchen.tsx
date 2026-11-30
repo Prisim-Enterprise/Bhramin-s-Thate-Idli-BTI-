@@ -61,9 +61,9 @@ export default function CentreKitchen({ initial = 'indents' }: { initial?: CkTab
   const [tab, setTab] = useState<CkTab>(initial)
   const [dialog, setDialog] = useState<null | { kind: 'in' | 'out'; indent?: Indent } | 'indent'>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const myBranch = (() => { const b = auth.session?.user.app_metadata?.branch as string | undefined; return b && b !== 'HO' ? b : null })()
+  const { outlet: myBranch } = useApp()
   // Receiving and issuing goods is Centre Kitchen work (Indents: approve or edit), not outlet managers'.
-  const canIssue = can('indent', 'approve') || can('indent', 'edit')
+  const canIssue = !myBranch && (can('indent', 'approve') || can('indent', 'edit'))
   const canRaise = can('indent', 'create')
 
   const ins = ck.flows.filter((f) => f.kind === 'in')
@@ -80,7 +80,7 @@ export default function CentreKitchen({ initial = 'indents' }: { initial?: CkTab
   return (
     <div className="mx-auto max-w-7xl">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-xl font-semibold text-slate-900">Centre Kitchen</h1><p className="mt-1 text-sm text-slate-500">Indents from outlets, goods coming in and going out, and what's in stock</p></div>
+        <div><h1 className="text-xl font-semibold text-slate-900">{myBranch ? 'Indents' : 'Centre Kitchen'}</h1><p className="mt-1 text-sm text-slate-500">{myBranch ? `What ${branchName(myBranch)} has asked the Centre Kitchen for` : "Indents from outlets, goods coming in and going out, and what's in stock"}</p></div>
         <div className="flex flex-wrap gap-2">
           {canRaise && <Button variant="secondary" icon={ClipboardList} onClick={() => { setDialog('indent'); setNotice(null) }}>Raise indent</Button>}
           {canIssue && <Button variant="secondary" icon={ArrowDownToLine} onClick={() => { setDialog({ kind: 'in' }); setNotice(null) }}>Goods received</Button>}
@@ -89,7 +89,7 @@ export default function CentreKitchen({ initial = 'indents' }: { initial?: CkTab
       </div>
       {notice && <p className="mb-4 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800"><CheckCircle2 size={16} />{notice}</p>}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {!myBranch && <><div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Tile label="Indents waiting" value={String(waiting.length)} tone={waiting.length ? 'amber' : 'green'} note={waiting.length ? [...new Set(waiting.map((i) => branchName(i.branch)))].join(', ') : 'all sent'} />
         <Tile label="Came in" value={money(sum(ins))} note={`${ins.length} deliveries`} />
         <Tile label="Went out" value={money(sum(outs))} note={`${outs.length} issues to outlets`} />
@@ -103,7 +103,7 @@ export default function CentreKitchen({ initial = 'indents' }: { initial?: CkTab
             <t.icon size={15} />{t.label}{t.id === 'indents' && waiting.length > 0 && <span className={`rounded-full px-1.5 text-xs ${tab === t.id ? 'bg-white/25' : 'bg-amber-100 text-amber-800'}`}>{waiting.length}</span>}
           </button>
         ))}
-      </div>
+      </div></>}
 
       <Card className="mt-4" pad={false}>
         {tab === 'indents' && (
@@ -117,7 +117,7 @@ export default function CentreKitchen({ initial = 'indents' }: { initial?: CkTab
                 <td><span className="block">{i.addedBy}</span><span className="text-xs text-slate-500">{fmtDateTime(i.addedAt)}</span></td>
                 <td className="whitespace-nowrap text-right">
                   {canIssue && (i.status === 'open' || i.status === 'part') && <Button size="sm" icon={ArrowUpFromLine} onClick={() => { setDialog({ kind: 'out', indent: i }); setNotice(null) }}>Issue</Button>}
-                  {(i.status === 'open') && (canIssue || i.addedBy === auth.email) && (
+                  {(i.status === 'open') && (canIssue || (can('indent', 'create') && i.addedBy === auth.email)) && (
                     <Button size="sm" variant="ghost" icon={XCircle} onClick={() => { if (confirm('Cancel this indent?')) saveIndent({ ...i, status: 'cancelled', updatedBy: auth.email ?? '', updatedAt: new Date().toISOString() }) }}>Cancel</Button>
                   )}
                 </td>
