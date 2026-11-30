@@ -30,7 +30,7 @@ export default function AccountingHub() {
     '/admin/accounting/tally': ent.count ? { value: String(ent.count), caption: ent.count === 1 ? 'day entry in the books' : 'day entries in the books' } : { value: '—', caption: 'no entries yet' },
     '/admin/accounting/pnl': R.hasData ? { value: money(pl.net), caption: (pl.net >= 0 ? 'profit' : 'loss') + when, tone: pl.net >= 0 ? 'good' : 'bad' }
       : !p.sales && !p.opex ? { value: '—', caption: 'no figures yet' } : { value: money(p.net), caption: p.net >= 0 ? 'profit this month' : 'loss this month', tone: p.net >= 0 ? 'good' : 'bad' },
-    '/admin/accounting/sales': ent.count ? { value: money(ent.sales), caption: `food sales · ${ent.count} day ${ent.count === 1 ? 'entry' : 'entries'}` } : { value: money(p.sales), caption: 'sold this month' },
+    '/admin/accounting/sales': ent.count ? { value: money(ent.sales), caption: `Item Amount (excl) · ${ent.count} day ${ent.count === 1 ? 'entry' : 'entries'}` } : { value: money(p.sales), caption: 'sold this month' },
     '/admin/accounting/expenses': R.hasData && pl.running + pl.staff ? { value: money(pl.running + pl.staff), caption: 'expenses + staff' + when } : ent.expense ? { value: money(ent.expense), caption: 'paid out in day entries' } : { value: money(p.opex + p.depreciation), caption: 'running costs' },
     '/admin/accounting/vendors': (() => { const n = new Set(posted.filter((b) => b.vendor.trim()).map((b) => ledgerKey(b.vendor))).size
       return n ? { value: String(n), caption: n === 1 ? 'vendor with posted bills' : 'vendors with posted bills' } : { value: '—', caption: 'no posted bills yet' } })(),

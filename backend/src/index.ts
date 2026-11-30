@@ -1,5 +1,9 @@
 import { readBillWithSarvam, readStatementWithSarvam } from './sarvam'
-import { DEFAULT_MATRIX, FILE_RULE, KIND_RULES, ROLES, allowed, cleanMatrix, settlementChangeRefused, type Matrix, type Role } from './permissions'
+import {
+  DEFAULT_MATRIX, FILE_RULE, KIND_RULES, OUTLET_READS_SHARED, OUTLET_WRITES_SHARED, ROLES, allowed, canRead, cleanMatrix, cleanOutletAccess,
+  effectiveRole, outletOf, rightsFor, settlementChangeRefused, type Matrix, type OutletAccess, type Role,
+} from './permissions'
+import { posRoute } from './pos'
 import { UserError, createLogin, listLogins, updateLogin } from './users'
 
 // BTI API: saves dashboard records in D1 and bill files in R2.
@@ -15,7 +19,7 @@ export interface Env {
   SUPABASE_SECRET_KEY?: string // secret, for managing logins: npx wrangler secret put SUPABASE_SECRET_KEY
 }
 
-// branch: 'HO' = every branch; otherwise the one branch this login works in.
+// branch: 'CK' (Central Kitchen) or 'HO' = every outlet; otherwise the one outlet this login works in.
 type User = { id: string; email: string; role: Role; branch: string }
 
 // Handwritten bills read by Sarvam per day, whole company (India time). Above this, bills are typed in.
@@ -52,11 +56,12 @@ async function userFrom(req: Request, env: Env): Promise<User | null> {
   // A login turned off in the Control Panel can't use the API, even with a token issued earlier.
   if (u.banned_until && new Date(u.banned_until).getTime() > Date.now()) return null
   const r = u.app_metadata?.role as Role
+  const branch = u.app_metadata?.branch || 'HO'
   const user: User = {
     id: u.id ?? '',
     email: u.email ?? 'unknown',
-    role: ROLES.includes(r) ? r : 'auditor',
-    branch: u.app_metadata?.branch || 'HO',
+    role: effectiveRole(ROLES.includes(r) ? r : 'auditor', branch),
+    branch,
   }
   if (cache.size > 500) cache.clear()
   cache.set(token, { user, until: Date.now() + 60_000 })
@@ -96,6 +101,18 @@ async function matrix(env: Env): Promise<Matrix> {
   return (row && cleanMatrix(JSON.parse(row.value))) || DEFAULT_MATRIX
 }
 
+/** What each outlet may open, assigned by the Central Kitchen. */
+async function outletAccess(env: Env): Promise<OutletAccess> {
+  const row = await setting(env, 'outletAccess')
+  return (row && cleanOutletAccess(JSON.parse(row.value))) || {}
+}
+
+/** What this login may do right now: its role, narrowed by its outlet. */
+async function rightsOf(env: Env, user: User) {
+  const [m, access] = await Promise.all([matrix(env), outletAccess(env)])
+  return rightsFor(m, access, user.role, user.branch)
+}
+
 /* ---------- Helpers ---------- */
 
 function cors(req: Request, env: Env): Record<string, string> {
@@ -119,8 +136,6 @@ async function audit(env: Env, email: string, action: string, kind: string, id: 
   await env.DB.prepare('INSERT INTO audit_log (at, email, action, kind, id) VALUES (?, ?, ?, ?, ?)')
     .bind(new Date().toISOString(), email, action, kind, id).run()
 }
-
-const limitedTo = (u: User) => (u.branch && u.branch !== 'HO' ? u.branch : null)
 
 /* ---------- Routes ---------- */
 
@@ -158,10 +173,23 @@ async function handle(req: Request, env: Env): Promise<Response> {
 
   // GET /api/permissions -> the role permission matrix (everyone needs it to draw their screens)
   // PUT /api/permissions (admins only)
+  // PUT /api/permissions/outlets -> what each outlet may open (admins only)
+  if (parts[1] === 'permissions' && parts[2] === 'outlets') {
+    if (req.method !== 'PUT') return json({ error: 'Not allowed' }, 405)
+    if (!isAdmin) return json({ error: 'Only the Central Kitchen admin can change what outlets may open.' }, 403)
+    const outlets = cleanOutletAccess(await req.json())
+    if (!outlets) return json({ error: 'Bad outlet access' }, 400)
+    await saveSetting(env, 'outletAccess', outlets, user.email)
+    await audit(env, user.email, 'outlet-access', 'settings', 'outletAccess')
+    return json({ outlets })
+  }
   if (parts[1] === 'permissions') {
     if (req.method === 'GET') {
       const row = await setting(env, 'permissions')
-      return json({ matrix: await matrix(env), at: row?.updated_at ?? null, by: row?.updated_by ?? null })
+      const outlets = await outletAccess(env)
+      // An outlet login only needs its own outlet's settings.
+      const own = outletOf(user.branch)
+      return json({ matrix: await matrix(env), outlets: own ? { [own]: outlets[own] ?? {} } : outlets, at: row?.updated_at ?? null, by: row?.updated_by ?? null })
     }
     if (req.method === 'PUT') {
       if (!isAdmin) return json({ error: 'Only admins can change permissions.' }, 403)
@@ -267,25 +295,35 @@ async function handle(req: Request, env: Env): Promise<Response> {
     return json({ days, events: events.results, perUser: perUser.results, perKind: perKind.results, daily: daily.results, stored: stored.results })
   }
 
+  // /api/pos/...: menu and settings, billing devices, bills, sales totals (see pos.ts)
+  if (parts[1] === 'pos') {
+    const r = await posRoute(req, env, user, await rightsOf(env, user), parts.slice(2), (action, kind, id) => audit(env, user.email, action, kind, id))
+    return json(r.body, r.status)
+  }
+
   // /api/docs/:kind and /api/docs/:kind/:id
   if (parts[1] === 'docs') {
     const kind = parts[2]
     const rules = KIND_RULES[kind]
     if (!rules) return json({ error: 'Unknown record type' }, 404)
     const id = parts[3] ? decodeURIComponent(parts[3]) : ''
-    const only = limitedTo(user)
+    const only = outletOf(user.branch)
+    const rights = await rightsOf(env, user)
 
     if (req.method === 'GET' && !id) {
-      // A login tied to one branch sees that branch's records (and ones with no branch, like ledgers).
+      // Not theirs to see: an empty list, not an error, so the rest of the dashboard still loads.
+      if (!canRead(rights, kind)) return json([])
+      // An outlet login sees its own outlet's records (and the few kinds every outlet shares, like ledgers).
+      const mine = OUTLET_READS_SHARED.includes(kind) ? '(branch = ? OR branch IS NULL)' : 'branch = ?'
       const { results } = only
-        ? await env.DB.prepare('SELECT data FROM docs WHERE kind = ? AND (branch = ? OR branch IS NULL) ORDER BY date DESC, updated_at DESC').bind(kind, only).all<{ data: string }>()
+        ? await env.DB.prepare(`SELECT data FROM docs WHERE kind = ? AND ${mine} ORDER BY date DESC, updated_at DESC`).bind(kind, only).all<{ data: string }>()
         : await env.DB.prepare('SELECT data FROM docs WHERE kind = ? ORDER BY date DESC, updated_at DESC').bind(kind).all<{ data: string }>()
       return json(results.map((r) => JSON.parse(r.data)))
     }
 
-    const m = await matrix(env)
     const existing = id ? await env.DB.prepare('SELECT branch FROM docs WHERE kind = ? AND id = ?').bind(kind, id).first<{ branch: string | null }>() : null
-    const otherBranch = (b: string | null | undefined) => !!only && !!b && b !== only
+    // An outlet changes only its own records: not another outlet's, and not the company's (no outlet), except shared ledgers.
+    const otherBranch = (b: string | null) => !!only && b !== only && !(b === null && OUTLET_WRITES_SHARED.includes(kind))
     // Finalised weekly statements (Aggregator Reconciliation) are locked, and so are their bank matches.
     const dataOf = async (k: string, i: string) => {
       const r = await env.DB.prepare('SELECT data FROM docs WHERE kind = ? AND id = ?').bind(k, i).first<{ data: string }>()
@@ -294,12 +332,12 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const finalisedWeek = async (settlement: unknown) => typeof settlement === 'string' && !!(await dataOf('settlements', settlement))?.finalised
 
     if (req.method === 'PUT' && id) {
-      if (!allowed(m, user.role, rules.write)) return json({ error: `Your role (${user.role}) can only view.` }, 403)
+      if (!allowed(rights, rules.write)) return json({ error: `Your role (${user.role}) can only view.` }, 403)
       const doc = (await req.json()) as Record<string, unknown>
       const branch = typeof doc.branch === 'string' ? doc.branch : null
-      if (otherBranch(branch) || otherBranch(existing?.branch)) return json({ error: 'Your login can only change records of your own branch.' }, 403)
+      if (otherBranch(branch) || (existing && otherBranch(existing.branch))) return json({ error: 'Your login can only change records of your own branch.' }, 403)
       if (kind === 'settlements') {
-        const refused = settlementChangeRefused(await dataOf(kind, id), doc, allowed(m, user.role, [['accounts', ['approve']]]))
+        const refused = settlementChangeRefused(await dataOf(kind, id), doc, allowed(rights, [['accounts', ['approve']]]))
         if (refused) return json({ error: refused }, 409)
       }
       if (kind === 'bankMatches') {
@@ -318,8 +356,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
       return json({ ok: true })
     }
     if (req.method === 'DELETE' && id) {
-      if (!allowed(m, user.role, rules.remove)) return json({ error: `Your role (${user.role}) can't delete.` }, 403)
-      if (otherBranch(existing?.branch)) return json({ error: 'Your login can only change records of your own branch.' }, 403)
+      if (!allowed(rights, rules.remove)) return json({ error: `Your role (${user.role}) can't delete.` }, 403)
+      // Shared ledgers can be added by an outlet, but deleting one would affect every outlet.
+      if (only && existing && existing.branch !== only) return json({ error: 'Your login can only change records of your own branch.' }, 403)
       if (kind === 'settlements' && (await dataOf(kind, id))?.finalised) return json({ error: 'That week is finalised and cannot be deleted.' }, 409)
       if (kind === 'bankMatches' && (await finalisedWeek((await dataOf(kind, id))?.settlementId))) return json({ error: 'That week is finalised. Reopen it before changing its bank matches.' }, 409)
       await env.DB.prepare('DELETE FROM docs WHERE kind = ? AND id = ?').bind(kind, id).run()
@@ -332,7 +371,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
   // POST /api/import/sheet {url} -> the Google Sheet as .xlsx (Aggregator Reconciliation: a statement kept in Google Sheets).
   // Only docs.google.com spreadsheets, fetched by ID; the sheet must be shared "anyone with the link can view".
   if (parts[1] === 'import' && parts[2] === 'sheet' && req.method === 'POST') {
-    if (!allowed(await matrix(env), user.role, [['accounts', ['create', 'edit']]])) return json({ error: `Your role (${user.role}) can't import statements.` }, 403)
+    if (!allowed(await rightsOf(env, user), [['accounts', ['create', 'edit']]])) return json({ error: `Your role (${user.role}) can't import statements.` }, 403)
     const { url: link } = (await req.json().catch(() => ({}))) as { url?: string }
     const sheetId = String(link ?? '').match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([A-Za-z0-9_-]{20,100})(?:[/?#]|$)/)?.[1]
     if (!sheetId) return json({ error: 'Paste a Google Sheets link (https://docs.google.com/spreadsheets/d/…).' }, 400)
@@ -352,7 +391,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
 
   // POST /api/read-bill  (body = bill image/PDF, X-File-Name, X-Pages = pages in it)  ->  bill read by Sarvam
   if (parts[1] === 'read-bill' && req.method === 'POST') {
-    if (!allowed(await matrix(env), user.role, FILE_RULE)) return json({ error: `Your role (${user.role}) can only view.` }, 403)
+    if (!allowed(await rightsOf(env, user), FILE_RULE)) return json({ error: `Your role (${user.role}) can only view.` }, 403)
     if (!env.SARVAM_API_KEY) return json({ error: 'Bill reading is not set up (no Sarvam key on the server).' }, 503)
     const pages = Math.max(1, Number(req.headers.get('X-Pages') ?? 1) || 1)
     const used = await readsToday(env)
@@ -375,7 +414,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
   // POST /api/read-statement  (body = scanned statement PDF/photo)  ->  weekly payout statement read by Sarvam
   // Shares the daily reading limit with handwritten bills.
   if (parts[1] === 'read-statement' && req.method === 'POST') {
-    if (!allowed(await matrix(env), user.role, KIND_RULES.settlements.write)) return json({ error: `Your role (${user.role}) can only view.` }, 403)
+    if (!allowed(await rightsOf(env, user), KIND_RULES.settlements.write)) return json({ error: `Your role (${user.role}) can only view.` }, 403)
     if (!env.SARVAM_API_KEY) return json({ error: 'Statement reading is not set up (no Sarvam key on the server).' }, 503)
     const pages = Math.max(1, Number(req.headers.get('X-Pages') ?? 1) || 1)
     const used = await readsToday(env)
@@ -398,7 +437,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
   // GET  /api/files/:key
   if (parts[1] === 'files') {
     if (req.method === 'POST') {
-      if (!allowed(await matrix(env), user.role, FILE_RULE)) return json({ error: `Your role (${user.role}) can only view.` }, 403)
+      if (!allowed(await rightsOf(env, user), FILE_RULE)) return json({ error: `Your role (${user.role}) can only view.` }, 403)
       const size = Number(req.headers.get('Content-Length') ?? 0)
       if (size > MAX_FILE) return json({ error: 'File is over 20 MB.' }, 413)
       const name = decodeURIComponent(req.headers.get('X-File-Name') ?? 'bill').replace(/[^\w.\- ]+/g, '_').slice(0, 120)

@@ -1,4 +1,6 @@
 import { supabase } from './supabase'
+import type { OutletAccess } from '../data/access'
+import type { PosBill, PosConfig } from '../data/posRules'
 
 // Talks to the BTI API on Cloudflare (D1 database + R2 files).
 // Off when VITE_API_URL is not set: the app then keeps data in this browser only.
@@ -127,12 +129,23 @@ export async function updateLogin(id: string, patch: Partial<{ name: string; rol
   return (await call('/api/users/' + encodeURIComponent(id), sendJson('PATCH', patch))).json() as Promise<Login>
 }
 
-export type SavedPermissions<M> = { matrix: M; at?: string | null; by?: string | null }
+/** The signed-in login's role and branch as the server has them now (the sign-in token can be up to an hour old). */
+export async function getMe(): Promise<{ id: string; email: string; role: string; branch: string }> {
+  return (await call('/api/me')).json() as Promise<{ id: string; email: string; role: string; branch: string }>
+}
+
+// outlets is missing when the API hasn't been updated yet.
+export type SavedPermissions<M> = { matrix: M; outlets?: OutletAccess; at?: string | null; by?: string | null }
 export async function getPermissions<M>(): Promise<SavedPermissions<M>> {
   return (await call('/api/permissions')).json() as Promise<SavedPermissions<M>>
 }
 export async function putPermissions<M>(matrix: M): Promise<SavedPermissions<M>> {
   return (await call('/api/permissions', sendJson('PUT', matrix))).json() as Promise<SavedPermissions<M>>
+}
+
+/** What each outlet may open (Central Kitchen admin only). */
+export async function putOutletAccess(outlets: OutletAccess): Promise<{ outlets: OutletAccess }> {
+  return (await call('/api/permissions/outlets', sendJson('PUT', outlets))).json() as Promise<{ outlets: OutletAccess }>
 }
 
 export type ActivityEvent = { at: string; email: string; action: string; kind: string; id: string }
@@ -147,6 +160,33 @@ export type Activity = {
 export async function getActivity(days = 30, email = ''): Promise<Activity> {
   const q = new URLSearchParams({ days: String(days), ...(email ? { email } : {}) })
   return (await call('/api/activity?' + q.toString())).json() as Promise<Activity>
+}
+
+/* ---------- POS (billing counter) ---------- */
+
+export type PosConfigReply = { config: PosConfig | null; at: string | null; by: string | null }
+export async function getPosConfig(): Promise<PosConfigReply & { now: string }> {
+  return (await call('/api/pos/config')).json() as Promise<PosConfigReply & { now: string }>
+}
+/** at = the version that was edited. Refused if someone else has saved since. */
+export async function putPosConfig(config: PosConfig, at: string | null): Promise<PosConfigReply> {
+  return (await call('/api/pos/config', sendJson('PUT', { config, at }))).json() as Promise<PosConfigReply>
+}
+export async function registerPosDevice(branch: string, device: string): Promise<{ register: number }> {
+  return (await call('/api/pos/registers', sendJson('POST', { branch, device }))).json() as Promise<{ register: number }>
+}
+export type PosCancel = { no: string; branch: string; reason: string; at: string; by: string }
+export type PosSyncReply = { results: { no: string; what: 'bill' | 'cancel'; error?: string }[]; now: string }
+export async function sendPosBills(device: string, bills: PosBill[], cancels: PosCancel[]): Promise<PosSyncReply> {
+  return (await call('/api/pos/sync', sendJson('POST', { device, bills, cancels }))).json() as Promise<PosSyncReply>
+}
+/** Money in paise. */
+export type PosDay = {
+  branch: string; date: string; source: string; bills: number; cancelled: number
+  taxable: number; tax: number; roundOff: number; total: number; cash: number; upi: number; card: number
+}
+export async function getPosSummary(from: string, to: string): Promise<PosDay[]> {
+  return (await call('/api/pos/summary?' + new URLSearchParams({ from, to }).toString())).json() as Promise<PosDay[]>
 }
 
 /** Is the API reachable at all (no login needed)? */

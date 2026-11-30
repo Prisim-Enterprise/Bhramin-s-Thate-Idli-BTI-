@@ -24,7 +24,7 @@ export function IncomeReport({ d, scope }: { d: Data; scope: Scope }) {
   const s = p.sales
   const entries = inMonth(d.entries, scope.month).filter((e) => !scope.branch || e.branch === scope.branch)
   const lines = [
-    { label: 'Food sales (without GST)', v: s.food },
+    { label: 'Food sales: Item Amount (excl)', v: s.food },
     { label: 'Container charges', v: s.container },
     ...(s.roundOff ? [{ label: 'Round off', v: s.roundOff }] : []),
     { label: 'Less: settlement discounts', v: -s.discount },
@@ -50,7 +50,7 @@ export function IncomeReport({ d, scope }: { d: Data; scope: Scope }) {
       ].filter(Boolean)} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Tile label="Net income" value={money(p.income)} tone="green" />
-        <Tile label="Food sales" value={money(s.food)} note="Without GST" />
+        <Tile label="Item Amount (excl)" value={money(s.food)} note="Food sales without GST" />
         <Tile label="Container charges" value={money(s.container)} />
         <Tile label="GST collected" value={money(s.gst)} note="Not income · owed to government" />
       </div>
@@ -76,7 +76,7 @@ export function IncomeReport({ d, scope }: { d: Data; scope: Scope }) {
       {outlets.length > 0 && (
         <Card title="Income by outlet" className="mt-4" pad={false}>
           <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500"><tr>{['Outlet', 'Food sales', 'Container', 'Discounts', 'Net income'].map((h, i) => <th key={h} className={`px-4 py-2 font-medium ${i ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr></thead>
+            <thead className="bg-slate-50 text-xs text-slate-500"><tr>{['Outlet', 'Item Amount (excl)', 'Container', 'Discounts', 'Net income'].map((h, i) => <th key={h} className={`px-4 py-2 font-medium ${i ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100">
               {outlets.map(({ b, p: q }) => (
                 <tr key={b.id}><td className="px-4 py-2.5 font-medium">{b.name}</td><td className="px-4 text-right tabular-nums">{inr(Math.round(q.sales.food))}</td>

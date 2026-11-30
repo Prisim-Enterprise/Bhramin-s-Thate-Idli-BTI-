@@ -53,6 +53,81 @@ export function cleanMatrix(input: unknown): Matrix | null {
   return out
 }
 
+/* ---------- Central Kitchen and outlets ---------- */
+// Central Kitchen (CK; older logins say HO, Head Office) works across every outlet, and Admin, the main account,
+// exists only there. An outlet login works in its own outlet only, with its role's permissions narrowed by what
+// the Central Kitchen assigned to that outlet. Keep in step with frontend/src/data/access.ts.
+
+/** The one outlet a login works in, or null for the Central Kitchen (every outlet). */
+export const outletOf = (branch: string | null | undefined): string | null => (!branch || branch === 'CK' || branch === 'HO' ? null : branch)
+
+/** An outlet can't hold the main account: an Admin login tied to an outlet works as its Manager. */
+export const effectiveRole = (role: Role, branch: string): Role => (role === 'admin' && outletOf(branch) ? 'manager' : role)
+
+/** Logins, roles and Control Panel settings never open at an outlet. */
+export const CENTRAL_MODULES: readonly ModuleId[] = ['users', 'settings']
+
+/** Per outlet and module: 'none' = hidden, 'view' = look only. Anything not listed follows the login's role. */
+export type OutletAccess = Record<string, Partial<Record<ModuleId, 'none' | 'view'>>>
+
+export function cleanOutletAccess(input: unknown): OutletAccess | null {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null
+  const out: OutletAccess = {}
+  for (const [branch, mods] of Object.entries(input as Record<string, unknown>).slice(0, 200)) {
+    if (!/^[A-Z0-9]{1,6}$/.test(branch) || !outletOf(branch) || !mods || typeof mods !== 'object') continue
+    const row: OutletAccess[string] = {}
+    for (const m of MODULES) {
+      const v = (mods as Record<string, unknown>)[m]
+      if (!CENTRAL_MODULES.includes(m) && (v === 'none' || v === 'view')) row[m] = v
+    }
+    if (Object.keys(row).length) out[branch] = row
+  }
+  return out
+}
+
+export type Rights = Record<ModuleId, Action[]>
+
+/** What a login may really do: its role, narrowed by its outlet. An outlet's setting can only take away, never add. */
+export function rightsFor(matrix: Matrix, access: OutletAccess, role: Role, branch: string): Rights {
+  const outlet = outletOf(branch)
+  const row = matrix[effectiveRole(role, branch)]
+  return Object.fromEntries(MODULES.map((m) => {
+    const acts = row?.[m] ?? []
+    if (!outlet) return [m, acts]
+    const limit = CENTRAL_MODULES.includes(m) ? 'none' : access[outlet]?.[m]
+    return [m, limit === 'none' ? [] : limit === 'view' ? acts.filter((a) => a === 'view') : acts]
+  })) as Rights
+}
+
+// Which modules let a login read each kind of record (view on any of them). Whoever may write a kind may read it too.
+// A kind lists every module whose screens are worked out from it.
+export const READ_RULES: Record<string, ModuleId[]> = {
+  dayEntries: ['sales', 'expenses', 'accounts', 'purchase', 'deductions', 'salary'],
+  bills: ['ocr', 'purchase', 'accounts', 'indent', 'expenses'],
+  ledgers: ['accounts', 'expenses', 'ocr', 'purchase', 'sales', 'deductions', 'salary', 'indent'],
+  manualVouchers: ['accounts', 'expenses', 'ocr', 'purchase', 'sales', 'deductions', 'salary', 'indent'],
+  closingStock: ['indent', 'purchase'],
+  stockMoves: ['indent', 'purchase'],
+  indents: ['indent', 'purchase'],
+  paySplits: ['sales', 'accounts'],
+  mkPayouts: ['sales', 'accounts'],
+  settlements: ['accounts'],
+  company: ['accounts'],
+  bankRecos: ['accounts'],
+  bankLines: ['accounts'],
+  uploads: ['accounts'],
+  bankOpening: ['accounts'],
+  partnerTerms: ['accounts', 'settings'],
+  bankMatches: ['accounts'],
+  aggregatorOutlets: ['accounts'],
+}
+
+// Records without an outlet are the company's own (its bank statements, reconciliations) and stay with the
+// Central Kitchen. Outlets get only these: ledger names (needed to enter anything) and the company's name.
+export const OUTLET_READS_SHARED: readonly string[] = ['ledgers', 'company']
+/** Outlets may also add to the shared ledger list, e.g. a new vendor when a bill is posted. */
+export const OUTLET_WRITES_SHARED: readonly string[] = ['ledgers']
+
 // Which Control Panel modules decide who may change each kind of record.
 // write = create or edit on any of them; remove = delete or edit.
 export const KIND_RULES: Record<string, { write: [ModuleId, Action[]][]; remove: [ModuleId, Action[]][] }> = {
@@ -114,7 +189,10 @@ export function settlementChangeRefused(existing: Record<string, unknown> | null
 // Uploading files (bills, receipts) and reading handwritten bills.
 export const FILE_RULE: [ModuleId, Action[]][] = [['ocr', ['create']], ['accounts', ['create']]]
 
-export function allowed(matrix: Matrix, role: Role, rule: [ModuleId, Action[]][]): boolean {
-  if (role === 'admin') return true
-  return rule.some(([m, acts]) => acts.some((a) => matrix[role]?.[m]?.includes(a)))
+export function allowed(rights: Rights, rule: [ModuleId, Action[]][]): boolean {
+  return rule.some(([m, acts]) => acts.some((a) => rights[m]?.includes(a)))
+}
+
+export function canRead(rights: Rights, kind: string): boolean {
+  return (READ_RULES[kind] ?? []).some((m) => rights[m]?.includes('view')) || allowed(rights, KIND_RULES[kind]?.write ?? [])
 }

@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "build:share": "tsc -b && vite build --mode share && node scripts/make-share.mjs",
     "preview": "vite preview",
-    "test:recon": "node scripts/test-recon.mjs"
+    "test:recon": "node scripts/test-recon.mjs",
+    "test:access": "node scripts/test-access.mjs",
+    "test:pos": "node scripts/test-pos.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.45.4",

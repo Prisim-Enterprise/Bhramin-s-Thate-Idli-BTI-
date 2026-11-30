@@ -167,7 +167,7 @@ export function NoAccess({ module }: { module: string }) {
     <div className="mx-auto mt-20 max-w-md rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
       <p className="text-base font-semibold text-slate-800">No access</p>
       <p className="mt-1 text-sm text-slate-500">
-        Your role can't view <b>{module}</b>. Ask an admin to grant it under Control Panel → Role Permissions.
+        Your login can't open <b>{module}</b>. If you need it, ask the Central Kitchen admin.
       </p>
     </div>
   )

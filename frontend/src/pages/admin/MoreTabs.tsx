@@ -2,7 +2,9 @@ import { Link } from 'react-router-dom'
 import { Gift, Megaphone, MessageCircle, Phone, Search, Star, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react'
 import { Badge } from '../../components/ui'
 import { useApp } from '../../context/AppContext'
-import { BRANCHES, BRANCH_INFO, RECIPES, inr } from '../../data/mock'
+import { BRANCHES, BRANCH_INFO, inr } from '../../data/mock'
+import { menuFor } from '../../data/posRules'
+import { usePos } from '../../data/posStore'
 import { useEntries } from '../../data/entries'
 import { NeedsConnection, OpsHeader } from './ops/shared'
 
@@ -16,22 +18,26 @@ function Empty({ icon: Icon, title, text }: { icon: LucideIcon; title: string; t
   )
 }
 
-/** Menu: dishes with their price and ingredient cost. Filled from the POS menu once it is connected. */
+/** Menu: what the POS sells. Changed in POS Setup. */
 export function MenuPage() {
+  const { can, outlet } = useApp()
+  const { config } = usePos()
+  const items = !config ? [] : outlet ? menuFor(config, outlet) : config.menu.filter((i) => i.active)
   return (
     <div className="mx-auto max-w-7xl">
-      <OpsHeader title="Menu" />
-      <NeedsConnection what="The menu (dishes, prices, categories) is synced from the POS once it is connected." />
-      {RECIPES.length ? (
+      <OpsHeader title="Menu">
+        {!outlet && can('settings', 'edit') && <Link to="/admin/pos/setup" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">Edit in POS Setup</Link>}
+      </OpsHeader>
+      {items.length ? (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <table className="w-full min-w-[560px] text-sm">
-            <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr><th className="px-5 py-2.5 font-medium">Dish</th><th className="font-medium">Category</th><th className="px-3 text-right font-medium">Price</th><th className="px-3 text-right font-medium">Ingredient cost</th><th className="px-5 text-right font-medium">Food cost</th></tr></thead>
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr><th className="px-5 py-2.5 font-medium">Dish</th><th className="font-medium">Category</th><th className="px-5 text-right font-medium">Price</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
-              {RECIPES.map((r) => <tr key={r.dish}><td className="px-5 py-3 font-medium">{r.dish}</td><td>{r.category}</td><td className="px-3 text-right">{inr(r.price)}</td><td className="px-3 text-right">{inr(r.cost)}</td><td className="px-5 text-right">{((r.cost / r.price) * 100).toFixed(0)}%</td></tr>)}
+              {items.map((i) => <tr key={i.id}><td className="px-5 py-3 font-medium">{i.name}</td><td>{i.category}</td><td className="px-5 text-right">{inr(i.price / 100)}</td></tr>)}
             </tbody>
           </table>
         </div>
-      ) : <Empty icon={UtensilsCrossed} title="No menu items yet" text="Dishes, prices and categories appear here once the POS menu is connected. Each dish's food cost is then worked out from its recipe." />}
+      ) : <Empty icon={UtensilsCrossed} title="No menu items yet" text="Dishes and prices appear here once the Central Kitchen admin adds them in POS Setup." />}
     </div>
   )
 }

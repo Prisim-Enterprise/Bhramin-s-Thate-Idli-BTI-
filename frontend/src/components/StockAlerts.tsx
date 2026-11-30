@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, Bell, BellRing, FileWarning, PackageX, Scale, Volume2, VolumeX, X } from 'lucide-react'
 import { playAlertSound, setSoundOn, soundOn } from '../lib/alertSound'
 import { useApp } from '../context/AppContext'
-import { useAuth } from '../context/AuthContext'
 import { accountingOnly, branchName } from '../data/mock'
 import { niceDate, useEntries } from '../data/entries'
 import { LOW_SHARE, useStockAlerts, type StockAlert } from '../data/kitchen'
@@ -68,9 +67,7 @@ function Bar({ items, tone }: { items: { id: string }[]; tone: string }) {
  * for 10 seconds (and as a device notification, once those are turned on). Everything stays listed under the bell.
  */
 export default function StockAlerts() {
-  const { can, role } = useApp()
-  const auth = useAuth()
-  const myBranch = (() => { const b = auth.session?.user.app_metadata?.branch as string | undefined; return b && b !== 'HO' ? b : null })()
+  const { can, role, outlet: myBranch } = useApp()
   const showStock = !accountingOnly(role) && (can('indent') || can('purchase') || can('ocr'))
   const showRecon = can('accounts')
   const stock = useStockAlerts().filter((a) => showStock && (!myBranch || a.branch === myBranch))

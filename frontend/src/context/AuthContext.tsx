@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
-import { syncAll } from '../data/cloudStore'
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
+import { forgetSession, offlineSession, supabase } from '../lib/supabase'
+import { switchOwner, syncAll } from '../data/cloudStore'
+import { outletOf } from '../data/access'
 import { DEFAULT_PERMISSIONS, ROLES, type PermissionMatrix, type RoleId } from '../data/mock'
-import { API_ON, getPermissions } from '../lib/api'
+import { API_ON, getMe, getPermissions } from '../lib/api'
 import { useApp } from './AppContext'
 
 type Auth = {
@@ -12,17 +13,14 @@ type Auth = {
   session: Session | null
   email: string | null
   signIn: (email: string, password: string) => Promise<string | null> // returns an error message, or null
-  signOut: () => Promise<void>
+  signOut: () => Promise<boolean> // false = the person chose to stay signed in
 }
 
 const AuthContext = createContext<Auth | null>(null)
 
 // The role lives in the user's app_metadata, which only an admin can change in Supabase.
 // Users without a role get Auditor (view only).
-export function roleOf(session: Session | null): RoleId {
-  const r = session?.user.app_metadata?.role
-  return ROLES.some((x) => x.id === r) ? (r as RoleId) : 'auditor'
-}
+const roleFrom = (r: unknown): RoleId => (ROLES.some((x) => x.id === r) ? (r as RoleId) : 'auditor')
 
 /** A saved matrix with any newer modules filled in from the defaults. */
 export function fillPermissions(m: Partial<Record<RoleId, Partial<PermissionMatrix[RoleId]>>>): PermissionMatrix {
@@ -30,41 +28,71 @@ export function fillPermissions(m: Partial<Record<RoleId, Partial<PermissionMatr
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { setRole, setPermissions } = useApp()
+  const { setRole, setOutlet, setPermissions, setOutletAccess } = useApp()
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(!!supabase)
+  const [me, setMe] = useState<{ id: string; role: string; branch: string } | null>(null)
+  const [applied, setApplied] = useState('')
 
   useEffect(() => {
     if (!supabase) return
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
+    // Without internet Supabase can't renew an expired sign-in (and spends up to 30 seconds trying), so a POS counter
+    // reopened offline would be locked out. Use the sign-in kept on this device until Supabase can be reached.
+    let answered = false
+    const useOffline = () => {
+      const kept = answered ? null : offlineSession()
+      if (kept) { setSession(kept); setLoading(false) }
+    }
+    const timer = setTimeout(useOffline, navigator.onLine ? 3000 : 0)
+    supabase.auth.getSession().then(({ data, error }) => {
+      answered = true
+      setSession(data.session ?? (isAuthRetryableFetchError(error) ? offlineSession() : null))
       setLoading(false)
+    }).catch(() => { answered = true; setSession(offlineSession()); setLoading(false) })
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === 'INITIAL_SESSION') return // getSession above answers this, and knows whether it was only the internet
+      answered = true
+      setSession(s)
     })
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
-    return () => data.subscription.unsubscribe()
+    return () => { clearTimeout(timer); data.subscription.unsubscribe() }
   }, [])
 
+  // Who this is: the server's answer once it arrives, until then what the sign-in token says.
+  const userId = session?.user.id ?? ''
+  const place = me && me.id === userId ? me : session?.user.app_metadata
+  const role = roleFrom(place?.role)
+  const outlet = outletOf(place?.branch as string | undefined)
+  const identity = userId ? `${userId}|${role}|${outlet ?? 'CK'}` : ''
+
+  // Nothing is drawn for a login until its role, outlet and own copy of the data are in place,
+  // so the last person's screens and records never show.
   useEffect(() => {
-    if (supabase && session) setRole(roleOf(session))
-  }, [session, setRole])
+    if (!supabase || !identity) return
+    setRole(role)
+    setOutlet(outlet)
+    switchOwner(userId, identity)
+    setApplied(identity)
+  }, [identity]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load the shared data from the cloud once signed in, and again when the tab is opened.
-  const signedIn = !!session
+  const ready = !!identity && applied === identity
   useEffect(() => {
-    if (!signedIn) return
+    if (!ready) return
     // Role permissions are set by an admin in the Control Panel and kept on the server, so every login gets the same rules.
     const loadPermissions = () => {
       if (!API_ON) return
       getPermissions<PermissionMatrix>()
-        .then((r) => setPermissions(fillPermissions(r.matrix)))
+        .then((r) => { setPermissions(fillPermissions(r.matrix)); setOutletAccess(r.outlets ?? {}) })
         .catch(() => { /* keep the last known rules */ })
+      getMe().then((m) => setMe((old) => (old && old.id === m.id && old.role === m.role && old.branch === m.branch ? old : m)))
+        .catch(() => { /* keep what the sign-in token says */ })
     }
     void syncAll()
     loadPermissions()
     const onFocus = () => { if (document.visibilityState === 'visible') { void syncAll(); loadPermissions() } }
     document.addEventListener('visibilitychange', onFocus)
     return () => document.removeEventListener('visibilitychange', onFocus)
-  }, [signedIn, setPermissions])
+  }, [ready, identity, setPermissions, setOutletAccess])
 
   const signIn = async (email: string, password: string) => {
     if (!supabase) return null
@@ -73,11 +101,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const signOut = async () => {
-    if (supabase) await supabase.auth.signOut()
+    if (!supabase) return true
+    if (!navigator.onLine && !window.confirm('There’s no internet. If you sign out, nobody can sign in or bill on this device until it’s back. Sign out anyway?')) return false
+    // Supabase can't sign out without internet, so also remove the sign-in from this device.
+    const { error } = navigator.onLine ? await supabase.auth.signOut() : { error: true }
+    if (error) { forgetSession(); setSession(null) }
+    return true
   }
 
   return (
-    <AuthContext.Provider value={{ enabled: !!supabase, loading, session, email: session?.user.email ?? null, signIn, signOut }}>
+    <AuthContext.Provider value={{ enabled: !!supabase, loading: loading || (!!identity && !ready), session, email: session?.user.email ?? null, signIn, signOut }}>
       {children}
     </AuthContext.Provider>
   )

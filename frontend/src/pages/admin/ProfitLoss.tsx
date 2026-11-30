@@ -44,7 +44,7 @@ export default function ProfitLoss() {
   type Row = { label: string; v?: number; kind: 'head' | 'line' | 'total' | 'grand'; minus?: boolean }
   const rows: Row[] = [
     { label: 'Income', kind: 'head' },
-    { label: 'Food sales (without GST)', v: p.sales.food, kind: 'line' },
+    { label: 'Food sales: Item Amount (excl)', v: p.sales.food, kind: 'line' },
     { label: 'Container charges', v: p.sales.container, kind: 'line' },
     ...(p.sales.roundOff ? [{ label: 'Round off', v: p.sales.roundOff, kind: 'line' as const }] : []),
     { label: 'Less: settlement discounts', v: -p.sales.discount, kind: 'line', minus: true },
@@ -157,7 +157,7 @@ export default function ProfitLoss() {
             <Card title="By branch" pad={false}>
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-xs text-slate-500">
-                  <tr><th className="px-4 py-2 text-left font-medium">Branch</th><th className="px-3 text-right font-medium">Food sales</th><th className="px-3 text-right font-medium">Food cost</th><th className="px-4 text-right font-medium">Profit</th></tr>
+                  <tr><th className="px-4 py-2 text-left font-medium">Branch</th><th className="px-3 text-right font-medium">Item Amount (excl)</th><th className="px-3 text-right font-medium">Food cost</th><th className="px-4 text-right font-medium">Profit</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {branches.map(({ b, p: q }) => (

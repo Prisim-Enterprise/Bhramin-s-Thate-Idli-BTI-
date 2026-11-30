@@ -1,6 +1,6 @@
 import { pdfLines } from './readImprestPdf'
 import { findDate } from './readBill'
-import { BRANCHES } from '../data/mock'
+import { ALL_BRANCHES } from '../data/mock'
 import { DEDUCTION_KINDS, PARTNERS, weekStart, type Deduction, type DeductionKind, type PartnerId } from '../data/settlements'
 
 // Reads a partner's weekly payout statement (Swiggy, Zomato, Rapido, Mobikwik):
@@ -55,7 +55,7 @@ const NET = /net\s*(payout|payable|settlement|amount\s+(paid|payable|settled)|re
  */
 const skeleton = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '').replace(/(?!^)[aeiouh]/g, '').replace(/(.)\1+/g, '$1')
 export function branchIn(text: string): string | undefined {
-  const outlets = BRANCHES.filter((b) => b.id !== 'CK')
+  const outlets = ALL_BRANCHES.filter((b) => b.id !== 'CK')
   const exact = outlets.find((b) => new RegExp(b.name.replace(/\s+/g, '\\s*'), 'i').test(text))
   if (exact) return exact.id
   const words = text.toLowerCase().split(/[^a-z]+/).filter(Boolean)

@@ -1,4 +1,4 @@
-import { BILLS, type Bill, type BillLine } from './mock'
+import { OWN_OUTLET, BILLS, type Bill, type BillLine } from './mock'
 import { imprestLedger } from './books'
 import { addLedger, addManualVoucher, deleteManualVoucher, fileToCloud, ledgerKey, manualVouchersNow, type CustomLedger, type VoucherLine } from './ledgerStore'
 import { cloudStore } from './cloudStore'
@@ -29,8 +29,11 @@ export function deleteBill(b: Bill) {
 }
 
 export function nextBillId(): string {
-  const n = Math.max(1000, ...bills.get().map((b) => Number(b.id.replace(/\D/g, '')) || 0))
-  return 'BL-' + (n + 1)
+  // An outlet can't see the others' bills, so each has its own series (BL-B1-1001); otherwise two could use one number.
+  const prefix = OWN_OUTLET ? `BL-${OWN_OUTLET}-` : 'BL-'
+  const mine = bills.get().map((b) => b.id).filter((id) => id.startsWith(prefix) && /^\d+$/.test(id.slice(prefix.length)))
+  const n = Math.max(1000, ...mine.map((id) => Number(id.slice(prefix.length))))
+  return prefix + (n + 1)
 }
 
 /* ---------- Bill maths ---------- */

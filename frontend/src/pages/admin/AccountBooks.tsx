@@ -5,7 +5,7 @@ import { Button, Card, EmptyState, inputCls } from '../../components/ui'
 import { AddLedgerDialog, VoucherDialog } from '../../components/LedgerDialogs'
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
-import { BRANCHES, ROLES, branchName } from '../../data/mock'
+import { OWN_OUTLET, BRANCHES, ROLES, branchName } from '../../data/mock'
 import { KNOWN_LEDGERS, cashIn, closing, fmtDateTime, niceDate, useEntries, type DayEntry } from '../../data/entries'
 import { deleteManualVoucher, groupOf, ledgerKey, openReceipt, useCustomLedgers, useManualVouchers, type CustomLedger } from '../../data/ledgerStore'
 import {
@@ -32,7 +32,7 @@ export default function AccountBooks() {
   const all = useEntries()
   // ?book=ledger&ledger=Name opens a ledger directly (used by the OCR Bill Inbox).
   const [params] = useSearchParams()
-  const [branch, setBranch] = useState('ALL')
+  const [branch, setBranch] = useState(OWN_OUTLET ?? 'ALL')
   const [book, setBook] = useState<BookId>((params.get('book') as BookId) || 'cash')
   const [ledger, setLedger] = useState(params.get('ledger') ?? '')
   // ?book=cash&cash=Cash opens one cash or bank book (Accounting → Cash Book, and the Cash Book upload's "Open Cash").
@@ -70,7 +70,7 @@ export default function AccountBooks() {
       {/* Branch picker */}
       <div className="-mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <div className="flex gap-2 pb-1">
-          {[{ id: 'ALL', name: 'All branches', n: all.length + manualAll.length }, ...BRANCHES.map((b) => ({ id: b.id, name: b.name, n: counts[b.id] }))].map((b) => (
+          {[...(OWN_OUTLET ? [] : [{ id: 'ALL', name: 'All branches', n: all.length + manualAll.length }]), ...BRANCHES.map((b) => ({ id: b.id, name: b.name, n: counts[b.id] }))].map((b) => (
             <button key={b.id} onClick={() => setBranch(b.id)}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${branch === b.id ? 'bg-[#7a2228] text-white' : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-[#fbf3e4]'}`}>
               {b.name}{b.n ? <span className={`ml-1.5 text-xs ${branch === b.id ? 'text-white/80' : 'text-slate-400'}`}>{b.n}</span> : null}

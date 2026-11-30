@@ -1,4 +1,4 @@
-import { BRANCHES } from '../data/mock'
+import { ALL_BRANCHES } from '../data/mock'
 import { blankEntry, guessType, type DayEntry } from '../data/entries'
 
 // Reads an Imprest Book PDF saved from Tally. These PDFs carry real text,
@@ -93,7 +93,7 @@ export function parseImprestLines(lines: string[], fileName: string): ReadResult
     // Branch: "Chandra Layout - Imprest Book" or "Kodigehalli Imprest Book" (the dash isn't always there)
     const title = line.match(/^(.+?)\s*[-–:]?\s*Imprest\s+Book/i)
     if (title) {
-      const b = BRANCHES.find((x) => norm(x.name) === norm(title[1]))
+      const b = ALL_BRANCHES.find((x) => norm(x.name) === norm(title[1]))
       if (b) { e.branch = b.id; branchFound = true }
       continue
     }
@@ -144,7 +144,7 @@ export function parseImprestLines(lines: string[], fileName: string): ReadResult
   // No branch in the title: work it out from ledger names that carry it ("Swiggy-Kodigehalli", "Sales - Chandra Layout").
   if (!branchFound) {
     const text = norm(lines.join(' '))
-    const hits = BRANCHES.map((b) => ({ b, n: text.split(norm(b.name)).length - 1 })).filter((x) => x.n > 0).sort((a, z) => z.n - a.n)
+    const hits = ALL_BRANCHES.map((b) => ({ b, n: text.split(norm(b.name)).length - 1 })).filter((x) => x.n > 0).sort((a, z) => z.n - a.n)
     if (hits.length && (hits.length === 1 || hits[0].n > hits[1].n)) { e.branch = hits[0].b.id; branchFound = true }
   }
   // Adding decimals can leave tiny errors (787.2800000001); keep two places.

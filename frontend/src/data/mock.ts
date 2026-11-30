@@ -8,7 +8,7 @@ export const accountingOnly = (role: RoleId) => role === 'accountant'
 export const ACCOUNTING_HOME = '/admin/accounting'
 
 export const ROLES: { id: RoleId; name: string; desc: string }[] = [
-  { id: 'admin', name: 'Admin', desc: 'Full access across all branches' },
+  { id: 'admin', name: 'Admin', desc: 'Main account, Central Kitchen only: full access across all outlets' },
   { id: 'accountant', name: 'Accountant', desc: 'Accounting section only: Gateway of Tally, bills, reports, reconcile' },
   { id: 'kitchen', name: 'Kitchen Manager', desc: 'Indents, storage, purchase orders' },
   { id: 'cashier', name: 'Cashier', desc: 'Sales entry and day close' },
@@ -75,7 +75,8 @@ export type Branch = {
 const branch = (id: string, name: string): Branch =>
   ({ id, name, city: 'Bengaluru', restaurant: 'R1', manager: '', ocr: true, sales: 0, foodCost: 0, status: 'not_connected' })
 
-export const BRANCHES: Branch[] = [
+/** Every location. For names, reading documents and the company's books; screens and pickers use BRANCHES. */
+export const ALL_BRANCHES: Branch[] = [
   branch('CK', 'Central Kitchen'),
   branch('B1', 'Chandra Layout'),
   branch('B2', 'Kodigehalli'),
@@ -87,6 +88,19 @@ export const BRANCHES: Branch[] = [
   branch('B8', 'Vidyaranyapura'),
   branch('B9', 'Vyalikaval'),
 ]
+
+/**
+ * The locations this login may see: all of them for the Central Kitchen, just its own for an outlet login.
+ * Read it while drawing a screen, not once when a file loads: it changes with the login (see setBranchScope).
+ */
+export let BRANCHES: Branch[] = ALL_BRANCHES
+/** The one outlet this login works in, or null for the Central Kitchen. In screens, use useApp().outlet. */
+export let OWN_OUTLET: string | null = null
+/** Called by AppProvider before anything is drawn. outlet = null for the Central Kitchen. */
+export function setBranchScope(outlet: string | null) {
+  OWN_OUTLET = outlet
+  BRANCHES = outlet ? ALL_BRANCHES.filter((b) => b.id === outlet) : ALL_BRANCHES
+}
 
 // Daily sales for the current week, per outlet (all zero until sales are connected).
 export type DaySales = { day: string } & Record<string, number | string>
@@ -155,7 +169,7 @@ export const inr = (n: number) =>
   '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 })
 
 export const branchName = (id: string) =>
-  id === 'HO' ? 'Head Office' : BRANCHES.find((b) => b.id === id)?.name ?? id
+  id === 'HO' ? 'Head Office' : ALL_BRANCHES.find((b) => b.id === id)?.name ?? id
 
 // Payroll deduction rules (Indian statutory defaults). Editable in Control Panel → Deductions.
 export type DeductionRules = {

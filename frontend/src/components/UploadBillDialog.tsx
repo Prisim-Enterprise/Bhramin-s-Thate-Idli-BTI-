@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { CheckCircle2, FileImage, FileText, ScanLine, Upload, X } from 'lucide-react'
 import BillScanner from './BillScanner'
 import { Button, Field, inputCls } from './ui'
-import { BRANCHES, type BillScript } from '../data/mock'
+import { OWN_OUTLET, BRANCHES, type BillScript } from '../data/mock'
 
 // Upload window for the OCR Bill Inbox. Two kinds:
 //  - handwritten: a photo or scan of a handwritten bill, English or Kannada (read by Sarvam; 10 a day)
@@ -24,7 +24,7 @@ export default function UploadBillDialog({ kind, onClose, onUpload }: {
 }) {
   const handwritten = kind === 'handwritten'
   const [script, setScript] = useState<BillScript | null>(handwritten ? null : 'en-typed')
-  const [branch, setBranch] = useState('CK')
+  const [branch, setBranch] = useState(OWN_OUTLET ?? 'CK')
   const [file, setFile] = useState<File | null>(null)
   const [drag, setDrag] = useState(false)
   const [wrongType, setWrongType] = useState(false)

@@ -1,5 +1,5 @@
 import { imprestLedger, type GroupId } from './books'
-import { BRANCHES } from './mock'
+import { ALL_BRANCHES } from './mock'
 import { addLedger, addManualVoucher, customLedgersNow, ledgerKey, manualVouchersNow, type ManualVoucher, type VoucherLine } from './ledgerStore'
 import { branchIn } from '../lib/readStatement'
 import type { CashBookRead, CashVoucher } from '../lib/readCashBook'
@@ -36,7 +36,7 @@ export function ledgerNameFor(printed: string, existing: string[]): string {
     const words = printed.replace(/imprest/i, '').replace(/[-–]/g, ' ').trim()
     // Tally cuts long ledger names short ("Sahakaranaga Imprest"): a name that starts an outlet's name is that outlet.
     const skel = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '').replace(/(?!^)[aeiouh]/g, '').replace(/(.)\1+/g, '$1')
-    const b = branchIn(words) ?? (skel(words).length >= 5 ? BRANCHES.find((x) => x.id !== 'CK' && skel(x.name).startsWith(skel(words)))?.id : undefined)
+    const b = branchIn(words) ?? (skel(words).length >= 5 ? ALL_BRANCHES.find((x) => x.id !== 'CK' && skel(x.name).startsWith(skel(words)))?.id : undefined)
     if (b) return imprestLedger(b)
   }
   const k = ledgerKey(printed)

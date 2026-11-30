@@ -30,22 +30,48 @@ function queue(job: () => Promise<void>): Promise<void> {
   return chain
 }
 
-const registry: { load: () => Promise<void>; waiting: () => number }[] = []
+const registry: { load: () => Promise<void>; waiting: () => number; switchTo: (from: string | null, to: string) => void }[] = []
 const countWaiting = () => setStatus({ waiting: registry.reduce((s, r) => s + r.waiting(), 0) })
 
-let syncing = false
+// Goes up each time the login changes. Work started for an earlier login checks it and stops,
+// so one person's records are never shown to, or sent as, another.
+let session = 0
+const OWNER = 'prisim.dataOwner' // { user, identity }: whose copy this browser holds
+
+/**
+ * Make this browser's copy belong to this login. identity also covers its role and outlet.
+ * When either changes, the copy is cleared (the cloud has it all). Changes not sent yet are set aside
+ * for the person who made them and sent the next time they sign in here.
+ */
+export function switchOwner(user: string, identity: string) {
+  if (!API_ON) return
+  let was: { user: string; identity: string } | null = null
+  try { was = JSON.parse(localStorage.getItem(OWNER) ?? 'null') } catch { /* treat as unknown */ }
+  if (was?.identity === identity) return
+  session++
+  for (const r of registry) r.switchTo(was?.user ?? null, user)
+  try { localStorage.setItem(OWNER, JSON.stringify({ user, identity })) } catch { /* cleared again next time */ }
+  setStatus({ synced: false, error: null, moved: 0 })
+  countWaiting()
+}
+
+let syncing = -1 // the session being synced, or -1
 /** Send anything waiting, then load the latest from the cloud. Call after sign-in. */
 export async function syncAll() {
-  if (!API_ON || syncing) return
-  syncing = true
+  if (!API_ON || syncing === session) return
+  const mine = session
+  syncing = mine
   setStatus({ error: null })
   try {
-    for (const r of registry) await r.load()
+    for (const r of registry) {
+      await r.load()
+      if (mine !== session) return
+    }
     setStatus({ synced: true })
   } catch (e) {
-    setStatus({ error: e instanceof Error ? e.message : String(e) })
+    if (mine === session) setStatus({ error: e instanceof Error ? e.message : String(e) })
   } finally {
-    syncing = false
+    if (syncing === mine) syncing = -1
     countWaiting()
   }
 }
@@ -82,15 +108,18 @@ export function cloudStore<T>(key: string, opts: Options<T>) {
   /** Send everything waiting. Resolves when done (or failed). */
   function push(): Promise<void> {
     if (!API_ON) return Promise.resolve()
+    const mine = session
     for (const id of [...toPut]) {
       if (inFlight.has(id)) continue
       inFlight.add(id)
       queue(async () => {
+        if (mine !== session) return
         try {
           let item = find(id)
           if (!item) { toPut.delete(id); return }
           if (opts.prepare) {
             const ready = await opts.prepare(item)
+            if (mine !== session) return
             if (ready !== item) {
               // Keep the prepared copy (e.g. file moved to R2) unless it was edited meanwhile.
               data = data.map((x) => (x === item ? ready : x))
@@ -101,11 +130,11 @@ export function cloudStore<T>(key: string, opts: Options<T>) {
           }
           const sent = JSON.stringify(item)
           await apiPut(opts.kind, id, item)
+          if (mine !== session) return
           const now = find(id)
           if (!now || JSON.stringify(now) === sent) toPut.delete(id)
         } finally {
-          inFlight.delete(id)
-          saveQueue()
+          if (mine === session) { inFlight.delete(id); saveQueue() }
         }
       })
     }
@@ -113,12 +142,12 @@ export function cloudStore<T>(key: string, opts: Options<T>) {
       if (inFlight.has('del:' + id)) continue
       inFlight.add('del:' + id)
       queue(async () => {
+        if (mine !== session) return
         try {
           await apiDelete(opts.kind, id)
-          toDel.delete(id)
+          if (mine === session) toDel.delete(id)
         } finally {
-          inFlight.delete('del:' + id)
-          saveQueue()
+          if (mine === session) { inFlight.delete('del:' + id); saveQueue() }
         }
       })
     }
@@ -127,8 +156,11 @@ export function cloudStore<T>(key: string, opts: Options<T>) {
 
   async function load() {
     if (!API_ON) return
+    const mine = session
     await push()
+    if (mine !== session) return
     const remote = await apiList<T>(opts.kind)
+    if (mine !== session) return // someone else signed in meanwhile
     const remoteIds = new Set(remote.map(opts.idOf))
     const movedKey = key + '.inCloud'
     let moved = 0
@@ -148,7 +180,28 @@ export function cloudStore<T>(key: string, opts: Options<T>) {
     await push()
   }
 
-  registry.push({ load, waiting: () => toPut.size + toDel.size })
+  /** See switchOwner. from = null: a copy from before owners were recorded. */
+  function switchTo(from: string | null, to: string) {
+    // Records that never reached the cloud from this browser are moved there on its first connection: keep them for that.
+    if (from === null && !localStorage.getItem(key + '.inCloud')) return
+    const mine = { items: data.filter((x) => toPut.has(opts.idOf(x))), put: [...toPut], del: [...toDel] }
+    let next = mine
+    if (from !== null && from !== to) {
+      // If there's no room to set the unsent changes aside, this throws and the sign-in stops here rather than losing them.
+      if (mine.put.length || mine.del.length) localStorage.setItem(`${key}@${from}`, JSON.stringify(mine))
+      next = read(`${key}@${to}`, { items: [] as T[], put: [] as string[], del: [] as string[] })
+      localStorage.removeItem(`${key}@${to}`)
+    }
+    data = next.items
+    toPut.clear(); next.put.forEach((id) => toPut.add(id))
+    toDel.clear(); next.del.forEach((id) => toDel.add(id))
+    inFlight.clear()
+    saveLocal(data)
+    saveQueue()
+    emit()
+  }
+
+  registry.push({ load, waiting: () => toPut.size + toDel.size, switchTo })
 
   return {
     get: () => data,

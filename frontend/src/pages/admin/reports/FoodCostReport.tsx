@@ -45,7 +45,7 @@ export default function FoodCostReport() {
   }
 
   const csv = () => downloadCsv(`BTI-Food-Cost-${R.month || 'all'}.csv`, [
-    ['Branch', 'Food sales', 'Ingredients bought', 'Food cost %', 'Verdict'],
+    ['Branch', 'Item Amount (excl)', 'Ingredients bought', 'Food cost %', 'Verdict'],
     ...(R.branch ? [{ b: { name: branchName(R.branch) }, p }] : branches).map(({ b, p: q }) => [b.name, q.sales.food, q.food, q.foodPct?.toFixed(1) ?? '', verdict(q.foodPct)[0]]),
     ['Total', p.sales.food, p.food, p.foodPct?.toFixed(1) ?? '', label],
   ])

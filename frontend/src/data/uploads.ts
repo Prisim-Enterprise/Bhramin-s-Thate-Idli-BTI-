@@ -1,4 +1,5 @@
 import { cloudStore } from './cloudStore'
+import { OWN_OUTLET } from './mock'
 import { fileToCloud, keepFile, type ReceiptFile } from './ledgerStore'
 
 // Every file uploaded for the books that isn't already kept with its own record: Imprest Books, Cash Books,
@@ -50,7 +51,9 @@ export function recordBankStatement(file: File, ledger: string, s: { lines: { de
 export async function recordUpload(file: File, u: Omit<Upload, 'file' | 'name' | 'uploadedAt'>): Promise<void> {
   try {
     const kept = await keepFile(file, 2 * 1024 * 1024).catch(() => undefined)
-    const rec: Upload = { ...u, name: file.name, file: kept, uploadedAt: new Date().toISOString() }
+    // An outlet's document is kept under that outlet, apart from the company's own for the same days.
+    const place = OWN_OUTLET && !u.branch ? { id: `${u.id}:${OWN_OUTLET}`, branch: OWN_OUTLET } : {}
+    const rec: Upload = { ...u, ...place, name: file.name, file: kept, uploadedAt: new Date().toISOString() }
     uploads.set([rec, ...uploads.get().filter((x) => x.id !== rec.id)])
   } catch { /* the document itself was already read and saved */ }
 }

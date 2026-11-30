@@ -97,7 +97,7 @@ export default function DayEntry() {
 
         <Card title="2. Sales for the day">
           <div className="grid gap-3 sm:grid-cols-3">
-            {num('sales', 'Food sales (before GST)')}
+            {num('sales', 'Item Amount (excl)', 'Food sales without GST')}
             <Field label="Total GST @ 5%">
               {/* One GST figure; kept as equal CGST + SGST halves underneath. */}
               <input type="number" step="0.01" inputMode="decimal" disabled={!editable} className={inputCls + ' text-right tabular-nums'}

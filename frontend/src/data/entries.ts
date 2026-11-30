@@ -1,3 +1,4 @@
+import { OWN_OUTLET } from './mock'
 import { cloudStore } from './cloudStore'
 
 // Day entries for a branch, in the same shape as the Tally Imprest Book.
@@ -64,7 +65,7 @@ export const cashIn = (e: DayEntry) => billTotal(e) - viaApps(e)
 export const paidOut = (e: DayEntry, type?: PayoutType) => e.payouts.filter((p) => !type || p.type === type).reduce((s, p) => s + p.amount, 0)
 export const closing = (e: DayEntry) => e.opening + cashIn(e) - paidOut(e)
 
-export function blankEntry(branch = 'B1', date = new Date().toISOString().slice(0, 10)): DayEntry {
+export function blankEntry(branch = OWN_OUTLET ?? 'B1', date = new Date().toISOString().slice(0, 10)): DayEntry {
   return {
     id: '', branch, date, source: 'manual', opening: 0,
     sales: 0, cgst: 0, sgst: 0, container: 0, discount: 0, roundOff: 0,

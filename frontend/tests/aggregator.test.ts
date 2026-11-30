@@ -11,7 +11,7 @@ import { saveTerms, termsFor, partnerTermsNow, useSettlements, type Settlement }
 import {
   addMatch, approveAds, autoMatch, bankMatchesNow, checkImport, finalise, importStatement, removeMatch, reopen, revokeAds, weekState, type WeekState,
 } from '../src/data/aggregator/recon'
-import { allowed, DEFAULT_MATRIX, KIND_RULES, settlementChangeRefused } from '../../backend/src/permissions'
+import { allowed, DEFAULT_MATRIX, KIND_RULES, rightsFor, settlementChangeRefused } from '../../backend/src/permissions'
 import { sampleCsv, sampleSheets, SAMPLE_PAYOUT } from './sampleZomato'
 import type { BankLine } from '../src/data/banking'
 
@@ -221,11 +221,11 @@ test('finalise: only a reconciled week; locked; reopening needs a reason and kee
 
 test('server: permissions per kind (configuration admin-only, matching by accounts), and the finalised lock', () => {
   const M = DEFAULT_MATRIX
-  assert.ok(!allowed(M, 'accountant', KIND_RULES.partnerTerms.write)) // configuration: admins only
-  assert.ok(allowed(M, 'admin', KIND_RULES.partnerTerms.write))
-  assert.ok(allowed(M, 'accountant', KIND_RULES.bankMatches.write))
-  assert.ok(!allowed(M, 'cashier', KIND_RULES.bankMatches.write))
-  assert.ok(!allowed(M, 'manager', KIND_RULES.settlements.write))
+  assert.ok(!allowed(rightsFor(M, {}, 'accountant', 'CK'), KIND_RULES.partnerTerms.write)) // configuration: admins only
+  assert.ok(allowed(rightsFor(M, {}, 'admin', 'CK'), KIND_RULES.partnerTerms.write))
+  assert.ok(allowed(rightsFor(M, {}, 'accountant', 'CK'), KIND_RULES.bankMatches.write))
+  assert.ok(!allowed(rightsFor(M, {}, 'cashier', 'CK'), KIND_RULES.bankMatches.write))
+  assert.ok(!allowed(rightsFor(M, {}, 'manager', 'CK'), KIND_RULES.settlements.write))
   const fin = { gross: 100, deductions: [], received: 50, finalised: { at: 't1' }, revisions: [] }
   assert.equal(settlementChangeRefused(fin, { ...fin, note: 'x' }, false), null) // a note on a finalised week is fine
   assert.match(settlementChangeRefused(fin, { ...fin, received: 60 }, true)!, /finalised/)

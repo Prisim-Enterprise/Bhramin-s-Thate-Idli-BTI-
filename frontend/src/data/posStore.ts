@@ -1,0 +1,331 @@
+import { useEffect, useSyncExternalStore } from 'react'
+import { API_ON, getPosConfig, getPosSummary, putPosConfig, registerPosDevice, sendPosBills, type PosCancel, type PosDay } from '../lib/api'
+import {
+  billNo, cleanBill, cleanConfig, fyOf, indiaDate, menuFor, missingSetup, totalsFor,
+  type BillItem, type OrderType, type Payments, type PosBill, type PosConfig,
+} from './posRules'
+
+// POS data on this device. Bills are saved in the browser's database (IndexedDB) first, then sent to the server.
+// They don't use cloudStore: a bill must be on the disk before it's printed, and two tabs must never share a number.
+// Bills belong to the device and its outlet, not to whoever is signed in, so changing cashier doesn't hide or lose them.
+
+/* ---------- This device's database ---------- */
+
+type Register = {
+  key: string // reg:B1
+  register: number
+  seqs: Record<string, number> // financial year -> last bill number used
+  day: string; dayCount: number // for tokens
+  lastAt: string
+}
+export type LocalBill = {
+  no: string; cart: string; branch: string; date: string
+  bill: PosBill
+  pending: 0 | 1 // 1 = something here still has to reach the server
+  sent: boolean
+  error?: string // why the server refused it
+  cancel?: { reason: string; at: string; by: string; sent: boolean }
+}
+
+let opening: Promise<IDBDatabase> | null = null
+function db(): Promise<IDBDatabase> {
+  return (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
+    // Demo bills are kept apart, so they can never be sent as real ones.
+    const req = indexedDB.open(API_ON ? 'bti-pos' : 'bti-pos-demo', 1)
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore('meta', { keyPath: 'key' })
+      const bills = req.result.createObjectStore('bills', { keyPath: 'no' })
+      bills.createIndex('cart', 'cart', { unique: true })
+      bills.createIndex('day', ['branch', 'date'])
+      bills.createIndex('pending', 'pending')
+    }
+    req.onsuccess = () => {
+      req.result.onversionchange = () => { req.result.close(); opening = null }
+      req.result.onclose = () => { opening = null }
+      resolve(req.result)
+    }
+    req.onerror = () => { opening = null; reject(new Error('This browser can’t save bills. Check that it isn’t a private window and that the device has free space.')) }
+  }))
+}
+
+const ask = <T,>(r: IDBRequest<T>) => new Promise<T>((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error) })
+
+/** Run work in one transaction. It resolves only once everything is on the disk; if anything fails, nothing is saved. */
+async function write<T>(work: (meta: IDBObjectStore, bills: IDBObjectStore) => Promise<T>): Promise<T> {
+  const tx = (await db()).transaction(['meta', 'bills'], 'readwrite', { durability: 'strict' })
+  const done = new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error ?? new Error('Not saved'))
+  })
+  done.catch(() => { /* reported by the await below */ })
+  let result: T
+  try {
+    result = await work(tx.objectStore('meta'), tx.objectStore('bills'))
+  } catch (e) {
+    try { tx.abort() } catch { /* already ended */ }
+    throw e
+  }
+  await done
+  return result
+}
+const read = async <T,>(store: 'meta' | 'bills', get: (s: IDBObjectStore) => IDBRequest<T>) => ask(get((await db()).transaction(store).objectStore(store)))
+
+/* ---------- What the screens watch ---------- */
+
+type PosState = {
+  config: PosConfig | null; at: string | null; by: string | null
+  loaded: boolean // the server has answered (or there is no server)
+  clockWrong: boolean
+  pending: number | null // bills waiting on this device; null until they've been counted
+  refused: number; waitingFor: string[] // logins whose cancellations are waiting for them
+  sendError: string | null
+  version: number // goes up when a bill changes
+}
+const CONFIG_KEY = 'prisim.pos.config'
+const savedConfig = (): Pick<PosState, 'config' | 'at' | 'by'> => {
+  try {
+    const v = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null') as { config: unknown; at: string; by: string } | null
+    const config = v && cleanConfig(v.config)
+    if (v && config && typeof config !== 'string') return { config, at: v.at, by: v.by }
+  } catch { /* nothing usable saved */ }
+  return { config: null, at: null, by: null }
+}
+let state: PosState = { ...savedConfig(), loaded: !API_ON, clockWrong: false, pending: null, refused: 0, waitingFor: [], sendError: null, version: 0 }
+const listeners = new Set<() => void>()
+const set = (p: Partial<PosState>) => { state = { ...state, ...p }; listeners.forEach((l) => l()) }
+export const usePos = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l) } }, () => state)
+
+async function countPending() {
+  const list = await read<LocalBill[]>('bills', (s) => s.index('pending').getAll(1))
+  set({
+    pending: API_ON ? list.length : 0,
+    refused: list.filter((b) => b.error).length,
+    waitingFor: [...new Set(list.filter((b) => b.sent && b.cancel && !b.cancel.sent && b.cancel.by !== login?.email).map((b) => b.cancel!.by))],
+    version: state.version + 1,
+  })
+}
+
+/* ---------- Menu and settings ---------- */
+
+const keepConfig = (v: Pick<PosState, 'config' | 'at' | 'by'>) => {
+  set({ ...v, loaded: true })
+  try { localStorage.setItem(CONFIG_KEY, JSON.stringify(v)) } catch { /* still usable until the page closes */ }
+}
+
+const MAX_CLOCK_DRIFT = 10 * 60_000
+const checkClock = (serverNow: string) => set({ clockWrong: Math.abs(new Date(serverNow).getTime() - Date.now()) > MAX_CLOCK_DRIFT })
+
+/** Load the latest menu and settings. If the server can't be reached, this device keeps using its last copy. */
+export async function refreshConfig() {
+  if (!API_ON) return
+  const { config, at, by, now } = await getPosConfig()
+  checkClock(now)
+  keepConfig({ config, at, by })
+}
+
+export async function saveConfig(config: PosConfig, editedFrom: string | null, email: string) {
+  const clean = cleanConfig(config)
+  if (typeof clean === 'string') throw new Error(clean)
+  keepConfig(API_ON ? await putPosConfig(clean, editedFrom) : { config: clean, at: new Date().toISOString(), by: email })
+}
+
+/* ---------- Setting up this device ---------- */
+
+export const getRegister = async (branch: string): Promise<number | null> =>
+  (await read<Register | undefined>('meta', (s) => s.get('reg:' + branch)))?.register ?? null
+
+const deviceId = () => write(async (meta) => {
+  const row = (await ask(meta.get('device'))) as { id: string } | undefined
+  const id = row?.id ?? crypto.randomUUID()
+  if (!row) meta.put({ key: 'device', id })
+  return id
+})
+
+/** Give this device its own bill number series at an outlet. Needs internet once; billing doesn't after that. */
+export async function setUpDevice(branch: string): Promise<number> {
+  const register = API_ON ? (await registerPosDevice(branch, await deviceId())).register : 1
+  // Ask the browser not to clear bills when the device runs low on space.
+  await navigator.storage?.persist?.().catch(() => false)
+  return write(async (meta) => {
+    const had = (await ask(meta.get('reg:' + branch))) as Register | undefined
+    if (had) return had.register
+    const row: Register = { key: 'reg:' + branch, register, seqs: {}, day: '', dayCount: 0, lastAt: '' }
+    meta.put(row)
+    return register
+  })
+}
+
+/* ---------- Bills ---------- */
+
+export type Sale = { cart: string; branch: string; type: OrderType; lines: BillItem[]; pay: Payments; given: number; by: string; config: PosConfig }
+
+/** Save a sale. Returns only after it's on the disk, so it's safe to print. The same cart always gives the same bill. */
+export async function createBill(sale: Sale): Promise<LocalBill> {
+  const { branch, config } = sale
+  const missing = missingSetup(config, branch)
+  if (missing.length) throw new Error('This outlet isn’t ready to bill: ' + missing.join(', ') + '.')
+  if (state.clockWrong) throw new Error('This device’s date or time is wrong. Correct it, then try again.')
+  const sold = new Map(menuFor(config, branch).map((i) => [i.id, i.price]))
+  if (sale.lines.some((l) => sold.get(l.id) !== l.price)) throw new Error('The menu changed while this bill was open. Clear the bill and add the items again.')
+
+  const saved = await write(async (meta, bills) => {
+    const already = (await ask(bills.index('cart').get(sale.cart))) as LocalBill | undefined
+    if (already) return already
+    const reg = (await ask(meta.get('reg:' + branch))) as Register | undefined
+    if (!reg) throw new Error('This device isn’t set up for billing at this outlet yet.')
+
+    // Time never goes backwards between bills. A small clock change is absorbed; a big one stops billing.
+    const now = new Date().toISOString()
+    if (reg.lastAt && Date.now() < new Date(reg.lastAt).getTime() - MAX_CLOCK_DRIFT) {
+      throw new Error('This device’s date or time is earlier than its last bill. Correct it, then try again.')
+    }
+    const at = now > reg.lastAt ? now : reg.lastAt
+    const date = indiaDate(at)
+    const fy = fyOf(date)
+    const seq = (reg.seqs[fy] ?? 0) + 1
+    const dayCount = reg.day === date ? reg.dayCount + 1 : 1
+    const o = config.outlets[branch]
+    const bill = cleanBill({
+      no: billNo(branch, reg.register, date, seq), cart: sale.cart, branch, register: reg.register, token: `${reg.register}-${dayCount}`,
+      date, at, by: sale.by, type: sale.type, lines: sale.lines, gstMode: config.gstMode, gstRate: config.gstRate, rounded: config.roundOff,
+      totals: totalsFor(sale.lines, config.gstMode!, config.gstRate!, config.roundOff), pay: sale.pay, given: sale.given,
+      seller: { business: config.business, gstin: config.gstin, address: o.address, phone: o.phone, fssai: o.fssai, sac: config.sac, footer: config.footer },
+    } satisfies Record<keyof PosBill, unknown>)
+    if (typeof bill === 'string') throw new Error(bill)
+
+    const row: LocalBill = { no: bill.no, cart: bill.cart, branch, date, bill, pending: 1, sent: false }
+    bills.add(row)
+    meta.put({ ...reg, seqs: { ...reg.seqs, [fy]: seq }, day: date, dayCount, lastAt: at } satisfies Register)
+    return row
+  })
+  void countPending().catch(() => {})
+  void syncPos()
+  return saved
+}
+
+/** Bills made on this device, newest first. */
+export async function billsOn(branch: string, date: string): Promise<LocalBill[]> {
+  const list = await read<LocalBill[]>('bills', (s) => s.index('day').getAll([branch, date]))
+  return list.sort((a, b) => b.no.localeCompare(a.no))
+}
+
+/** Cancel a bill on the day it was made. The bill and its number are kept. */
+export async function cancelBill(no: string, reason: string, by: string) {
+  const why = reason.trim().slice(0, 200)
+  if (!why) throw new Error('Enter a reason.')
+  if (state.clockWrong) throw new Error('This device’s date or time is wrong. Correct it, then try again.')
+  await write(async (_meta, bills) => {
+    const row = (await ask(bills.get(no))) as LocalBill | undefined
+    if (!row) throw new Error('That bill isn’t on this device.')
+    if (row.cancel) return
+    const now = new Date().toISOString()
+    const at = now > row.bill.at ? now : row.bill.at
+    if (indiaDate(at) !== row.date) throw new Error('A bill can only be cancelled on the day it was made.')
+    bills.put({ ...row, pending: 1, cancel: { reason: why, at, by, sent: false } } satisfies LocalBill)
+  })
+  void countPending().catch(() => {})
+  void syncPos()
+}
+
+/* ---------- Sending to the server ---------- */
+
+let login: { email: string; outlet: string | null } | null = null
+let sending = false
+let again = false
+const BATCH = 8 // a bill and its cancellation count separately; the server takes 16
+const KEEP_DAYS = 60
+
+/** Send everything waiting. Safe to call at any time: a bill sent twice is saved once. */
+export async function syncPos(): Promise<void> {
+  if (!API_ON || !login) return
+  if (sending) { again = true; return }
+  sending = true
+  const me = login
+  try {
+    const list = (await read<LocalBill[]>('bills', (s) => s.index('pending').getAll(1))).filter((b) => !me.outlet || b.branch === me.outlet)
+    const toSend = list.filter((b) => !b.sent || (b.cancel && !b.cancel.sent && b.cancel.by === me.email))
+    const device = toSend.length ? await deviceId() : ''
+    for (let i = 0; i < toSend.length; i += BATCH) {
+      if (login !== me) break // someone else signed in
+      const part = toSend.slice(i, i + BATCH)
+      const cancels: PosCancel[] = part.flatMap((b) => (b.cancel && !b.cancel.sent && b.cancel.by === me.email
+        ? [{ no: b.no, branch: b.branch, reason: b.cancel.reason, at: b.cancel.at, by: b.cancel.by }] : []))
+      const reply = await sendPosBills(device, part.filter((b) => !b.sent).map((b) => b.bill), cancels)
+      checkClock(reply.now)
+      await write(async (_meta, bills) => {
+        for (const b of part) {
+          const row = (await ask(bills.get(b.no))) as LocalBill | undefined // it may have been cancelled meanwhile
+          if (!row) continue
+          const mine = reply.results.filter((r) => r.no === b.no)
+          const sent = row.sent || mine.some((r) => r.what === 'bill' && !r.error)
+          const cancel = row.cancel && { ...row.cancel, sent: row.cancel.sent || mine.some((r) => r.what === 'cancel' && !r.error) }
+          const next: LocalBill = { ...row, sent, cancel, pending: sent && (!cancel || cancel.sent) ? 0 : 1 }
+          const error = mine.find((r) => r.error)?.error
+          if (error) next.error = error
+          else delete next.error
+          bills.put(next)
+        }
+      })
+    }
+    // Older bills are safe on the server, so this device doesn't keep them for ever. Anything unsent always stays.
+    const oldest = indiaDate(new Date(Date.now() - KEEP_DAYS * 86_400_000))
+    await write(async (_meta, bills) => {
+      const done = (await ask(bills.index('pending').getAll(0))) as LocalBill[]
+      for (const b of done) if (b.date < oldest) bills.delete(b.no)
+    })
+    set({ sendError: null })
+  } catch (e) {
+    set({ sendError: e instanceof Error ? e.message : String(e) })
+  } finally {
+    sending = false
+    await countPending().catch(() => {})
+    if (again) { again = false; void syncPos() }
+  }
+}
+
+/** Keeps sending bills and loading menu changes on every page, not just the POS. */
+export function usePosSync(email: string | null, outlet: string | null, on: boolean) {
+  useEffect(() => {
+    if (!API_ON || !email || !on) return
+    login = { email, outlet }
+    const me = login
+    let checked = 0
+    // Waiting bills are tried every 30 seconds (no request is made when there are none). The menu is checked every
+    // 5 minutes, or sooner while it hasn't loaded or the clock is wrong.
+    const run = () => {
+      void syncPos()
+      if (state.loaded && !state.clockWrong && Date.now() - checked < 5 * 60_000) return
+      checked = Date.now()
+      refreshConfig().catch(() => { checked = 0 /* keep this device's copy and try again next time */ })
+    }
+    const onOnline = () => { checked = 0; run() }
+    void countPending().catch(() => {})
+    run()
+    const timer = setInterval(run, 30_000)
+    window.addEventListener('online', onOnline)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('online', onOnline)
+      if (login === me) login = null
+    }
+  }, [email, outlet, on])
+}
+
+/* ---------- Totals ---------- */
+
+/** Totals from the server. Without a server (demo), from the bills on this device. */
+export async function salesTotals(from: string, to: string, outlet: string | null): Promise<PosDay[]> {
+  if (API_ON) return getPosSummary(from, to)
+  const days = new Map<string, PosDay>()
+  for (const { bill, cancel } of await read<LocalBill[]>('bills', (s) => s.getAll())) {
+    if (bill.date < from || bill.date > to || (outlet && bill.branch !== outlet)) continue
+    const key = bill.branch + bill.date
+    const d = days.get(key) ?? { branch: bill.branch, date: bill.date, source: 'own', bills: 0, cancelled: 0, taxable: 0, tax: 0, roundOff: 0, total: 0, cash: 0, upi: 0, card: 0 }
+    days.set(key, d)
+    if (cancel) { d.cancelled++; continue }
+    d.bills++
+    d.taxable += bill.totals.taxable; d.tax += bill.totals.cgst + bill.totals.sgst; d.roundOff += bill.totals.roundOff; d.total += bill.totals.total
+    d.cash += bill.pay.cash; d.upi += bill.pay.upi; d.card += bill.pay.card
+  }
+  return [...days.values()].sort((a, b) => b.date.localeCompare(a.date) || a.branch.localeCompare(b.branch))
+}

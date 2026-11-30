@@ -91,7 +91,7 @@ export default function PettyExpenses() {
   const [notice, setNotice] = useState<string | null>(null)
   const [logins, setLogins] = useState<Login[]>([])
   useEffect(() => { if (API_ON && role === 'admin') listLogins().then(setLogins).catch(() => setLogins([])) }, [role])
-  const myBranch = (() => { const b = auth.session?.user.app_metadata?.branch as string | undefined; return b && b !== 'HO' ? b : null })()
+  const { outlet: myBranch } = useApp()
 
   const all = pettyLines(R.d, R.scope)
   const lines = all.filter((l) => !manager || l.by === manager)
