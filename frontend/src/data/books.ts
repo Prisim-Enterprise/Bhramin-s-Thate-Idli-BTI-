@@ -4,7 +4,7 @@ import { groupOf, ledgerKey, sides, type CustomLedger, type ManualVoucher, type 
 
 // Tally-style account books built from day entries.
 // Each day entry becomes vouchers, exactly as the accountant posts them in Tally:
-//  - one sales Journal: apps/UPI and cash on the debit side, sales, GST, container charges on the credit side
+//  - one sales Journal: apps/UPI and cash on the debit side, sales, CGST, SGST, container charges on the credit side
 //  - one Journal per amount paid out: the expense/purchase/salary ledger debited, the branch imprest credited
 
 export const VCH_TYPES = ['Contra', 'Payment', 'Receipt', 'Sales', 'Purchase', 'Journal', 'Debit Note', 'Credit Note'] as const
@@ -112,10 +112,14 @@ export function buildVouchers(entries: DayEntry[], manual: ManualVoucher[] = [],
   const out: Omit<Voucher, 'no' | 'typeNo'>[] = []
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date) || (a.addedAt ?? '').localeCompare(b.addedAt ?? ''))
 
+  // Outlets that bill only on this app's POS: the POS Journal gives the day's sales, so the Imprest Book's
+  // sale entry is left out (its payments are still posted) and the same sales are never counted twice.
+  const posOnly = new Set(manual.filter((m) => m.pos?.posOnly && !m.cancelled).map((m) => `${m.branch}:${m.date}`))
   for (const e of sorted) {
     const b = branchName(e.branch)
     const imp = imprestLedger(e.branch)
     const cash = cashIn(e)
+    const salesFromPos = posOnly.has(`${e.branch}:${e.date}`)
 
     const sales: Posting[] = [
       dr(`Mobikwik - ${b}`, 'debtors', e.mobikwik),
@@ -125,11 +129,12 @@ export function buildVouchers(entries: DayEntry[], manual: ManualVoucher[] = [],
       dr('Discount (Settlement)', 'indirectExp', e.discount),
       cash >= 0 ? dr(imp, 'cash', cash) : cr(imp, 'cash', -cash),
       cr(`Sales - ${b}`, 'sales', e.sales),
-      cr('Output GST @ 5%', 'duties', Math.round((e.cgst + e.sgst) * 100) / 100), // CGST + SGST shown as one GST
+      cr('Output CGST @ 2.5%', 'duties', e.cgst), // CGST and SGST as two ledgers, as Tally shows them
+      cr('Output SGST @ 2.5%', 'duties', e.sgst),
       cr('Container Charges', 'indirectInc', e.container),
       e.roundOff >= 0 ? cr('Round Off', 'indirectInc', e.roundOff) : dr('Round Off', 'indirectInc', -e.roundOff),
     ].filter((p) => p.dr || p.cr)
-    if (sales.length) out.push({ id: e.id + ':s', date: e.date, branch: e.branch, type: 'Journal', postings: sales, entryId: e.id, addedBy: e.addedBy, addedAt: e.addedAt })
+    if (sales.length && !salesFromPos) out.push({ id: e.id + ':s', date: e.date, branch: e.branch, type: 'Journal', postings: sales, entryId: e.id, addedBy: e.addedBy, addedAt: e.addedAt })
 
     e.payouts.forEach((p, i) => {
       if (!p.amount) return

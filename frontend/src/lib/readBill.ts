@@ -89,8 +89,10 @@ export function findDate(text: string): string | undefined {
   const y = (s: string) => (s.length === 2 ? '20' + s : s)
   let m = text.match(/\b(\d{1,2})\s*[-/.\s]\s*([A-Za-z]{3,4})[a-z]*\s*[-/.,\s]\s*(\d{2,4})\b/)
   if (m && MONTHS[m[2].toLowerCase()]) return `${y(m[3])}-${MONTHS[m[2].toLowerCase()]}-${m[1].padStart(2, '0')}`
-  m = text.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b/)
-  if (m && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) return `${y(m[3])}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
+  // Every dd/mm/yyyy-looking group in turn: "Invoice No: ODC/26-27/014 Date: 28/11/2026" must not stop at "26-27/014".
+  for (const d of text.matchAll(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b/g)) {
+    if (+d[2] >= 1 && +d[2] <= 12 && +d[1] >= 1 && +d[1] <= 31) return `${y(d[3])}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}`
+  }
   m = text.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/)
   if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
   return undefined
@@ -105,8 +107,8 @@ const NOT_ITEM = /total|ಒಟ್ಟು|ಮೊತ್ತ|ದಿನಾಂಕ|sub ?
 const BUYER = /brahmin|bti\b|thatte|pep hospitality/i
 
 /** Try to read one item row: "1 Tomato 10 kg 32.00 320.00", "TOMATO 10.00 KG 32 5% 336.00" … */
-function readItem(line: string): ReadLine | null {
-  if (NOT_ITEM.test(line) || BUYER.test(line)) return null
+function readItem(line: string, ours = false): ReadLine | null {
+  if (NOT_ITEM.test(line) || (!ours && BUYER.test(line))) return null
   // Scan noise (table lines, ticks) out; split glued quantities like "10kg" into "10 kg".
   const tokens = line.replace(/[|_~»«‘’“”`<>{}\[\]]/g, ' ').replace(/(\d)(kg|kgs|g|gm|gms|ltr|l|ml|nos|pcs|pkt)\b/gi, '$1 $2').split(/\s+/).filter(Boolean)
   let i = 0
@@ -197,7 +199,8 @@ function taxOf(lines: string[], kind: string): number | undefined {
 }
 
 /** Works on the text lines of a bill. Kept separate from the PDF reading so it can be tested. */
-export function parseBillLines(raw: string[]): BillRead {
+/** ours: a bill we raised ourselves (catering invoice): our own name in item rows ("Thatte Idli") is an item, not the buyer. */
+export function parseBillLines(raw: string[], ours = false): BillRead {
   const lines = raw.map(kannadaDigits)
   const text = lines.join('\n')
   if (text.replace(/\s/g, '').length < 15) return { textFound: false, lines: [], skipped: [] }
@@ -235,10 +238,10 @@ export function parseBillLines(raw: string[]): BillRead {
     // Units, and GST unit codes printed on e-invoices (OTH, UNT, NOS …), don't make a line a name.
     const figuresOnly = /\d/.test(l) && !/[a-zಀ-೿]{2,}/i.test(l.replace(/\b(kg|kgs|g|gm|gms|ltr|l|ml|nos|pcs|pkt|box|bag|tin|dozen|doz|oth|unt|bag|btl|ctn|set)\b\.?/gi, ''))
     if (held && figuresOnly) {
-      it = readItem(held.text + ' ' + l)
+      it = readItem(held.text + ' ' + l, ours)
       if (it && held.on) undoDesc(held.on, held.text)
     }
-    if (!it && !figuresOnly) it = readItem(l) // a row of figures with no name is not an item
+    if (!it && !figuresOnly) it = readItem(l, ours) // a row of figures with no name is not an item
     if (it) {
       const line: ReadLine = { ...it, ledger: ledgerFor(it.item, vendor) }
       items.push(line)
@@ -293,7 +296,19 @@ export async function readBillFile(file: Blob & { name?: string }, script: BillS
 
   // Printed / typed PDF: read its text.
   if (script === 'en-typed') {
-    if (!isPdf) return { ...empty, method: 'none', confidence: 0, note: 'Only PDF files can be read here. For a photo, use “Upload handwritten bill”.' }
+    // An Excel / CSV bill (from billing software): its rows, written out as printed lines, are read the same way as a PDF.
+    if (!isPdf && /\.(xlsx|xlsm|xls|csv|htm|html)$/i.test(file.name ?? '')) {
+      try {
+        onStep?.('Reading the Excel file…')
+        const { sheetFileLines } = await import('./sheetFile')
+        const r = parseBillLines(await sheetFileLines(file))
+        if (r.textFound) return { ...r, method: 'pdf-text', confidence: 100, note: 'Read from the Excel file.' }
+        return { ...empty, method: 'none', confidence: 0, note: 'This Excel file is empty. Type the items in below.' }
+      } catch (e) {
+        return { ...empty, method: 'none', confidence: 0, note: `${e instanceof Error ? e.message : String(e)} Or type the items in below.` }
+      }
+    }
+    if (!isPdf) return { ...empty, method: 'none', confidence: 0, note: 'Only PDF or Excel files can be read here. For a photo, use “Upload handwritten bill”.' }
     try {
       onStep?.('Reading the PDF…')
       const r = parseBillLines(await pdfLines(file as File))

@@ -58,6 +58,17 @@ export async function keepFile(file: File, maxInBrowser = 1024 * 1024): Promise<
   return f
 }
 
+/** ODC (outdoor catering / outsourced food) entry, as typed, so it can be altered on its page. */
+export type OdcInfo = {
+  kind: 'catering' | 'outsourced' // catering: a service we sell · outsourced: food an outside kitchen / cook makes for us
+  withGst: boolean // 5% GST on top of the amount, or no GST
+  party: string // customer (catering) or outside cook / kitchen (outsourced)
+  items: string // what was supplied, e.g. "Idli, vada, chutney for 150 guests"
+  persons?: number // plates / guests, for catering
+  via: 'cash' | 'bank' | 'credit' // cash = the outlet's Imprest, bank = a bank ledger, credit = owed by / to the party
+  bank?: string
+}
+
 export type ManualType = 'Payment' | 'Receipt' | 'Journal' | 'Contra' | 'Purchase' | 'Sales' | 'Debit Note' | 'Credit Note'
 
 /** An invoice-style voucher as it was typed (Sales, Purchase, Debit Note, Credit Note), so it can be altered later. */
@@ -88,6 +99,8 @@ export type ManualVoucher = {
   tds?: TdsLine[] // TDS held back from the supplier on this voucher (services only)
   tdsOff?: boolean // TDS was due but turned off on this voucher
   settlementId?: string // posted from an approved Swiggy / Zomato / Rapido / Mobikwik weekly statement
+  pos?: { bills: number; cancelled: number; total: number; posOnly: boolean } // one outlet-day of POS sales (id pos-<outlet>-<date>); posOnly: that day's Imprest sale entry is not posted
+  odc?: OdcInfo // entered on ODC Entries (outdoor catering sold, or food made by an outside cook)
   updatedBy?: string
   updatedAt?: string
   narration: string
@@ -178,7 +191,7 @@ export function groupOf(name: string, custom: CustomLedger[]): GroupId {
   if (/^(mobikwik|swiggy|zomato|rapido)/i.test(name)) return 'debtors'
   if (/^sales/i.test(name)) return 'sales'
   if (/(output|input) (c|s|i)?gst/i.test(name) || /^tds payable/i.test(name)) return 'duties'
-  if (/^round off$/i.test(name)) return 'indirectInc'
+  if (/^round off$|^container charges$/i.test(name)) return 'indirectInc'
   if (/traders|suppliers|enterprises|agencies|stores/i.test(name)) return 'creditors'
   return ({ expense: 'indirectExp', purchase: 'purchase', salary: 'liabilities' } as const)[guessType(name)]
 }

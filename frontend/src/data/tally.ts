@@ -41,6 +41,11 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 
 /** GST ledger for a rate: output tax on sales, input tax on purchases (CGST + SGST shown as one GST line). */
 export const gstLedgerFor = (type: ManualType, rate: number) => (salesSide(type) ? `Output GST @ ${rate}%` : 'Input GST')
+/** GST ledgers for a sales-side line: CGST and SGST, half the rate each (5% -> 2.5% + 2.5%), split to the paisa. */
+export function outputGstSplit(rate: number, gst: number): [string, number][] {
+  const half = r2(gst / 2)
+  return [[`Output CGST @ ${rate / 2}%`, half], [`Output SGST @ ${rate / 2}%`, r2(gst - half)]]
+}
 
 /** GST on an item line: the amount typed in, or worked out from the GST %. */
 export const itemGst = (i: { amount: number; gst: number; gstAmt?: number }) => (i.gstAmt != null ? r2(i.gstAmt) : r2(i.amount * i.gst / 100))
@@ -52,7 +57,9 @@ export function invoiceLines(type: ManualType, inv: InvoiceDraft) {
   const gstBy = new Map<string, number>()
   for (const i of items) {
     const g = itemGst(i)
-    if (g > 0) { const name = gstLedgerFor(type, i.gst); gstBy.set(name, r2((gstBy.get(name) ?? 0) + g)) }
+    if (g <= 0) continue
+    const parts: [string, number][] = salesSide(type) ? outputGstSplit(i.gst, g) : [[gstLedgerFor(type, i.gst), g]]
+    for (const [name, v] of parts) gstBy.set(name, r2((gstBy.get(name) ?? 0) + v))
   }
   const gst = r2([...gstBy.values()].reduce((t, v) => t + v, 0))
   const gross = r2(sub + gst)

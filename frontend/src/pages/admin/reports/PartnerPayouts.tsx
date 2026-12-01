@@ -64,6 +64,7 @@ export default function PartnerPayouts({ partner }: { partner: Exclude<PartnerId
   const toCome = r2(withStmt.filter((r) => r.received == null).reduce((t, r) => t + (r.net ?? 0), 0))
   const noStmt = rows.filter((r) => r.gross == null)
   const issues = rows.filter((r) => r.status === 'difference')
+  const discount = sum((r) => r.discount), discShort = rows.filter((r) => (r.discountShort ?? 0) > TOLERANCE)
 
   // What the partner kept, by kind, over the month's statements.
   const kinds = useMemo(() => {
@@ -93,8 +94,8 @@ export default function PartnerPayouts({ partner }: { partner: Exclude<PartnerId
   const unmatched = monthCredits.filter((l) => !paidWeek(l.id))
 
   const csv = () => downloadCsv(`BTI-${P}-${month}.csv`, [
-    ['Week', 'Outlet', 'Sales in books', 'Statement gross', 'Commission', 'Ads', 'Other charges', 'Net receipts', 'Received', 'Received on', 'Difference', 'Status'],
-    ...rows.map((r) => [r.week, branchName(r.branch), r.books, r.gross ?? '', r.commission, r.ads, r.charges, r.net ?? '', r.received ?? '', r.s?.receivedOn ?? '', r.receiptDiff ?? '', STATUS[r.status].text]),
+    ['Week', 'Outlet', 'Sales in books', 'Statement gross', 'Restaurant discount (Dr)', 'Commission', 'Ads', 'Other charges', 'Net receipts', 'Received', 'Received on', 'Difference', 'Status'],
+    ...rows.map((r) => [r.week, branchName(r.branch), r.books, r.gross ?? '', r.discount ?? '', r.commission, r.ads, r.charges, r.net ?? '', r.received ?? '', r.s?.receivedOn ?? '', r.receiptDiff ?? '', STATUS[r.status].text]),
   ])
   const picker = <ScopePicker months={months} month={month} setMonth={setMonth} branch={branch} setBranch={setBranch} monthName={monthName} branches={BRANCHES.filter((b) => b.id !== 'CK')} />
   const upload = <Link to="/admin/accounting/reconcile" className="inline-flex items-center rounded-xl bg-[#7a2228] px-4 py-2 text-sm font-semibold text-white hover:bg-[#5a1a1f]">Upload {P} statement</Link>
@@ -113,9 +114,10 @@ export default function PartnerPayouts({ partner }: { partner: Exclude<PartnerId
         <Tile label="Still to come" value={money(toCome)} note={noStmt.length ? `${noStmt.length} outlet-week(s) have no statement yet` : 'every week has its statement'} tone={toCome > TOLERANCE || noStmt.length ? 'amber' : 'slate'} />
       </div>
 
-      {(issues.length > 0 || unmatched.length > 0) && (
+      {(issues.length > 0 || unmatched.length > 0 || discShort.length > 0) && (
         <div data-testid="partner-alerts" className="mb-5 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
           {issues.length > 0 && <p><b>{issues.length} week(s) don't tally:</b> {issues.slice(0, 4).map((r) => `${branchName(r.branch)} ${niceDate(r.week)}`).join(', ')}{issues.length > 4 ? ' …' : ''}. Open them on Reconcile.</p>}
+          {discShort.length > 0 && <p data-testid="discount-short"><b>Restaurant discount not debited in the books:</b> {discShort.map((r) => `${branchName(r.branch)} ${niceDate(r.week)} ${inr(r.discountShort!)}`).join(', ')}. The statement shows more discount than the Imprest Book's Discount (Settlement) for those days.</p>}
           {unmatched.length > 0 && <p><b>{unmatched.length} {P} credit(s) in the bank not matched to a week</b> ({inr(r2(unmatched.reduce((t, l) => t + l.deposit, 0)))}): upload those weeks' statements.</p>}
         </div>
       )}
@@ -131,6 +133,12 @@ export default function PartnerPayouts({ partner }: { partner: Exclude<PartnerId
               </tbody>
             </table>
           ) : <p className="text-sm text-slate-500">No {P} statements for {label} yet.</p>}
+          {discount > 0 && (
+            <div className="mt-3 border-t border-slate-100 pt-2 text-sm" data-testid="partner-discount">
+              <div className="flex justify-between"><span className="text-slate-700">Restaurant discount on {P} orders <Badge tone="amber">Dr</Badge></span><span className="tabular-nums">{inr(discount)}</span></div>
+              <p className="mt-1 text-xs text-slate-500">Coupons, promos and freebies you fund. Already taken off the statement sales; debited to Discount (Settlement) in the Imprest Book.</p>
+            </div>
+          )}
         </div>
         <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 lg:col-span-2">
           <p className="mb-2 text-sm font-semibold text-slate-900">By outlet · {label}</p>
@@ -154,9 +162,9 @@ export default function PartnerPayouts({ partner }: { partner: Exclude<PartnerId
       <div className="mb-5 rounded-xl border border-slate-200 bg-white">
         <p className="border-b border-slate-100 px-4 py-3 text-sm font-semibold text-slate-900">Week by week</p>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1000px] text-left text-sm" data-testid="weeks">
+          <table className="w-full min-w-[1080px] text-left text-sm" data-testid="weeks">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>{['Week', 'Outlet', 'Sales (books)', 'Statement', 'Commission', 'Ads', 'Other', 'Net receipts', 'Received', 'Difference', 'Status', ''].map((h) => <th key={h} className="px-3 py-2.5 font-semibold">{h}</th>)}</tr>
+              <tr>{['Week', 'Outlet', 'Sales (books)', 'Statement', 'Discount (Dr)', 'Commission', 'Ads', 'Other', 'Net receipts', 'Received', 'Difference', 'Status', ''].map((h) => <th key={h} className="px-3 py-2.5 font-semibold">{h}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-slate-100 [&_td]:px-3 [&_td]:py-2">
               {rows.map((r) => (
@@ -165,6 +173,7 @@ export default function PartnerPayouts({ partner }: { partner: Exclude<PartnerId
                   <td className="whitespace-nowrap">{branchName(r.branch)}</td>
                   <td className="tabular-nums">{inr(r.books)}</td>
                   <td className="tabular-nums">{r.gross != null ? <>{inr(r.gross)}{r.salesDiff != null && Math.abs(r.salesDiff) > TOLERANCE && <span className="block text-xs text-rose-600">{r.salesDiff > 0 ? '+' : ''}{inr(r.salesDiff)} vs books</span>}</> : <span className="text-slate-400">—</span>}</td>
+                  <td className="tabular-nums">{r.discount != null ? <>{inr(r.discount)}{(r.discountShort ?? 0) > TOLERANCE && <span className="block text-xs text-rose-600">{inr(r.discountShort!)} not in books</span>}</> : ''}</td>
                   <td className="tabular-nums">{r.gross != null ? <>{inr(r.commission)}{r.commissionPct != null && <span className={`block text-xs ${r.commissionExtra ? 'text-rose-600' : 'text-slate-400'}`}>{r2(r.commissionPct)}%{r.agreedPct != null ? ` (agreed ${r.agreedPct}%)` : ''}</span>}</> : ''}</td>
                   <td className="tabular-nums">{r.gross != null ? inr(r.ads) : ''}</td>
                   <td className="tabular-nums">{r.gross != null ? inr(r.charges) : ''}</td>
@@ -175,11 +184,11 @@ export default function PartnerPayouts({ partner }: { partner: Exclude<PartnerId
                   <td><Link className="font-medium text-[#7a2228] hover:underline" to={`/admin/accounting/reconcile?week=${r.week}${r.s ? `&open=${encodeURIComponent(r.s.id)}` : ''}`}>{r.s ? 'Open' : 'Upload'}</Link></td>
                 </tr>
               ))}
-              {!rows.length && <tr><td colSpan={12} className="!py-8 text-center text-slate-500">No {P} weeks in {label}.</td></tr>}
+              {!rows.length && <tr><td colSpan={13} className="!py-8 text-center text-slate-500">No {P} weeks in {label}.</td></tr>}
             </tbody>
             {rows.length > 0 && (
               <tfoot className="border-t-2 border-slate-200 font-semibold [&_td]:px-3 [&_td]:py-2.5">
-                <tr><td colSpan={2}>Total</td><td className="tabular-nums">{inr(sum((r) => r.books))}</td><td className="tabular-nums">{inr(gross)}</td><td className="tabular-nums">{inr(commission)}</td><td className="tabular-nums">{inr(ads)}</td><td className="tabular-nums">{inr(charges)}</td><td className="tabular-nums">{inr(net)}</td><td className="tabular-nums">{inr(received)}</td><td colSpan={3} /></tr>
+                <tr><td colSpan={2}>Total</td><td className="tabular-nums">{inr(sum((r) => r.books))}</td><td className="tabular-nums">{inr(gross)}</td><td className="tabular-nums">{inr(discount)}</td><td className="tabular-nums">{inr(commission)}</td><td className="tabular-nums">{inr(ads)}</td><td className="tabular-nums">{inr(charges)}</td><td className="tabular-nums">{inr(net)}</td><td className="tabular-nums">{inr(received)}</td><td colSpan={3} /></tr>
               </tfoot>
             )}
           </table>

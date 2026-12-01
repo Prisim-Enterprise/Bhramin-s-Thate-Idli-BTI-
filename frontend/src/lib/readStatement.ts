@@ -23,6 +23,8 @@ export type StatementRead = {
   orders?: number // orders on the statement
   commissionBase?: number // what the commission is charged on (Zomato: total commissionable value)
   outletRef?: string // the partner's own ID for the outlet (Swiggy Rest. ID, Zomato Res id), to remember which outlet it is
+  discount?: number // restaurant-funded discounts on the partner's orders (debited as Discount)
+  packaging?: number // packaging (container) charges on the partner's orders, before GST
   pending?: number // part of the payout the partner had not paid yet when the report was made
 }
 
@@ -99,6 +101,9 @@ export function parseSwiggyWorkbook(sheets: { name: string; rows: string[][] }[]
   add('tds', 'TDS + TCS', total(/^(tds|tcs)$/i))
   const gross = has(/^total customer paid/i) ? r2(total(/^total customer paid/i)) : undefined
   const netPayout = has(/^net payout/i) ? r2(total(/^net payout/i)) : undefined
+  const packaging = has(/^packaging charges?$/i) ? r2(total(/^packaging charges?$/i)) : undefined
+  // 3 Restaurant Discounts (Coupon based) + 4 (Trade Discounts, Freebies and others): funded by the restaurant.
+  const discount = has(/^restaurant discounts?/i) ? r2(Math.abs(total(/^restaurant discounts?/i))) : undefined
   // Summary: "Label | value" rows, plus the outlet's name on its own line under the brand.
   const cells = summary.map((r) => r.map((c) => clean(c ?? '')).filter(Boolean))
   const sv = (re: RegExp) => cells.find((r) => r.length > 1 && re.test(r[0]))?.[1] ?? ''
@@ -111,7 +116,7 @@ export function parseSwiggyWorkbook(sheets: { name: string; rows: string[][] }[]
   const [from, to] = sv(/^payout period/i).split(/\s+-\s+|\s+to\s+/i).map((d) => { const s = d.trim().replace(/\b([A-Za-z]{3})[a-z]+\b/, '$1'); return findDate(/\d{4}/.test(s) ? s : `${s} ${year}`) ?? undefined })
   const branch = branchIn(cells.slice(0, 12).map((r) => r.join(' ')).join(' \n '))
   // Swiggy's week runs Sunday to Saturday: it is filed under the Monday week most of its days fall in.
-  return { partner: 'swiggy', branch, from, to, week: to ? weekStart(to) : from ? weekStart(from) : undefined, gross, deductions, netPayout, utr, orders, outletRef }
+  return { partner: 'swiggy', branch, from, to, week: to ? weekStart(to) : from ? weekStart(from) : undefined, gross, deductions, netPayout, utr, orders, outletRef, packaging, discount }
 }
 
 /** Pull the figures out of the statement's text lines. Kept separate so it can be tested. */
@@ -175,6 +180,10 @@ export function parseZomatoWorkbook(sheets: { name: string; rows: string[][] }[]
   const total = (re: RegExp) => find(re)?.total ?? 0
   const gross = find(/^net order value/i)?.delivered
   const commissionBase = find(/^total commissionable value/i)?.delivered
+  const packaging = find(/^packaging charge/i)?.delivered
+  // 4 Restaurant discount (Promo) + 5 (BOGO, Freebies, Gold, Brand pack & others), delivered orders: funded by the restaurant.
+  const discRows = rows.filter((r) => /^restaurant discount/i.test(r.name))
+  const discount = discRows.length ? r2(Math.abs(discRows.reduce((t, r) => t + r.delivered, 0))) : undefined
   const deductions: Omit<Deduction, 'id'>[] = []
   const add = (kind: DeductionKind, label: string, v: number) => { const a = r2(v); if (Math.abs(a) >= 0.01) deductions.push({ kind, label, amount: a }) }
   // Commission is the base service fee (the contract %), less Zomato's 30% cap discount. The long distance fee is separate.
@@ -211,7 +220,7 @@ export function parseZomatoWorkbook(sheets: { name: string; rows: string[][] }[]
   const utr = sv(/^bank utr/i) || undefined
   const orders = num(sv(/^total orders/i)) || undefined
   const outletRef = sv(/^res id/i) || undefined
-  return { partner: 'zomato', branch, from, to, week: from ? weekStart(from) : undefined, gross: gross == null ? undefined : r2(gross), commissionBase: commissionBase ? r2(commissionBase) : undefined, deductions, netPayout: netPayout == null ? undefined : r2(netPayout), utr, settled, pending, orders, outletRef }
+  return { partner: 'zomato', branch, from, to, week: from ? weekStart(from) : undefined, gross: gross == null ? undefined : r2(gross), commissionBase: commissionBase ? r2(commissionBase) : undefined, deductions, netPayout: netPayout == null ? undefined : r2(netPayout), utr, settled, pending, orders, outletRef, packaging: packaging == null ? undefined : r2(packaging), discount }
 }
 
 /** Read an uploaded statement file. */

@@ -34,7 +34,7 @@ export default function UploadBillDialog({ kind, onClose, onUpload }: {
 
   const pick = (f: File | null | undefined) => {
     if (!f) return
-    const ok = handwritten ? f.type.startsWith('image/') || f.type === 'application/pdf' : f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
+    const ok = handwritten ? f.type.startsWith('image/') || f.type === 'application/pdf' : f.type === 'application/pdf' || /\.(pdf|xlsx|xlsm|xls|csv)$/i.test(f.name)
     setWrongType(!ok)
     setFile(ok ? f : null)
   }
@@ -46,7 +46,7 @@ export default function UploadBillDialog({ kind, onClose, onUpload }: {
         className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
-            <h2 id="upload-bill-title" className="text-lg font-semibold text-slate-900">{handwritten ? 'Upload handwritten / scanned bill' : 'Upload PDF bill'}</h2>
+            <h2 id="upload-bill-title" className="text-lg font-semibold text-slate-900">{handwritten ? 'Upload handwritten / scanned bill' : 'Upload PDF / Excel bill'}</h2>
             <p className="text-sm text-slate-500">
               {handwritten
                 ? 'A photo, or a scanned PDF of one or many bills (handwritten or printed). Sarvam reads it in a few seconds; check each line after. Each page counts toward today’s limit of 10.'
@@ -83,9 +83,9 @@ export default function UploadBillDialog({ kind, onClose, onUpload }: {
             </select>
           </Field>
           <div>
-            <span className="mb-1 block text-xs font-medium text-slate-600">{handwritten ? 'Photo or scanned PDF' : 'PDF file'}</span>
+            <span className="mb-1 block text-xs font-medium text-slate-600">{handwritten ? 'Photo or scanned PDF' : 'PDF or Excel file'}</span>
             <input ref={input} id="upload-bill-file" type="file" hidden
-              accept={handwritten ? 'image/*,application/pdf' : 'application/pdf,.pdf'}
+              accept={handwritten ? 'image/*,application/pdf' : '.pdf,application/pdf,.xlsx,.xlsm,.xls,.csv'}
               onChange={(e) => pick(e.target.files?.[0])} />
             <button type="button" onClick={() => input.current?.click()}
               onDragOver={(e) => { e.preventDefault(); setDrag(true) }}
@@ -96,7 +96,7 @@ export default function UploadBillDialog({ kind, onClose, onUpload }: {
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium text-slate-800">{file ? file.name : 'Drag the bill here, or click to choose'}</span>
                 <span className="block text-xs text-slate-500">
-                  {file ? `${fmtSize(file.size)} · click to change` : handwritten ? 'Flat, well-lit photo, whole bill in frame' : 'PDF only'}
+                  {file ? `${fmtSize(file.size)} · click to change` : handwritten ? 'Flat, well-lit photo, whole bill in frame' : 'PDF or Excel (.xlsx, .csv)'}
                 </span>
               </span>
             </button>
@@ -115,7 +115,7 @@ export default function UploadBillDialog({ kind, onClose, onUpload }: {
             )}
             {wrongType && (
               <p className="mt-1 text-xs text-rose-600">
-                {handwritten ? 'Choose a photo or a PDF.' : 'Only PDF files here. For a photo of a bill, use “Upload handwritten / scanned bill”.'}
+                {handwritten ? 'Choose a photo or a PDF.' : 'Only PDF or Excel files here. For a photo of a bill, use “Upload handwritten / scanned bill”.'}
               </p>
             )}
           </div>

@@ -94,9 +94,9 @@ export async function posRoute(req: Request, env: Db, user: Who, rights: Rights,
       const data = JSON.stringify(bill)
       const t = bill.totals
       await env.DB.prepare(
-        `INSERT INTO pos_bills (source, branch, no, date, at, taxable, tax, round_off, total, cash, upi, card, data, received_at, sent_by)
-         VALUES ('own', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-      ).bind(bill.branch, bill.no, bill.date, bill.at, t.taxable, t.cgst + t.sgst, t.roundOff, t.total, bill.pay.cash, bill.pay.upi, bill.pay.card,
+        `INSERT INTO pos_bills (source, branch, no, date, at, taxable, container, tax, round_off, total, cash, upi, card, data, received_at, sent_by)
+         VALUES ('own', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+      ).bind(bill.branch, bill.no, bill.date, bill.at, t.taxable, t.container, t.cgst + t.sgst, t.roundOff, t.total, bill.pay.cash, bill.pay.upi, bill.pay.card,
         data, new Date().toISOString(), user.email).run()
       const stored = await env.DB.prepare("SELECT data FROM pos_bills WHERE source = 'own' AND branch = ? AND no = ?").bind(bill.branch, bill.no).first<{ data: string }>()
       if (stored?.data !== data) { refuse('A different bill already has this number. Stop billing on this device and tell the admin.'); continue }
@@ -132,7 +132,7 @@ export async function posRoute(req: Request, env: Db, user: Who, rights: Rights,
     if (!DATE.test(from) || !DATE.test(to)) return no(400, 'Choose the dates.')
     const live = (col: string) => `SUM(CASE WHEN cancelled_at IS NULL THEN ${col} ELSE 0 END)`
     const { results } = await env.DB.prepare(
-      `SELECT branch, date, source, ${live('1')} AS bills, ${live('taxable')} AS taxable, ${live('tax')} AS tax, ${live('round_off')} AS roundOff,
+      `SELECT branch, date, source, ${live('1')} AS bills, ${live('taxable')} AS taxable, ${live('container')} AS container, ${live('tax')} AS tax, ${live('round_off')} AS roundOff,
        ${live('total')} AS total, ${live('cash')} AS cash, ${live('upi')} AS upi, ${live('card')} AS card, SUM(cancelled_at IS NOT NULL) AS cancelled
        FROM pos_bills WHERE date >= ? AND date <= ?${only ? ' AND branch = ?' : ''}
        GROUP BY branch, date, source ORDER BY date DESC, branch, source`,

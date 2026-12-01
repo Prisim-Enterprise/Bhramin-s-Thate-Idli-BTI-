@@ -173,7 +173,7 @@ export default function MobikwikPayments() {
         className="inline-flex items-center gap-2 rounded-xl bg-[#7a2228] px-4 py-2 text-sm font-semibold text-white hover:bg-[#5a1a1f] disabled:opacity-50">
         {reading ? <Loader2 size={16} className="animate-spin" /> : <FileUp size={16} />} {reading ? 'Reading…' : 'Upload Mobikwik report'}
       </button>
-      <input ref={fileInput} type="file" accept=".xlsx" hidden aria-label="Mobikwik report" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onReport(f) }} />
+      <input ref={fileInput} type="file" accept=".xlsx,.xls,.csv,.pdf,application/pdf" hidden aria-label="Mobikwik report" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onReport(f) }} />
     </>
   )
   const banner = note && <p role="status" className={`mb-4 rounded-lg px-3 py-2 text-sm ${note.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>{note.text}</p>

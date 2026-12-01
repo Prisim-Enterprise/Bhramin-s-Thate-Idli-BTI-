@@ -183,7 +183,7 @@ export async function sendPosBills(device: string, bills: PosBill[], cancels: Po
 /** Money in paise. */
 export type PosDay = {
   branch: string; date: string; source: string; bills: number; cancelled: number
-  taxable: number; tax: number; roundOff: number; total: number; cash: number; upi: number; card: number
+  taxable: number; container?: number; tax: number; roundOff: number; total: number; cash: number; upi: number; card: number // container: part of taxable (parcel charges)
 }
 export async function getPosSummary(from: string, to: string): Promise<PosDay[]> {
   return (await call('/api/pos/summary?' + new URLSearchParams({ from, to }).toString())).json() as Promise<PosDay[]>

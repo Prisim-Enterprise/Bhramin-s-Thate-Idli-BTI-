@@ -72,9 +72,9 @@ test('The app and the server use the same rules file', () => {
 
 test('GST: included in the price, or added on top', () => {
   const one = [{ price: 5000, qty: 1 }]
-  assert.deepEqual(totalsFor(one, 'included', 500, true), { items: 5000, taxable: 4762, cgst: 119, sgst: 119, roundOff: 0, total: 5000 })
-  assert.deepEqual(totalsFor(one, 'added', 500, false), { items: 5000, taxable: 5000, cgst: 125, sgst: 125, roundOff: 0, total: 5250 })
-  assert.deepEqual(totalsFor(one, 'added', 500, true), { items: 5000, taxable: 5000, cgst: 125, sgst: 125, roundOff: 50, total: 5300 })
+  assert.deepEqual(totalsFor(one, 'included', 500, true), { items: 5000, parcel: 0, taxable: 4762, container: 0, cgst: 119, sgst: 119, roundOff: 0, total: 5000 })
+  assert.deepEqual(totalsFor(one, 'added', 500, false), { items: 5000, parcel: 0, taxable: 5000, container: 0, cgst: 125, sgst: 125, roundOff: 0, total: 5250 })
+  assert.deepEqual(totalsFor(one, 'added', 500, true), { items: 5000, parcel: 0, taxable: 5000, container: 0, cgst: 125, sgst: 125, roundOff: 50, total: 5300 })
 })
 
 test('Outlet sales default to 5% GST (2.5% CGST + 2.5% SGST), but how prices work must still be chosen', () => {
@@ -265,4 +265,45 @@ test('A full batch stays under 50 database queries, and a bigger one is refused'
   assert.ok(r.body.results.every((x: any) => !x.error))
   assert.ok(queries < 50, `${queries} queries`)
   assert.equal((await send('manager@B1', Array.from({ length: 17 }, (_, i) => makeBill(200 + i)))).status, 413)
+})
+
+/* ---------- Parcel (container) charges ---------- */
+
+test('Parcel charges: a takeaway bill adds the container charge with GST on it; a dine-in bill does not', () => {
+  const lines = [{ id: 'idli', name: 'Thatte Idli', price: 5000, qty: 2, container: 500 }] // ₹50 a plate, ₹5 a container, GST included
+  const dine = totalsFor(lines, 'included', 500, true)
+  assert.deepEqual([dine.parcel, dine.container, dine.total], [0, 0, 10000])
+  const take = totalsFor(lines, 'included', 500, true, true)
+  // ₹110 with GST: food ₹100 + containers ₹10; GST 5% on the whole ₹110 (₹2.62 CGST + ₹2.62 SGST).
+  assert.deepEqual(take, { items: 10000, parcel: 1000, taxable: 10476, container: 952, cgst: 262, sgst: 262, roundOff: 0, total: 11000 })
+  assert.equal(exclAmounts(lines, take).reduce((s, n) => s + n, 0), take.taxable - take.container, 'item amounts + containers = the amount before GST')
+  // GST added on top: the containers are charged as priced and GST is added to them as well.
+  assert.deepEqual(totalsFor(lines, 'added', 500, false, true), { items: 10000, parcel: 1000, taxable: 11000, container: 1000, cgst: 275, sgst: 275, roundOff: 0, total: 11550 })
+})
+
+test('The receipt shows the container charges on their own line', () => {
+  const lines = [{ id: 'idli', name: 'Thatte Idli', price: 5000, qty: 2, container: 500 }]
+  const totals = totalsFor(lines, 'included', 500, true, true)
+  const html = receiptHtml({ bill: makeBill(800, { type: 'takeaway', lines, totals, pay: { cash: totals.total, upi: 0, card: 0 } }) } as never, { paper: 80, kitchenSlip: false, copy: false, demo: false })
+  assert.match(html, /Container charges \(parcel, excl\)<\/td><td class="r">9\.52/)
+  assert.match(html, /Item Amount \(excl\)<\/td><td class="r">95\.24/)
+})
+
+test('The server works the parcel charge out again, refuses a bill that leaves it out, and keeps it apart in the day totals', async () => {
+  const at = '2026-12-05T06:00:00.000Z'
+  const lines = [{ id: 'idli', name: 'Thatte Idli', price: 5000, qty: 2, container: 500 }]
+  const totals = totalsFor(lines, 'included', 500, true, true)
+  const take = makeBill(900, { at, type: 'takeaway', lines, totals, pay: { cash: totals.total, upi: 0, card: 0 } })
+  // Containers dropped from the total (as if the device skipped them): refused.
+  const noGst = totalsFor(lines, 'included', 500, true)
+  const short = makeBill(901, { at, type: 'takeaway', lines, totals: noGst, pay: { cash: noGst.total, upi: 0, card: 0 } })
+  const res = (await send('cashier@B1', [take, short])).body.results
+  assert.equal(res[0].error, undefined)
+  assert.match(res[1].error, /does not add up/)
+  // A bill made before parcel charges existed (no parcel / container figures) is still accepted.
+  const old = makeBill(902, { at })
+  delete (old.totals as Partial<typeof old.totals>).parcel; delete (old.totals as Partial<typeof old.totals>).container
+  assert.equal(typeof cleanBill(old), 'object')
+  const day = (await call('admin@CK', 'GET', 'summary?from=2026-12-05&to=2026-12-05')).body
+  assert.deepEqual(day.map((r: any) => [r.branch, r.bills, r.taxable, r.container, r.tax, r.total]), [['B1', 1, 10476, 952, 524, 11000]])
 })

@@ -273,7 +273,7 @@ export default function OcrBills() {
             onClick={guard(can('ocr', 'create'), () => setUploading('handwritten'))}>
             Upload handwritten / scanned bill <span className="ml-1 rounded bg-slate-100 px-1.5 text-xs font-semibold text-slate-600">{handwrittenLeft} left today</span>
           </Button>
-          <Button icon={FileText} onClick={guard(can('ocr', 'create'), () => setUploading('pdf'))}>Upload PDF bill</Button>
+          <Button icon={FileText} onClick={guard(can('ocr', 'create'), () => setUploading('pdf'))}>Upload PDF / Excel bill</Button>
           <Button variant="secondary" icon={Keyboard} onClick={guard(can('ocr', 'create'), () => newManualBill())}>Enter bill manually</Button>
           {uploading && <UploadBillDialog kind={uploading} onClose={() => setUploading(null)} onUpload={onUpload} />}
         </>
@@ -294,7 +294,7 @@ export default function OcrBills() {
         {blockedNote}
         <Card>
           <EmptyState icon={ScanLine} title="No bills yet"
-            text="Use “Upload handwritten bill” for a photo of a handwritten bill (English or Kannada), or “Upload PDF bill” for a printed PDF. Items are sorted into ledgers like Vegetables Purchased or Groceries Purchased, and posted to Account Books after you check them." />
+            text="Use “Upload handwritten bill” for a photo of a handwritten bill (English or Kannada), or “Upload PDF / Excel bill” for a printed PDF or an Excel bill. Items are sorted into ledgers like Vegetables Purchased or Groceries Purchased, and posted to Account Books after you check them." />
         </Card>
       </>
     )
@@ -401,7 +401,7 @@ export default function OcrBills() {
               {!sel.file && !posted && (
                 <label className="mt-2 inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#7a2228] hover:underline">
                   <Paperclip size={13} /> Attach photo of the bill (optional)
-                  <input type="file" accept="image/*,application/pdf" hidden onChange={(e) => void attachFile(sel, e.target.files?.[0])} />
+                  <input type="file" accept="image/*,application/pdf,.xlsx,.xls,.csv" hidden onChange={(e) => void attachFile(sel, e.target.files?.[0])} />
                 </label>
               )}
               <span className="mt-3 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">{BILL_SCRIPTS[sel.script].short}</span>

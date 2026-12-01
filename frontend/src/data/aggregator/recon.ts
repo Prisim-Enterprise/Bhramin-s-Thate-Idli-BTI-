@@ -102,7 +102,7 @@ export function checkImport(st: ZStatement, branch: string | null, hash: string,
 }
 
 /** The figures the weekly Reconcile page, the alerts and the journal posting read, from the full statement. */
-function legacyFields(st: ZStatement, calc: ZCalc): Pick<Settlement, 'gross' | 'deductions' | 'statementNet' | 'commissionBase'> {
+function legacyFields(st: ZStatement, calc: ZCalc): Pick<Settlement, 'gross' | 'deductions' | 'statementNet' | 'commissionBase' | 'packaging' | 'discount'> {
   const row = (k: string) => st.rows.find((r) => r.key === k)
   const t = (k: string) => row(k)?.total ?? 0, d = (k: string) => row(k)?.delivered ?? 0
   const ded: Omit<Deduction, 'id'>[] = []
@@ -129,11 +129,13 @@ function legacyFields(st: ZStatement, calc: ZCalc): Pick<Settlement, 'gross' | '
   return {
     gross: rupees(d('A')), statementNet: st.printedNetPayout == null ? rupees(calc.statementPayout.amount) : rupees(st.printedNetPayout),
     commissionBase: rupees(d('B')),
+    packaging: rupees(d('2')), // packaging charge on delivered orders, before GST
+    discount: rupees(d('4') + d('5')), // restaurant-funded discounts (promo, BOGO, freebies …) on delivered orders
     deductions: ded.map((x) => ({ ...x, id: uid() })),
   }
 }
 
-export function importStatement(o: { st: ZStatement; branch: string; hash: string; fileName: string; source: 'xlsx' | 'csv' | 'gsheet'; file?: ReceiptFile; by: string; replaces: Settlement | null; all: PartnerTerms[] }): Settlement {
+export function importStatement(o: { st: ZStatement; branch: string; hash: string; fileName: string; source: 'xlsx' | 'csv' | 'gsheet' | 'pdf'; file?: ReceiptFile; by: string; replaces: Settlement | null; all: PartnerTerms[] }): Settlement {
   const week = weekStart(o.st.from)
   const id = settlementId('zomato', o.branch, week)
   const old = o.replaces

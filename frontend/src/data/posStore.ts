@@ -188,7 +188,7 @@ export async function createBill(sale: Sale): Promise<LocalBill> {
     const bill = cleanBill({
       no: billNo(branch, reg.register, date, seq), cart: sale.cart, branch, register: reg.register, token: `${reg.register}-${dayCount}`,
       date, at, by: sale.by, type: sale.type, lines: sale.lines, gstMode: config.gstMode, gstRate: config.gstRate, rounded: config.roundOff,
-      totals: totalsFor(sale.lines, config.gstMode!, config.gstRate!, config.roundOff), pay: sale.pay, given: sale.given,
+      totals: totalsFor(sale.lines, config.gstMode!, config.gstRate!, config.roundOff, sale.type === 'takeaway'), pay: sale.pay, given: sale.given,
       seller: { business: config.business, gstin: config.gstin, address: o.address, phone: o.phone, fssai: o.fssai, sac: config.sac, footer: config.footer },
     } satisfies Record<keyof PosBill, unknown>)
     if (typeof bill === 'string') throw new Error(bill)
@@ -320,11 +320,11 @@ export async function salesTotals(from: string, to: string, outlet: string | nul
   for (const { bill, cancel } of await read<LocalBill[]>('bills', (s) => s.getAll())) {
     if (bill.date < from || bill.date > to || (outlet && bill.branch !== outlet)) continue
     const key = bill.branch + bill.date
-    const d = days.get(key) ?? { branch: bill.branch, date: bill.date, source: 'own', bills: 0, cancelled: 0, taxable: 0, tax: 0, roundOff: 0, total: 0, cash: 0, upi: 0, card: 0 }
+    const d = days.get(key) ?? { branch: bill.branch, date: bill.date, source: 'own', bills: 0, cancelled: 0, taxable: 0, container: 0, tax: 0, roundOff: 0, total: 0, cash: 0, upi: 0, card: 0 }
     days.set(key, d)
     if (cancel) { d.cancelled++; continue }
     d.bills++
-    d.taxable += bill.totals.taxable; d.tax += bill.totals.cgst + bill.totals.sgst; d.roundOff += bill.totals.roundOff; d.total += bill.totals.total
+    d.taxable += bill.totals.taxable; d.container = (d.container ?? 0) + (bill.totals.container ?? 0); d.tax += bill.totals.cgst + bill.totals.sgst; d.roundOff += bill.totals.roundOff; d.total += bill.totals.total
     d.cash += bill.pay.cash; d.upi += bill.pay.upi; d.card += bill.pay.card
   }
   return [...days.values()].sort((a, b) => b.date.localeCompare(a.date) || a.branch.localeCompare(b.branch))

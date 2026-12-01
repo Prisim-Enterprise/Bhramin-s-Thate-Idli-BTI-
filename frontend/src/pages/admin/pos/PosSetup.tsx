@@ -16,14 +16,14 @@ const OUTLETS = ALL_BRANCHES.filter((b) => b.id !== 'CK')
 const money = (paise: number) => String(paise / 100)
 
 // Prices and the GST rate stay as typed until they're saved, so half-typed numbers aren't changed.
-type DraftItem = Omit<PosItem, 'price' | 'outlets'> & { price: string; outlets: Record<string, { price: string; off: boolean }> }
+type DraftItem = Omit<PosItem, 'price' | 'container' | 'outlets'> & { price: string; container: string; outlets: Record<string, { price: string; off: boolean }> }
 type Draft = Omit<PosConfig, 'menu' | 'gstRate'> & { gstRate: string; menu: DraftItem[] }
 
 const toDraft = (c: PosConfig): Draft => ({
   ...c,
   gstRate: c.gstRate ? String(c.gstRate / 100) : '',
   menu: c.menu.map((i) => ({
-    ...i, price: money(i.price),
+    ...i, price: money(i.price), container: i.container ? money(i.container) : '',
     outlets: Object.fromEntries(Object.entries(i.outlets).map(([b, o]) => [b, { price: o.price === undefined ? '' : money(o.price), off: !!o.off }])),
   })),
 })
@@ -37,13 +37,16 @@ function fromDraft(d: Draft): PosConfig | string {
     const name = i.name.trim() || 'the item with no name'
     const price = toPaise(i.price)
     if (!price) return `Enter a price for ${name}, such as 50 or 52.50.`
+    const container = i.container.trim() ? toPaise(i.container) : 0
+    if (container === null) return `Enter the parcel charge for ${name} in rupees, such as 5, or leave it empty.`
     const outlets: PosItem['outlets'] = {}
     for (const [b, o] of Object.entries(i.outlets)) {
       const own = o.price.trim() ? toPaise(o.price) : undefined
       if (own === null || own === 0) return `Check the outlet prices for ${name}.`
       if (own !== undefined || o.off) outlets[b] = { ...(own !== undefined && { price: own }), ...(o.off && { off: true }) }
     }
-    menu.push({ ...i, price, outlets })
+    const { container: _typed, ...rest } = i
+    menu.push({ ...rest, price, ...(container ? { container } : {}), outlets })
   }
   return { ...d, gstRate, menu }
 }
@@ -174,8 +177,8 @@ export default function PosSetup() {
 function MenuEditor({ menu, onChange }: { menu: DraftItem[]; onChange: (m: DraftItem[]) => void }) {
   const [open, setOpen] = useState<string | null>(null)
   const patch = (id: string, p: Partial<DraftItem>) => onChange(menu.map((i) => (i.id === id ? { ...i, ...p } : i)))
-  const add = () => onChange([...menu, { id: crypto.randomUUID(), name: '', category: menu[menu.length - 1]?.category ?? '', price: '', active: true, outlets: {} }])
-  const cols = 'grid grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_110px_auto_auto_auto]'
+  const add = () => onChange([...menu, { id: crypto.randomUUID(), name: '', category: menu[menu.length - 1]?.category ?? '', price: '', container: '', active: true, outlets: {} }])
+  const cols = 'grid grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_110px_110px_auto_auto_auto]'
 
   return (
     <Card title="Menu items" pad={false} actions={<Button size="sm" icon={Plus} onClick={add}>Add item</Button>}>
@@ -190,6 +193,7 @@ function MenuEditor({ menu, onChange }: { menu: DraftItem[]; onChange: (m: Draft
                   <input aria-label="Item name" placeholder="Item name" maxLength={80} className={inputCls} value={i.name} onChange={(e) => patch(i.id, { name: e.target.value })} />
                   <input aria-label={`Category of ${i.name}`} placeholder="Category" maxLength={40} list="pos-categories" className={inputCls} value={i.category} onChange={(e) => patch(i.id, { category: e.target.value })} />
                   <input aria-label={`Price of ${i.name}`} placeholder="Price ₹" inputMode="decimal" className={inputCls + ' text-right'} value={i.price} onChange={(e) => patch(i.id, { price: e.target.value })} />
+                  <input aria-label={`Parcel charge of ${i.name}`} title="Container / parcel charge per piece, added on takeaway bills, with GST like the item" placeholder="Parcel ₹" inputMode="decimal" className={inputCls + ' text-right'} value={i.container} onChange={(e) => patch(i.id, { container: e.target.value })} />
                   <span className="flex items-center gap-2 text-xs text-slate-600"><Toggle label={`Sell ${i.name}`} checked={i.active} onChange={() => patch(i.id, { active: !i.active })} /> On sale</span>
                   <Button size="sm" variant="ghost" icon={open === i.id ? ChevronDown : ChevronRight} aria-expanded={open === i.id} onClick={() => setOpen(open === i.id ? null : i.id)}>Outlets{own ? ` (${own})` : ''}</Button>
                   <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Remove ${i.name || 'item'}`} onClick={() => onChange(menu.filter((x) => x.id !== i.id))} />

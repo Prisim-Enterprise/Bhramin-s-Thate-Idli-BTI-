@@ -6,6 +6,7 @@ export type GstMode = 'included' | 'added'
 export type PosItem = {
   id: string; name: string; category: string
   price: number // paise
+  container?: number // parcel (container) charge per piece, paise, added on takeaway bills only; same GST setting as the price
   active: boolean
   outlets: Record<string, { price?: number; off?: boolean }> // an outlet's own price, or not sold there
 }
@@ -30,8 +31,10 @@ export const PAY_MODES = ['cash', 'upi', 'card'] as const
 export type PayMode = (typeof PAY_MODES)[number]
 export type Payments = Record<PayMode, number>
 export type OrderType = 'dinein' | 'takeaway'
-export type BillItem = { id: string; name: string; price: number; qty: number }
-export type Totals = { items: number; taxable: number; cgst: number; sgst: number; roundOff: number; total: number }
+export type BillItem = { id: string; name: string; price: number; qty: number; container?: number } // container: per piece, as it was when billed
+// items: food as priced · parcel: container charges as priced (takeaway) · taxable: food + containers without GST,
+// of which container is the containers' part · GST is on the whole taxable value.
+export type Totals = { items: number; parcel: number; taxable: number; container: number; cgst: number; sgst: number; roundOff: number; total: number }
 
 export type PosBill = {
   no: string // e.g. B101-2627-000001
@@ -91,25 +94,33 @@ export function billNo(branch: string, register: number, date: string, seq: numb
 /** Divide and round half up, using whole numbers only. */
 const roundDiv = (n: number, d: number) => Math.floor((2 * n + d) / (2 * d))
 
-/** CGST and SGST are worked out as two equal halves of the rate. */
-export function totalsFor(lines: Pick<BillItem, 'price' | 'qty'>[], gstMode: GstMode, gstRate: number, rounded: boolean): Totals {
+/**
+ * CGST and SGST are worked out as two equal halves of the rate, on food and parcel containers together
+ * (containers are charged on takeaway bills only, and taxed like the food they carry).
+ */
+export function totalsFor(lines: Pick<BillItem, 'price' | 'qty' | 'container'>[], gstMode: GstMode, gstRate: number, rounded: boolean, takeaway = false): Totals {
   const items = lines.reduce((s, l) => s + l.price * l.qty, 0)
-  const half = roundDiv(items * gstRate, gstMode === 'included' ? 2 * (10_000 + gstRate) : 20_000)
-  const taxable = gstMode === 'included' ? items - 2 * half : items
+  const parcel = takeaway ? lines.reduce((s, l) => s + (l.container ?? 0) * l.qty, 0) : 0
+  const gross = items + parcel
+  const half = roundDiv(gross * gstRate, gstMode === 'included' ? 2 * (10_000 + gstRate) : 20_000)
+  const taxable = gstMode === 'included' ? gross - 2 * half : gross
+  // The containers' share of the taxable value (prices with GST: in proportion; GST added: as priced).
+  const container = !parcel ? 0 : gstMode === 'included' ? roundDiv(parcel * taxable, gross) : parcel
   const exact = taxable + 2 * half
   const total = rounded ? roundDiv(exact, 100) * 100 : exact
-  return { items, taxable, cgst: half, sgst: half, roundOff: total - exact, total }
+  return { items, parcel, taxable, container, cgst: half, sgst: half, roundOff: total - exact, total }
 }
 
 /**
  * Each line's amount without GST. They always add up exactly to the bill's taxable value: when prices include GST,
  * paise lost to rounding go to the lines that lost the most.
  */
-export function exclAmounts(lines: Pick<BillItem, 'price' | 'qty'>[], t: Pick<Totals, 'items' | 'taxable'>): number[] {
+export function exclAmounts(lines: Pick<BillItem, 'price' | 'qty'>[], t: Pick<Totals, 'items' | 'taxable'> & { container?: number }): number[] {
   if (!t.items) return lines.map(() => 0)
-  const exact = lines.map((l) => l.price * l.qty * t.taxable)
+  const food = t.taxable - (t.container ?? 0) // the food's taxable value: containers are shown on their own line
+  const exact = lines.map((l) => l.price * l.qty * food)
   const out = exact.map((n) => Math.floor(n / t.items))
-  const left = t.taxable - out.reduce((s, n) => s + n, 0)
+  const left = food - out.reduce((s, n) => s + n, 0)
   exact.map((n, i) => ({ i, lost: n % t.items })).sort((a, b) => b.lost - a.lost || a.i - b.i).slice(0, left).forEach(({ i }) => { out[i]++ })
   return out
 }
@@ -158,6 +169,7 @@ export function cleanConfig(input: unknown): PosConfig | string {
     if (!id || ids.has(id)) return 'Two menu items have the same ID. Reload the page and try again.'
     if (!name) return 'Every menu item needs a name.'
     if (!whole(v.price, 1, MAX_PRICE)) return `${name} needs a price above ₹0.`
+    if (v.container !== undefined && !whole(v.container, 0, MAX_PRICE)) return `${name}: the parcel charge must be ₹0 or more.`
     ids.add(id)
     const outlets: PosItem['outlets'] = {}
     if (isObj(v.outlets)) {
@@ -167,7 +179,7 @@ export function cleanConfig(input: unknown): PosConfig | string {
         if (o.price !== undefined || o.off === true) outlets[b] = { ...(o.price !== undefined && { price: o.price as number }), ...(o.off === true && { off: true }) }
       }
     }
-    out.menu.push({ id, name, category: str(v.category, 40) || 'Other', price: v.price, active: v.active !== false, outlets })
+    out.menu.push({ id, name, category: str(v.category, 40) || 'Other', price: v.price, ...(v.container ? { container: v.container as number } : {}), active: v.active !== false, outlets })
   }
   return out
 }
@@ -213,12 +225,16 @@ export function cleanBill(input: unknown): PosBill | string {
   const lines: BillItem[] = []
   for (const l of input.lines as unknown[]) {
     if (!isObj(l) || !str(l.name, 80) || !whole(l.qty, 1, 999) || !whole(l.price, 1, MAX_PRICE)) return 'An item on the bill is not valid.'
-    lines.push({ id: str(l.id, 40), name: str(l.name, 80), price: l.price, qty: l.qty })
+    if (l.container !== undefined && !whole(l.container, 0, MAX_PRICE)) return 'A parcel charge on the bill is not valid.'
+    lines.push({ id: str(l.id, 40), name: str(l.name, 80), price: l.price, qty: l.qty, ...(l.container ? { container: l.container as number } : {}) })
   }
   const rounded = input.rounded === true
-  const totals = totalsFor(lines, gstMode, gstRate, rounded)
+  const type: OrderType = input.type === 'takeaway' ? 'takeaway' : 'dinein'
+  // Worked out again here (on the server too): the containers and the GST on them can't be changed on the way.
+  const totals = totalsFor(lines, gstMode, gstRate, rounded, type === 'takeaway')
   const sent = input.totals
-  if ((Object.keys(totals) as (keyof Totals)[]).some((k) => sent[k] !== totals[k])) return 'The bill total does not add up.'
+  // Bills made before parcel charges existed have no parcel / container figures: they count as 0.
+  if ((Object.keys(totals) as (keyof Totals)[]).some((k) => (sent[k] ?? 0) !== totals[k])) return 'The bill total does not add up.'
   if (totals.total <= 0) return 'The bill total must be more than ₹0.'
   const { cash, upi, card } = input.pay
   if (!whole(cash, 0, totals.total) || !whole(upi, 0, totals.total) || !whole(card, 0, totals.total) || cash + upi + card !== totals.total) return 'The payments do not add up to the bill total.'
@@ -229,7 +245,7 @@ export function cleanBill(input: unknown): PosBill | string {
   if (!cart || !token) return 'The bill could not be read.'
   return {
     no, cart, branch, register, token, date, at: when.toISOString(), by: str(input.by, 120),
-    type: input.type === 'takeaway' ? 'takeaway' : 'dinein', lines, gstMode, gstRate, rounded, totals, pay: { cash, upi, card }, given,
+    type, lines, gstMode, gstRate, rounded, totals, pay: { cash, upi, card }, given,
     seller: {
       business: str(s.business, 80), gstin: str(s.gstin, 15), address: str(s.address, 200), phone: str(s.phone, 20),
       fssai: str(s.fssai, 14), sac: str(s.sac, 8), footer: str(s.footer, 120),

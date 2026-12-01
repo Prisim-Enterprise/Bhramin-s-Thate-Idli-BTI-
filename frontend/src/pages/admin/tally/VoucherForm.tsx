@@ -51,7 +51,7 @@ export function VoucherForm({ books, type, alter, prefill, date: startDate, bran
 
   // GST and Round Off lines are worked out by the voucher; their ledgers are made on first use.
   // So are Bank Charges and Bank Interest Received, suggested from a bank statement line.
-  const isAuto = (n: string) => /^(Input GST|Output GST @ \d+(\.\d+)?%|Round Off|Bank Charges|Bank Interest Received)$/.test(n.trim()) || isTdsLedger(n)
+  const isAuto = (n: string) => /^(Input GST|Output (C|S|I)?GST @ \d+(\.\d+)?%|Round Off|Bank Charges|Bank Interest Received)$/.test(n.trim()) || isTdsLedger(n)
   const autoGroup = (n: string): GroupId => (/GST/.test(n) || isTdsLedger(n) ? 'duties' : /^Bank Charges$/.test(n.trim()) ? 'indirectExp' : 'indirectInc')
   const groupOfName = (n: string): GroupId | null => books.find(n)?.group ?? (isAuto(n) ? autoGroup(n) : null)
   const draft: InvoiceDraft = { party, items, roundOff }

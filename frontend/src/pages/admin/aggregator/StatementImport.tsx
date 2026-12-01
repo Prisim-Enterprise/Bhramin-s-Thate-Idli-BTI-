@@ -10,9 +10,9 @@ import { DEFAULT_ZRULES, calcZomato } from '../../../data/aggregator/zomatoEngin
 import { checkImport, importStatement } from '../../../data/aggregator/recon'
 import type { Recon } from '../../../data/aggregator/useRecon'
 
-type Preview = ZRead & { hash: string; file: File; source: 'xlsx' | 'csv' | 'gsheet' }
+type Preview = ZRead & { hash: string; file: File; source: 'xlsx' | 'csv' | 'gsheet' | 'pdf' }
 
-/** Upload (Excel / CSV) or fetch (Google Sheet) a Zomato statement, preview what was read, then import it. */
+/** Upload (Excel / CSV / PDF) or fetch (Google Sheet) a Zomato statement, preview what was read, then import it. */
 export default function StatementImport({ R, by, canEdit, onImported }: { R: Recon; by: string; canEdit: boolean; onImported: (id: string) => void }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -25,7 +25,7 @@ export default function StatementImport({ R, by, canEdit, onImported }: { R: Rec
     setBusy('Reading ' + file.name + '…'); setErr(null); setP(null)
     try {
       const r = await readZomatoFile(file)
-      setP({ ...r, file, source: source === 'gsheet' ? 'gsheet' : /\.csv$/i.test(file.name) ? 'csv' : 'xlsx' })
+      setP({ ...r, file, source: source === 'gsheet' ? 'gsheet' : /\.csv$/i.test(file.name) ? 'csv' : /\.pdf$/i.test(file.name) ? 'pdf' : 'xlsx' })
       // Outlet: remembered for this restaurant ID, otherwise found in the name / address.
       const st = r.statement
       const known = st && R.outlets.find((o) => o.partner === 'zomato' && o.resId === st.resId)?.branch
@@ -57,8 +57,8 @@ export default function StatementImport({ R, by, canEdit, onImported }: { R: Rec
   return (
     <Card title="Import a weekly Zomato statement">
       <div className="flex flex-wrap items-end gap-3">
-        <Button icon={Upload} disabled={!canEdit || !!busy} onClick={() => input.current?.click()}>Upload Excel or CSV</Button>
-        <input ref={input} type="file" hidden accept=".xlsx,.csv" aria-label="Zomato statement file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void read(f, 'xlsx') }} />
+        <Button icon={Upload} disabled={!canEdit || !!busy} onClick={() => input.current?.click()}>Upload Excel, CSV or PDF</Button>
+        <input ref={input} type="file" hidden accept=".xlsx,.xls,.csv,.pdf,application/pdf" aria-label="Zomato statement file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void read(f, 'xlsx') }} />
         <span className="text-xs text-slate-400">or</span>
         <label className="min-w-[260px] flex-1 text-xs text-slate-500">Google Sheet link (shared “anyone with the link can view”)
           <input aria-label="Google Sheet link" className={inputCls + ' mt-1'} placeholder="https://docs.google.com/spreadsheets/d/…" value={sheet} disabled={!canEdit || !API_ON} onChange={(e) => setSheet(e.target.value)} />

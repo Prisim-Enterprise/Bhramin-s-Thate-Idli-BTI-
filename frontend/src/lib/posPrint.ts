@@ -31,7 +31,8 @@ export function receiptHtml({ bill, cancel }: LocalBill, o: PrintOptions): strin
       ${bill.lines.map((l, i) => `<tr><td>${esc(l.name)}<br><small>${l.qty} × ${rupees(l.price)}${unit}</small></td><td class="r">${rupees(excl[i])}</td></tr>`).join('')}
     </table>
     <table class="line">
-      ${row('Item Amount (excl)', rupees(t.taxable), 'b')}
+      ${row('Item Amount (excl)', rupees(t.taxable - (t.container ?? 0)), 'b')}
+      ${t.container ? row('Container charges (parcel, excl)', rupees(t.container)) : ''}
       ${row(`CGST ${pct(bill.gstRate / 2)}`, rupees(t.cgst))}${row(`SGST ${pct(bill.gstRate / 2)}`, rupees(t.sgst))}
       ${t.roundOff ? row('Round off', rupees(t.roundOff)) : ''}
       ${row('TOTAL', '₹' + rupees(t.total), 'total')}

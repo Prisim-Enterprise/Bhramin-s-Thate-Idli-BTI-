@@ -81,6 +81,8 @@ export type Settlement = {
   note: string
   statementNet?: number | null // net payout as printed on the statement (to cross-check our working)
   outletRef?: string // the partner's own ID for this outlet (Swiggy Rest. ID, Zomato Res id): later statements with it go to the same outlet
+  discount?: number | null // restaurant-funded discounts on the partner's orders (coupons, promos, freebies), as per its statement: an expense, debited
+  packaging?: number | null // packaging (container) charges billed to customers on the partner's orders, before GST, as per its statement
   commissionBase?: number | null // the amount commission is charged on (Zomato: commissionable value); gross when not given
   bankLineId?: string // the bank statement line the payout was matched to (Banking → Bank Reconciliation)
   receivedFrom?: string // bank ledger the payout reached, when matched from a bank statement
@@ -88,7 +90,7 @@ export type Settlement = {
   readNote?: string // what the reader found
   // Aggregator Reconciliation (Zomato): the full statement, its import, approvals, finalising and history.
   zomato?: ZStatement
-  import?: { fileHash: string; fileName: string; source: 'xlsx' | 'csv' | 'gsheet'; by: string; at: string }
+  import?: { fileHash: string; fileName: string; source: 'xlsx' | 'csv' | 'gsheet' | 'pdf'; by: string; at: string }
   adApprovals?: AdApproval[]
   review?: { by: string; at: string; note: string } | null // marked "under review" by a person
   finalised?: { by: string; at: string; snapshot: FinalSnapshot } | null
@@ -280,6 +282,9 @@ export type StatementRow = {
   payoutDiff: number | null // our net receipts − the statement's own net payout
   receiptDiff: number | null // received − net receipts
   pending: number // deductions not yet approved
+  discount: number | null // restaurant-funded discount on the partner's orders (statement): debited
+  booksDiscount: number // Discount (Settlement) debited in the Imprest Books for the same outlet and days (all orders)
+  discountShort: number | null // statement discount not covered by the books' discount (should be 0)
   commissionBase: number | null // what the commission is charged on
   commissionPct: number | null // commission charged, % of its base
   agreedPct: number | null // commission agreed in the partner terms
@@ -308,6 +313,9 @@ export function statementRow(partner: PartnerId, branch: string, week: string, e
   const payoutDiff = net == null || s?.statementNet == null ? null : r2(net - s.statementNet)
   const receiptDiff = net == null || received == null ? null : r2(received - net)
   const pending = ded.filter((d) => d.amount && !d.approvedBy).length
+  const discount = s?.discount ?? null
+  const booksDiscount = r2(entries.filter((e) => e.branch === branch && e.date >= from && e.date <= end).reduce((t, e) => t + e.discount, 0))
+  const discountShort = discount == null ? null : r2(Math.max(0, discount - booksDiscount))
   // Commission is fixed by contract; advertisement must stay within what was approved.
   const t = termsFor(allTerms, partner, branch, week)
   const commissionBase = gross == null ? null : (s?.commissionBase ?? gross)
@@ -326,7 +334,7 @@ export function statementRow(partner: PartnerId, branch: string, week: string, e
     : Math.abs(receiptDiff ?? 0) > TOLERANCE || Math.abs(salesDiff ?? 0) > TOLERANCE || Math.abs(payoutDiff ?? 0) > TOLERANCE || overTerms ? 'difference'
     : 'matched'
   return {
-    id: settlementId(partner, branch, week), partner, branch, week, books, s, gross, commission, ads, charges, deductions, net, received, salesDiff, payoutDiff, receiptDiff, pending, status,
+    id: settlementId(partner, branch, week), partner, branch, week, books, s, gross, commission, ads, charges, deductions, net, received, salesDiff, payoutDiff, receiptDiff, pending, status, discount, booksDiscount, discountShort,
     commissionBase, commissionPct, agreedPct, commissionExtra, adsPct, adsLimit, adsOver,
   }
 }

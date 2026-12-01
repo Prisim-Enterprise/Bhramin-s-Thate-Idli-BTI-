@@ -50,6 +50,11 @@ function StatementEditor({ row, terms, canEdit, canApprove, by, onClose, onUploa
     ...(s.statementNet != null ? [{ ok: row.payoutDiff != null && Math.abs(row.payoutDiff) <= TOLERANCE, wait: row.net == null, text: `Our net receipts ${row.net != null ? inr(row.net) : 'N/A'} vs the statement's net payout ${inr(s.statementNet)}${row.payoutDiff != null && Math.abs(row.payoutDiff) > TOLERANCE ? ` (off by ${inr(row.payoutDiff)}: a deduction is missing or wrong)` : ''}` }] : []),
     { ok: row.receiptDiff != null && Math.abs(row.receiptDiff) <= TOLERANCE, wait: row.received == null, text: row.received == null ? 'Enter what reached the bank, or upload the bank statement in Banking: the payout is matched by itself' : `Received ${inr(row.received)} vs net receipts ${row.net != null ? inr(row.net) : 'N/A'}${row.receiptDiff != null && Math.abs(row.receiptDiff) > TOLERANCE ? ` (off by ${inr(row.receiptDiff)})` : ''}` },
   ]
+  // Discounts the restaurant funds on the partner's orders are an expense: debited to Discount (Settlement) in the Imprest Book.
+  if (row.discount) checks.push({
+    ok: (row.discountShort ?? 0) <= TOLERANCE, wait: false,
+    text: `Restaurant discount on ${partnerName(row.partner)} orders ${inr(row.discount)} (Dr Discount (Settlement)) vs ${inr(row.booksDiscount)} debited in the Imprest Books for these days${(row.discountShort ?? 0) > TOLERANCE ? `: ${inr(row.discountShort!)} not debited in the books` : ''}`,
+  })
   // The two checks against what was agreed: commission (fixed by contract) and advertisement (approved budget).
   if (row.gross != null) {
     checks.splice(1, 0,
@@ -337,6 +342,7 @@ export default function WeeklyStatement() {
       deductions: r.deductions.map((d) => ({ ...d, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) })),
       received: old?.received ?? null, receivedOn: old?.receivedOn, utr: r.utr ?? old?.utr,
       note: old?.note ?? '', statementNet: r.netPayout ?? null, commissionBase: r.commissionBase ?? old?.commissionBase ?? null, file: kept,
+      packaging: r.packaging ?? old?.packaging ?? null, discount: r.discount ?? old?.discount ?? null,
       bankLineId: old?.bankLineId, receivedFrom: old?.receivedFrom, outletRef: r.outletRef ?? old?.outletRef,
       // The statement's own days (Swiggy: Sunday to Saturday), so the sales are checked against the same days in the books.
       periodFrom: r.from && r.to ? r.from : undefined, periodTo: r.from && r.to ? r.to : undefined,

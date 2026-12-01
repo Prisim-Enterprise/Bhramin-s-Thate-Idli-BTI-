@@ -167,10 +167,10 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
 
   const categories = [...new Set(menu.map((i) => i.category))]
   const shown = menu.filter((i) => (!category || i.category === category) && i.name.toLowerCase().includes(search.trim().toLowerCase()))
-  const lines = menu.filter((i) => qty[i.id]).map((i) => ({ id: i.id, name: i.name, price: i.price, qty: qty[i.id] }))
+  const lines = menu.filter((i) => qty[i.id]).map((i) => ({ id: i.id, name: i.name, price: i.price, qty: qty[i.id], ...(i.container ? { container: i.container } : {}) }))
   // Items that left the menu while this bill was open. Saving waits until the cashier has removed them.
   const gone = Object.keys(qty).filter((id) => qty[id] && !menu.some((i) => i.id === id))
-  const t = totalsFor(lines, config.gstMode!, config.gstRate!, config.roundOff)
+  const t = totalsFor(lines, config.gstMode!, config.gstRate!, config.roundOff, type === 'takeaway')
   const excl = exclAmounts(lines, t)
   const change = (id: string, by: number) => {
     if (saving.current) return
@@ -261,7 +261,7 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
               <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
                 {lines.map((l, i) => (
                   <li key={l.id} className="flex items-center gap-2 py-2 text-sm">
-                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{l.name}</span><span className="text-xs text-slate-500">₹{rupees(l.price)}{config.gstMode === 'included' && ' incl. GST'}</span></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{l.name}</span><span className="text-xs text-slate-500">₹{rupees(l.price)}{config.gstMode === 'included' && ' incl. GST'}{type === 'takeaway' && l.container ? ` · parcel ₹${rupees(l.container)} each` : ''}</span></span>
                     <button aria-label={`One less ${l.name}`} onClick={() => change(l.id, -1)} className="grid h-9 w-9 place-items-center rounded-lg bg-slate-100 hover:bg-slate-200"><Minus size={15} /></button>
                     <span className="w-7 text-center font-semibold tabular-nums">{l.qty}</span>
                     <button aria-label={`One more ${l.name}`} onClick={() => change(l.id, 1)} className="grid h-9 w-9 place-items-center rounded-lg bg-slate-100 hover:bg-slate-200"><Plus size={15} /></button>
@@ -279,7 +279,8 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
             )}
 
             <dl className="space-y-1 border-t border-slate-100 pt-3 text-sm [&>div]:flex [&>div]:justify-between [&_dd]:tabular-nums">
-              <div className="text-slate-600"><dt>Item Amount (excl)</dt><dd>₹{rupees(t.taxable)}</dd></div>
+              <div className="text-slate-600"><dt>Item Amount (excl)</dt><dd>₹{rupees(t.taxable - t.container)}</dd></div>
+              {t.container > 0 && <div className="text-slate-600" data-testid="pos-container"><dt>Container charges (parcel, excl)</dt><dd>₹{rupees(t.container)}</dd></div>}
               <div className="text-slate-600"><dt>CGST {config.gstRate! / 200}%</dt><dd>₹{rupees(t.cgst)}</dd></div>
               <div className="text-slate-600"><dt>SGST {config.gstRate! / 200}%</dt><dd>₹{rupees(t.sgst)}</dd></div>
               {t.roundOff !== 0 && <div className="text-slate-600"><dt>Round off</dt><dd>₹{rupees(t.roundOff)}</dd></div>}
@@ -404,7 +405,7 @@ function Sales() {
     return () => { live = false }
   }, [from, to, outlet, version])
 
-  const sum = (k: 'total' | 'taxable' | 'tax' | 'roundOff' | 'bills' | 'cancelled' | 'cash' | 'upi' | 'card') => (rows ?? []).reduce((s, r) => s + r[k], 0)
+  const sum = (k: 'total' | 'taxable' | 'container' | 'tax' | 'roundOff' | 'bills' | 'cancelled' | 'cash' | 'upi' | 'card') => (rows ?? []).reduce((s, r) => s + (r[k] ?? 0), 0)
   const petpooja = BRANCHES.filter((b) => config?.outlets[b.id]?.petpooja).map((b) => b.name)
 
   return (
@@ -422,7 +423,7 @@ function Sales() {
       {rows && (
         <>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Stat label="Item Amount (excl)" value={'₹' + rupees(sum('taxable'))} hint="Without GST" />
+            <Stat label="Item Amount (excl)" value={'₹' + rupees(sum('taxable') - sum('container'))} hint={sum('container') ? `Without GST · containers ₹${rupees(sum('container'))} more` : 'Without GST'} />
             <Stat label="GST" value={'₹' + rupees(sum('tax'))} hint={`CGST ₹${rupees(sum('tax') / 2)} + SGST ₹${rupees(sum('tax') / 2)}`} />
             <Stat label="Total, with GST" value={'₹' + rupees(sum('total'))} hint={`${sum('bills')} bills`} />
             <Stat label="Average bill" value={'₹' + rupees(sum('bills') ? Math.round(sum('total') / sum('bills')) : 0)} />
@@ -430,17 +431,17 @@ function Sales() {
           </div>
           <Card pad={false} title="By outlet and day">
             {rows.length ? (
-              <Table head={['Date', 'Outlet', 'Billed in', 'Bills', 'Cancelled', 'Item Amount (excl)', 'CGST', 'SGST', 'Round off', 'Cash', 'UPI', 'Card', 'Total']}>
+              <Table head={['Date', 'Outlet', 'Billed in', 'Bills', 'Cancelled', 'Item Amount (excl)', 'Containers (excl)', 'CGST', 'SGST', 'Round off', 'Cash', 'UPI', 'Card', 'Total']}>
                 {rows.map((r) => (
                   <tr key={r.branch + r.date + r.source} className="tabular-nums">
                     <td>{r.date}</td><td className="font-medium">{branchName(r.branch)}</td><td>{r.source === 'own' ? 'Our POS' : 'Petpooja'}</td><td>{r.bills}</td><td>{r.cancelled}</td>
-                    {[r.taxable, r.tax / 2, r.tax / 2, r.roundOff, r.cash, r.upi, r.card].map((v, i) => <td key={i}>₹{rupees(v)}</td>)}
+                    {[r.taxable - (r.container ?? 0), r.container ?? 0, r.tax / 2, r.tax / 2, r.roundOff, r.cash, r.upi, r.card].map((v, i) => <td key={i}>₹{rupees(v)}</td>)}
                     <td className="font-semibold">₹{rupees(r.total)}</td>
                   </tr>
                 ))}
                 <tr className="bg-slate-50 font-semibold tabular-nums">
                   <td colSpan={3}>Total</td><td>{sum('bills')}</td><td>{sum('cancelled')}</td>
-                  {[sum('taxable'), sum('tax') / 2, sum('tax') / 2, sum('roundOff'), sum('cash'), sum('upi'), sum('card'), sum('total')].map((v, i) => <td key={i}>₹{rupees(v)}</td>)}
+                  {[sum('taxable') - sum('container'), sum('container'), sum('tax') / 2, sum('tax') / 2, sum('roundOff'), sum('cash'), sum('upi'), sum('card'), sum('total')].map((v, i) => <td key={i}>₹{rupees(v)}</td>)}
                 </tr>
               </Table>
             ) : <EmptyState icon={ReceiptIndianRupee} title="No bills in these dates" />}

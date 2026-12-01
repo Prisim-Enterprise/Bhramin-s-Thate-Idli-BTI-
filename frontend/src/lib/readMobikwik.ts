@@ -101,10 +101,16 @@ export function parseMobikwikPayouts(sheets: { name: string; rows: string[][] }[
 }
 
 export async function readMobikwikFile(file: File): Promise<MobikwikRead> {
-  if (!/\.xlsx$/i.test(file.name)) return { ok: false, reason: 'Upload the Mobikwik Transactions Report as Excel (.xlsx), as Mobikwik sends it.' }
+  const { isPdfFile, isSheetFile, pdfTable, readSheets } = await import('./sheetFile')
+  if (!isPdfFile(file) && !isSheetFile(file)) return { ok: false, reason: 'Upload the Mobikwik report as Excel (.xlsx), CSV or PDF, as Mobikwik sends it.' }
   try {
-    const { xlsxWorkbook } = await import('./xlsx')
-    const book = await xlsxWorkbook(file)
+    // PDF: the payments table is put back into its columns by where each figure sits under the headings.
+    if (isPdfFile(file)) {
+      const n = (c: string) => c.toLowerCase().replace(/[^a-z]/g, '')
+      const rows = await pdfTable(file, (cells) => cells.some((c) => n(c) === 'merchantalias') && cells.some((c) => ['transactionamount', 'txnamount'].includes(n(c))))
+      return parseMobikwikRows(rows)
+    }
+    const book = await readSheets(file)
     // The payments sheet: the one with Merchant Alias and an amount (first sheet of either report).
     const pay = book.find((s) => s.rows.slice(0, 5).some((r) => r.some((c) => /merchant\s*alias/i.test(c ?? '')))) ?? book[0]
     const r = parseMobikwikRows(pay?.rows ?? [])
@@ -112,6 +118,6 @@ export async function readMobikwikFile(file: File): Promise<MobikwikRead> {
     const payouts = parseMobikwikPayouts(book)
     return payouts ? { ...r, payouts } : r
   } catch (e) {
-    return { ok: false, reason: `Could not open this Excel file: ${e instanceof Error ? e.message : String(e)}` }
+    return { ok: false, reason: `Could not open this file: ${e instanceof Error ? e.message : String(e)}` }
   }
 }

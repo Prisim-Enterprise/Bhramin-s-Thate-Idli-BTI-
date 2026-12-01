@@ -171,6 +171,25 @@ export async function readZomatoFile(file: File): Promise<ZRead & { hash: string
       return { statement: null, errors: [`Could not open this Excel file: ${e instanceof Error ? e.message : String(e)}`], warnings: [], hash }
     }
   }
+  // PDF (the report printed or saved as PDF): the label | value lines and the Payout breakup table, by column.
+  if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+    try {
+      const { pdfTable } = await import('./sheetFile')
+      const raw = await pdfTable(file)
+      const table = await pdfTable(file, (cells) => cells.some((c) => /^particular/i.test(clean(c))) && cells.some((c) => /delivered/i.test(clean(c))))
+      return { ...readZomatoSheets([{ name: 'Summary', rows: raw }, { name: 'Payout breakup', rows: table }]), hash }
+    } catch (e) {
+      return { statement: null, errors: [`Could not open this PDF: ${e instanceof Error ? e.message : String(e)}`], warnings: [], hash }
+    }
+  }
+  if (/\.(xls|htm|html)$/i.test(file.name)) {
+    try {
+      const { readSheets } = await import('./sheetFile')
+      return { ...readZomatoSheets(await readSheets(file)), hash }
+    } catch (e) {
+      return { statement: null, errors: [e instanceof Error ? e.message : String(e)], warnings: [], hash }
+    }
+  }
   if (/\.csv$/i.test(file.name) || file.type === 'text/csv') return { ...readZomatoSheets([{ name: 'Payout breakup', rows: csvRows(await file.text()) }]), hash }
-  return { statement: null, errors: ['Upload the Zomato settlement report as Excel (.xlsx) or CSV.'], warnings: [], hash }
+  return { statement: null, errors: ['Upload the Zomato settlement report as Excel (.xlsx), CSV or PDF.'], warnings: [], hash }
 }

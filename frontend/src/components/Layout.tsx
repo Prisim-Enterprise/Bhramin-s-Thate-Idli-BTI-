@@ -6,10 +6,11 @@ import AccountMenu from './AccountMenu'
 import StockAlerts from './StockAlerts'
 import { DashboardsOffBanner } from './DashboardPower'
 import {
-  ScanLine, BookOpenCheck, ClipboardList, Warehouse, ShoppingCart, Store, Settings2, Building2, IndianRupee, Receipt, Cpu, PackagePlus, MinusCircle, Wallet, Users, ShieldCheck, Plug, Scale, Calculator, Library, ChevronRight, ChefHat, Menu, X, LogOut, CreditCard, FileCheck2, type LucideIcon, Truck, ArrowLeftRight, Activity, Network, PanelLeftClose, PanelLeftOpen, Landmark, FolderOpen, Banknote } from 'lucide-react'
+  ScanLine, BookOpenCheck, ClipboardList, Warehouse, ShoppingCart, Store, Settings2, Building2, IndianRupee, Receipt, Cpu, PackagePlus, MinusCircle, Wallet, Users, ShieldCheck, Plug, Scale, Calculator, Library, ChevronRight, ChefHat, Menu, X, LogOut, CreditCard, FileCheck2, type LucideIcon, Truck, ArrowLeftRight, Activity, Network, PanelLeftClose, PanelLeftOpen, Landmark, FolderOpen, Banknote, Package, MonitorSmartphone } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
-import { usePosSync } from '../data/posStore'
+import { usePos, usePosSync } from '../data/posStore'
+import { usePosBooksSync } from '../data/posBooks'
 import { IS_DEMO } from '../config'
 import Logo, { RESTO_NAME } from './Logo'
 import { branchName, type ModuleId } from '../data/mock'
@@ -67,6 +68,9 @@ export const HUBS: Record<HubId, { label: string; icon: LucideIcon; to: string; 
       { to: '/admin/accounting/deductions', label: 'Deductions Report', icon: MinusCircle, module: 'deductions', desc: 'PF, ESI and other cuts explained' },
       { to: '/admin/accounting/bills', label: 'OCR Bill Inbox', icon: ScanLine, module: 'ocr', desc: 'Check bills read by OCR' },
       { to: '/admin/accounting/documents', label: 'Documents', icon: FolderOpen, module: 'accounts', desc: 'Every uploaded bill and statement, by day, week or month' },
+      { to: '/admin/accounting/pos-books', label: 'POS in Books', icon: MonitorSmartphone, module: 'accounts', central: true, desc: 'POS sales posted to the books, checked against the Imprest Book and Mobikwik' },
+      { to: '/admin/accounting/odc', label: 'ODC Entries', icon: ChefHat, module: 'accounts', desc: 'Outdoor catering sold and food from outside cooks, with or without 5% GST' },
+      { to: '/admin/accounting/containers', label: 'Container Charges', icon: Package, module: 'accounts', desc: 'Parcel container charges: outlet vs Swiggy/Zomato, and the 5% GST' },
       { to: '/admin/accounting/mobikwik', label: 'Mobikwik', icon: CreditCard, module: 'sales', desc: 'Cash, UPI and card taken at the counter' },
       { to: '/admin/accounting/swiggy', label: 'Swiggy', icon: Store, module: 'accounts', desc: 'Swiggy sales, what Swiggy kept, payouts received' },
       { to: '/admin/accounting/zomato', label: 'Zomato', icon: Store, module: 'accounts', desc: 'Zomato sales, what Zomato kept, payouts received' },
@@ -111,6 +115,9 @@ export default function Layout({ portal, children }: { portal: keyof typeof PORT
   const { can, role, outlet } = useApp()
   const auth = useAuth()
   usePosSync(auth.email, outlet, can('sales'))
+  // POS sales into the books: company-wide, so only a Central Kitchen login with accounts rights keeps them posted.
+  const pos = usePos()
+  usePosBooksSync(!outlet && can('accounts', 'edit') && can('sales'), pos.config, auth.email ?? (pos.loaded ? 'Demo user' : null))
   const [open, setOpen] = useState(false)
   // Desktop only: tuck the sidebar away to a slim strip of icons, for more room (e.g. Tally screens). Remembered per browser.
   const [slim, setSlimState] = useState(() => { try { return localStorage.getItem('prisim.sidebarSlim') === '1' } catch { return false } })

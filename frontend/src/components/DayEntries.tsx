@@ -9,7 +9,8 @@ import {
   type DayEntry, type PayoutType,
 } from '../data/entries'
 import { useAuth } from '../context/AuthContext'
-import { pdfLines, readImprestPdf } from '../lib/readImprestPdf'
+import { parseImprestLines, pdfLines, readImprestPdf } from '../lib/readImprestPdf'
+import { PDF_OR_SHEET, isSheetFile, sheetFileLines } from '../lib/sheetFile'
 import { isCashBook } from '../lib/readCashBook'
 import { recordUpload, uploadsNow } from '../data/uploads'
 import { debitLines, groupOf, reportOf, useCustomLedgers, useManualVouchers } from '../data/ledgerStore'
@@ -35,7 +36,7 @@ async function importCashBook(file: File, text: string[], by: string): Promise<U
   if (!r.ok) return { file: file.name, outcome: 'failed', text: r.reason }
   const when = r.from === r.to ? niceDate(r.from) : `${niceDate(r.from)} – ${niceDate(r.to)}`
   if (r.balanced === false) {
-    return { file: file.name, outcome: 'failed', text: `Cash Book ${when}: the ${r.vouchers.length} vouchers read (in ${inr(r.totalIn)}, out ${inr(r.totalOut)}) don't come to the printed closing balance, so nothing was posted. Save the Cash Book from Tally again as PDF and upload it.` }
+    return { file: file.name, outcome: 'failed', text: `Cash Book ${when}: the ${r.vouchers.length} vouchers read (in ${inr(r.totalIn)}, out ${inr(r.totalOut)}) don't come to the printed closing balance, so nothing was posted. Save the Cash Book from Tally again (PDF or Excel) and upload it.` }
   }
   const before = cashBalanceBefore(r.from)
   const p = postCashBook(r, by, file.name)
@@ -57,9 +58,14 @@ async function importCashBook(file: File, text: string[], by: string): Promise<U
 
 /** Read one Imprest Book PDF; save it straight away when it balances to the printed closing balance. A Cash Book goes to its own reader. */
 export async function importImprest(file: File, by: string): Promise<Upload> {
-  const text = await pdfLines(file).catch(() => [] as string[])
+  // Excel (Tally's "Export → Excel") is written out line by line as the same report prints in its PDF, then read the same way.
+  const excel = isSheetFile(file)
+  let text: string[]
+  try { text = excel ? await sheetFileLines(file) : await pdfLines(file).catch(() => [] as string[]) }
+  catch (e) { return { file: file.name, outcome: 'failed', text: e instanceof Error ? e.message : String(e) } }
   if (isCashBook(text)) return importCashBook(file, text, by)
-  const r = await readImprestPdf(file, text)
+  if (excel && text.join('').length < 20) return { file: file.name, outcome: 'failed', text: 'This Excel file is empty.' }
+  const r = excel ? parseImprestLines(text, file.name) : await readImprestPdf(file, text)
   if (!r.ok) return { file: file.name, outcome: 'failed', text: r.reason }
   const e = r.entry
   const what = `${branchName(e.branch)} · ${niceDate(e.date)}`
@@ -75,12 +81,12 @@ export async function importImprest(file: File, by: string): Promise<Upload> {
   const dup = findDuplicate(e.branch, e.date)
   if (dup) {
     if (!uploadsNow().some((u) => u.id === `imprest:${e.branch}:${e.date}`)) await keep(dup.id)
-    return { file: file.name, outcome: 'duplicate', text: `${what} is already entered. Open it to compare, or Replace it with this PDF.`, entry: e, savedId: dup.id }
+    return { file: file.name, outcome: 'duplicate', text: `${what} is already entered. Open it to compare, or Replace it with this ${excel ? 'Excel file' : 'PDF'}.`, entry: e, savedId: dup.id }
   }
   if (r.balanced === false) {
     await keep()
     return { file: file.name, outcome: 'check', entry: e,
-      text: `${what}: our total comes to ${inr(closing(e))} but the PDF's closing balance is ${inr(r.printedClosing ?? 0)}. Check the figures before saving.` }
+      text: `${what}: our total comes to ${inr(closing(e))} but the ${excel ? 'file' : 'PDF'}'s closing balance is ${inr(r.printedClosing ?? 0)}. Check the figures before saving.` }
   }
   if (r.skipped.length) {
     await keep()
@@ -119,7 +125,7 @@ export function AddEntryButtons({ disabled }: { disabled?: boolean }) {
     if (!files.length) return
     const out: Upload[] = []
     for (const [i, f] of files.entries()) {
-      setBusy(files.length > 1 ? `Reading ${i + 1} of ${files.length}…` : 'Reading PDF…')
+      setBusy(files.length > 1 ? `Reading ${i + 1} of ${files.length}…` : 'Reading…')
       out.push(await importImprest(f, auth.email ?? 'Demo user'))
     }
     setBusy(null)
@@ -136,11 +142,11 @@ export function AddEntryButtons({ disabled }: { disabled?: boolean }) {
           className="inline-flex items-center gap-2 rounded-xl border-2 border-[#7a2228] bg-white px-4 py-2.5 font-semibold text-[#7a2228] hover:bg-[#fbf3e4] disabled:opacity-50">
           <PencilLine size={18} /> Enter manually
         </button>
-        <button disabled={disabled || !!busy} onClick={() => input.current?.click()} title="Imprest Book or Cash Book PDFs from Tally. You can pick several at once."
+        <button disabled={disabled || !!busy} onClick={() => input.current?.click()} title="Imprest Book or Cash Book from Tally, as PDF or Excel. You can pick several at once."
           className="inline-flex items-center gap-2 rounded-xl bg-[#7a2228] px-4 py-2.5 font-semibold text-white hover:bg-[#5a1a1f] disabled:opacity-50">
-          {busy ? <Loader2 size={18} className="animate-spin" /> : <FileUp size={18} />} {busy ?? 'Upload PDF'}
+          {busy ? <Loader2 size={18} className="animate-spin" /> : <FileUp size={18} />} {busy ?? 'Upload PDF / Excel'}
         </button>
-        <input ref={input} type="file" accept="application/pdf,.pdf" multiple hidden aria-label="Imprest Book PDFs"
+        <input ref={input} type="file" accept={PDF_OR_SHEET} multiple hidden aria-label="Imprest Book PDFs"
           onChange={(ev) => void onFiles([...(ev.target.files ?? [])])} />
       </div>
       {/* Drops down over the page, so showing it never pushes the heading or tiles out of line. */}
@@ -164,9 +170,9 @@ export function AddEntryButtons({ disabled }: { disabled?: boolean }) {
                 {r.outcome === 'duplicate' && r.entry && r.savedId && (
                   <button className="shrink-0 font-medium text-[#7a2228] hover:underline" onClick={() => {
                     const old = getEntry(r.savedId!)
-                    if (!confirm(`Replace the saved ${branchName(r.entry!.branch)} · ${niceDate(r.entry!.date)} with this PDF?`)) return
+                    if (!confirm(`Replace the saved ${branchName(r.entry!.branch)} · ${niceDate(r.entry!.date)} with this file?`)) return
                     saveEntry({ ...r.entry!, id: r.savedId!, addedAt: old?.addedAt, addedBy: old?.addedBy }, auth.email ?? 'Demo user')
-                    setResults(results.map((x) => (x === r ? { ...x, outcome: 'saved', text: `${branchName(r.entry!.branch)} · ${niceDate(r.entry!.date)} replaced with this PDF` } : x)))
+                    setResults(results.map((x) => (x === r ? { ...x, outcome: 'saved', text: `${branchName(r.entry!.branch)} · ${niceDate(r.entry!.date)} replaced with this file` } : x)))
                   }}>Replace</button>
                 )}
                 {r.link && <Link className="shrink-0 font-medium text-[#7a2228] hover:underline" to={r.link.to}>{r.link.label}</Link>}
