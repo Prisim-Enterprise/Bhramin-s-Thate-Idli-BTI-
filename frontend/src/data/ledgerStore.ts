@@ -106,6 +106,7 @@ export type ManualVoucher = {
   narration: string
   receipt?: ReceiptFile
   voice?: ReceiptFile // a voice note recorded with the expense (at the POS or on Petty Expenses)
+  provision?: { head: string; status: 'open' | 'paid'; paidBy?: string; paidAt?: string } // a month-end provision (Provisions page); paidBy = the payment voucher
   paidTo?: string // cash payments: the person or shop the cash was handed to (printed on the Cash Payment Voucher)
   cashReg?: { particulars: string; remark?: string } // entered in the Central Kitchen Cash Book register
   addedBy: string
@@ -193,6 +194,10 @@ export function groupOf(name: string, custom: CustomLedger[]): GroupId {
   const c = custom.find((l) => ledgerKey(l.name) === ledgerKey(name))
   if (c) return c.group
   if (/ - imprest$|^cash$/i.test(name)) return 'cash'
+  if (/^provision for|provision$|outstanding expenses|interest payable|expenses payable/i.test(name)) return 'provisions'
+  if (/^(unsecured loans?|loan from (director|partner))/i.test(name)) return 'unsecuredLoans'
+  if (/interest (received|income)|^bank interest/i.test(name)) return 'indirectInc'
+  if (/bank charge|interest|finance charge/i.test(name)) return 'indirectExp'
   if (/bank|o\/d a\/c|\bod a\/c/i.test(name)) return 'bank'
   if (/^(mobikwik|swiggy|zomato|rapido)/i.test(name)) return 'debtors'
   if (/^sales/i.test(name)) return 'sales'

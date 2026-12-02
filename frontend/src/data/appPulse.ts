@@ -57,6 +57,7 @@ export function pageRecords(d: Data, voices: VoiceNote[], settlements: Settlemen
     '/admin/accounting/sales-entry': { n: d.entries.length + pos.length, what: 'sales days (Imprest Book + POS)', last: latest([...d.entries.map((e) => e.savedAt), ...pos.map((v) => v.addedAt)]) },
     '/admin/accounting/ck-cash': set(m.filter((v) => v.cashReg), 'cash lines entered'),
     '/admin/accounting/odc': set(m.filter((v) => v.odc), 'ODC entries'),
+    '/admin/accounting/provisions': { ...set(m.filter((v) => v.provision), 'provisions'), alert: (() => { const n = m.filter((v) => v.provision?.status === 'open').length; return n ? `${n} open` : undefined })() },
     '/admin/accounting/bills': { ...set(d.bills.map((b) => ({ addedAt: b.uploadedAt || b.date })), 'bills uploaded'), alert: billsWaiting ? `${billsWaiting} not posted` : undefined },
     '/admin/accounting/swiggy': { ...set(partner('swiggy'), 'statements') },
     '/admin/accounting/zomato': { ...set(partner('zomato'), 'statements') },

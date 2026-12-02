@@ -43,6 +43,7 @@ import PartnerPayouts from './pages/admin/reports/PartnerPayouts'
 import ContainerCharges from './pages/admin/reports/ContainerCharges'
 import OdcEntries from './pages/admin/OdcEntries'
 import CkCashBook from './pages/admin/reports/CkCashBook'
+import Provisions from './pages/admin/reports/Provisions'
 import SalesEntry from './pages/admin/reports/SalesEntry'
 import AggregatorRecon from './pages/admin/aggregator/AggregatorRecon'
 import InventoryItems from './pages/admin/inventory/InventoryItems'
@@ -111,6 +112,7 @@ const adminRoutes: R[] = [
   { path: 'accounting/odc', module: 'accounts', el: <OdcEntries /> },
   { path: 'accounting/pos-books', module: 'accounts', el: <Navigate to="/admin/accounting/sales-entry" replace /> }, // old address: POS in Books is now part of Sales Entry
   { path: 'accounting/ck-cash', module: 'accounts', central: true, el: <CkCashBook /> },
+  { path: 'accounting/provisions', module: 'accounts', el: <Provisions /> },
   { path: 'accounting/sales-entry', module: 'accounts', el: <SalesEntry /> },
   { path: 'accounting/aggregator', module: 'accounts', central: true, el: <AggregatorRecon /> },
   { path: 'accounting/weekly-statement', module: 'accounts', el: <Navigate to="/admin/accounting/reconcile" replace /> }, // old address

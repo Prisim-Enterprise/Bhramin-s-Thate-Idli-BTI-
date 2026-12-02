@@ -9,10 +9,13 @@ import { moneyLines, voucherIncome, type Data, type MoneyLine, type Scope } from
 //   − Food cost (ingredients + transport inward)            = Gross margin
 //   − Monthly fixed expenses: salary · bonus · rent · remuneration (each on its own line) · other fixed
 //   − Monthly variable expenses: electricity (current bill) · water bill · other variable (conveyance, gas, repairs …)
+//   − Finance cost: interest on loans, bank charges
 //   = Net profit
+// The same figures can be read "by nature" (accounts format): Cost of goods sold (food, salaries, rent, electricity, water)
+// → Gross profit → Indirect expenses (SG&A, payment to directors) → Finance cost → Net profit.
 
-export type Head = 'food' | 'salary' | 'bonus' | 'rent' | 'remuneration' | 'fixed' | 'electricity' | 'water' | 'variable'
-export const HEADS: Record<Head, { label: string; section: 'food' | 'fixed' | 'variable' }> = {
+export type Head = 'food' | 'salary' | 'bonus' | 'rent' | 'remuneration' | 'fixed' | 'electricity' | 'water' | 'variable' | 'finance'
+export const HEADS: Record<Head, { label: string; section: 'food' | 'fixed' | 'variable' | 'finance' }> = {
   food: { label: 'Food cost', section: 'food' },
   salary: { label: 'Salary', section: 'fixed' },
   bonus: { label: 'Bonus', section: 'fixed' },
@@ -22,6 +25,22 @@ export const HEADS: Record<Head, { label: string; section: 'food' | 'fixed' | 'v
   electricity: { label: 'Electricity (current bill)', section: 'variable' },
   water: { label: 'Water bill', section: 'variable' },
   variable: { label: 'Other variable', section: 'variable' },
+  finance: { label: 'Finance cost (interest, bank charges)', section: 'finance' },
+}
+
+/** Accounts format: where each head goes when the P&L is read by nature. */
+export type Nature = 'cogs' | 'indirect' | 'finance'
+export const NATURE: Record<Head, { nature: Nature; label: string }> = {
+  food: { nature: 'cogs', label: 'Food cost (materials consumed)' },
+  salary: { nature: 'cogs', label: 'Salaries & wages' },
+  bonus: { nature: 'cogs', label: 'Bonus' },
+  rent: { nature: 'cogs', label: 'Rent (outlets, kitchen, staff room)' },
+  electricity: { nature: 'cogs', label: 'Electricity' },
+  water: { nature: 'cogs', label: 'Water' },
+  remuneration: { nature: 'indirect', label: 'Payment to directors / partners' },
+  fixed: { nature: 'indirect', label: 'Other fixed (SG&A)' },
+  variable: { nature: 'indirect', label: 'Selling, general & admin (SG&A)' },
+  finance: { nature: 'finance', label: 'Interest on loans & bank charges' },
 }
 /** The heads shown on their own line every month, even when nothing was spent. */
 export const FIXED_HEADS: Head[] = ['salary', 'bonus', 'rent', 'remuneration', 'fixed']
@@ -32,6 +51,7 @@ export function defaultHead(l: Pick<MoneyLine, 'ledger' | 'type'>): Head {
   const n = l.ledger.toLowerCase()
   if (/freight|hamali|transport inward|cartage|loading|unloading/.test(n)) return 'food'
   if (l.type === 'purchase') return 'food'
+  if (/interest|bank charge|finance charge|loan processing|processing fee/.test(n)) return 'finance'
   if (/\brent\b/.test(n)) return 'rent'
   if (/bonus|incentive|ex.?gratia/.test(n)) return 'bonus'
   if (/remunerat|honorar|partner.?s? (salary|drawings)|director.?s? (salary|fee)/.test(n)) return 'remuneration'
@@ -117,15 +137,32 @@ export function misPnl(d: Data, s: Scope, map: Record<string, Head>) {
   const variableHeads = VARIABLE_HEADS.map((h) => ({ h, items: group(by(h)), v: total(by(h)) }))
   const variable = r2(variableHeads.reduce((t, x) => t + x.v, 0))
   const variableItems = group(VARIABLE_HEADS.flatMap(by))
+  const financeItems = group(by('finance'))
+  const finance = total(by('finance'))
   // Income posted by voucher in Account Books (round off on bills, interest, scrap sales …).
   const other = voucherIncome(d, s)
   const otherIncome = r2(other.reduce((t, l) => t + l.v, 0))
-  const net = r2(gross - fixed - variable + otherIncome)
+  const net = r2(gross - fixed - variable - finance + otherIncome)
   return {
     days: new Set(entries.map((e) => e.date)).size,
     dineIn: split.dineIn, online: split.online, container, roundOff, discount, voucherSales, sales,
-    foodItems: group(foodLines), food, gross, fixedHeads, fixed, variableHeads, variableItems, variable, otherIncome, net,
+    foodItems: group(foodLines), food, gross, fixedHeads, fixed, variableHeads, variableItems, variable, financeItems, finance, otherIncome, net,
     lines,
   }
 }
 export type Mis = ReturnType<typeof misPnl>
+
+/** The same P&L by nature: COGS (each head, with its ledgers) → gross profit → indirect (SG&A) → finance cost → net. */
+export function byNature(m: Mis, map: Record<string, Head>) {
+  const heads = (n: Nature) => (Object.keys(NATURE) as Head[]).filter((h) => NATURE[h].nature === n).map((h) => {
+    const items = group(m.lines.filter((l) => headOf(l, map) === h))
+    return { h, label: NATURE[h].label, items, v: r2(items.reduce((t, x) => t + x.v, 0)) }
+  })
+  const cogs = heads('cogs'), indirect = heads('indirect'), finance = heads('finance')
+  const sum = (xs: { v: number }[]) => r2(xs.reduce((t, x) => t + x.v, 0))
+  const cogsT = sum(cogs), indirectT = sum(indirect), financeT = sum(finance)
+  const grossProfit = r2(m.sales - cogsT)
+  const operating = r2(grossProfit - indirectT + m.otherIncome)
+  return { cogs, cogsT, grossProfit, indirect, indirectT, operating, finance, financeT, net: r2(operating - financeT) }
+}
+export type NatureView = ReturnType<typeof byNature>

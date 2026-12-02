@@ -23,7 +23,7 @@ function linesOf(m: ManualVoucher): EntryLine[] {
 }
 
 /** Accounting Voucher Creation / Alteration, as in Tally. */
-export type VoucherPrefill = { date?: string; narration?: string; refNo?: string; lines?: EntryLine[] }
+export type VoucherPrefill = { date?: string; narration?: string; refNo?: string; lines?: EntryLine[]; branch?: string }
 
 export function VoucherForm({ books, type, alter, prefill, date: startDate, branch: startBranch, lockBranch, by, can, onSaved, onCancel }: {
   books: Books; type: ManualType; alter?: ManualVoucher; prefill?: VoucherPrefill; date: string; branch: string; lockBranch: boolean; by: string
@@ -33,7 +33,7 @@ export function VoucherForm({ books, type, alter, prefill, date: startDate, bran
   const inv0 = alter?.inv
   const invoice = isInvoiceType(type)
   const [date, setDate] = useState(alter?.date ?? prefill?.date ?? startDate)
-  const [branch, setBranch] = useState(alter?.branch ?? startBranch)
+  const [branch, setBranch] = useState(alter?.branch ?? (lockBranch ? startBranch : prefill?.branch ?? startBranch))
   const [narration, setNarration] = useState(alter?.narration ?? prefill?.narration ?? '')
   const [refNo, setRefNo] = useState(alter?.refNo ?? prefill?.refNo ?? '')
   const [party, setParty] = useState(inv0?.party ?? '')

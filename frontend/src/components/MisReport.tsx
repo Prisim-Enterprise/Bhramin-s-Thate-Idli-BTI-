@@ -8,7 +8,7 @@ import { OWN_OUTLET, BRANCHES, branchName } from '../data/mock'
 import { BANK_LEDGER, imprestLedger } from '../data/books'
 import { addManualVoucher, deleteManualVoucher, ledgerKey, type ManualVoucher } from '../data/ledgerStore'
 import { moneyLines, monthName, type Data, type Scope } from '../data/analytics'
-import { FIXED_HEADS, HEADS, VARIABLE_HEADS, defaultHead, misPnl, saveMisLayout, useMisLayout, type Head, type Mis } from '../data/mis'
+import { FIXED_HEADS, HEADS, VARIABLE_HEADS, byNature, defaultHead, misPnl, saveMisLayout, useMisLayout, type Head, type Mis } from '../data/mis'
 
 const pct = (v: number, of: number) => (of ? ((v / of) * 100).toFixed(1) + '%' : '—')
 
@@ -18,10 +18,13 @@ const FIXED_FIELDS = [
   { key: 'salary', ledger: 'Salary', label: 'Salary (paid from bank)', kind: 'fixed' },
   { key: 'bonus', ledger: 'Bonus', label: 'Bonus', kind: 'fixed' },
   { key: 'rentOutlet', ledger: 'Rent - Outlet', label: 'Rent – outlet', kind: 'fixed' },
+  { key: 'rentKitchen', ledger: 'Rent - Kitchen', label: 'Rent – kitchen', kind: 'fixed' },
   { key: 'rentStaff', ledger: 'Rent - Staff Room', label: 'Rent – staff room', kind: 'fixed' },
   { key: 'remuneration', ledger: 'Remuneration', label: 'Remuneration', kind: 'fixed' },
   { key: 'electricity', ledger: 'Electricity', label: 'Current bill (electricity)', kind: 'variable' },
   { key: 'water', ledger: 'Water Charges', label: 'Water bill', kind: 'variable' },
+  { key: 'interest', ledger: 'Interest on Unsecured Loans', label: 'Interest on loans', kind: 'finance' },
+  { key: 'bankCharges', ledger: 'Bank Charges', label: 'Bank charges', kind: 'finance' },
 ] as const
 const monthEnd = (m: string) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).toLocaleDateString('en-CA')
 const fixedId = (branch: string, month: string, key: string) => `fixed-${branch}-${month}-${key}`
@@ -67,9 +70,9 @@ function FixedCostsForm({ d, month, branch }: { d: Data; month: string; branch: 
         <label className="text-xs font-medium text-slate-600">Paid from
           <select className={inputCls + ' mt-1'} value={paidFrom} onChange={(e) => setPaidFrom(e.target.value as 'bank' | 'cash')}><option value="bank">Bank</option><option value="cash">Branch cash (imprest)</option></select></label>
       </div>
-      {(['fixed', 'variable'] as const).map((kind) => (
+      {(['fixed', 'variable', 'finance'] as const).map((kind) => (
         <div key={kind} className="mt-3">
-          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{kind === 'fixed' ? 'Monthly fixed expenses' : 'Monthly variable expenses'}</p>
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{kind === 'fixed' ? 'Monthly fixed expenses' : kind === 'variable' ? 'Monthly variable expenses' : 'Finance cost'}</p>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             {FIXED_FIELDS.filter((f) => f.kind === kind).map((f) => (
               <label key={f.key} className="text-xs font-medium text-slate-600">{f.label}
@@ -143,6 +146,8 @@ type Row = { label: string; get: (m: Mis) => number; kind: 'head' | 'line' | 'su
 export default function MisReport({ d, scope }: { d: Data; scope: Scope }) {
   const { can } = useApp()
   const map = useMisLayout()
+  const [view, setView] = useState<'mis' | 'nature'>(() => { try { return localStorage.getItem('prisim.misView') === 'nature' ? 'nature' : 'mis' } catch { return 'mis' } })
+  const pickView = (v: 'mis' | 'nature') => { setView(v); try { localStorage.setItem('prisim.misView', v) } catch { /* ignore */ } }
   const all = misPnl(d, scope, map)
   // One column per outlet that has figures (when looking at all branches).
   const outlets = scope.branch ? [] : BRANCHES.map((b) => ({ b, m: misPnl(d, { ...scope, branch: b.id }, map) })).filter((x) => x.m.sales || x.m.lines.length)
@@ -162,7 +167,48 @@ export default function MisReport({ d, scope }: { d: Data; scope: Scope }) {
       ...(single ? [] : ks.map((k) => ({ label: k, get: (m: Mis) => -find(of(m).items, k), kind: 'line' as const, indent: 2 as const, minus: true }))),
     ]
   })
-  const rows: Row[] = [
+  const salesRows: Row[] = [
+    { label: 'Sales', get: () => 0, kind: 'head' },
+    { label: 'Dine-in (cash + UPI): Item Amount (excl)', get: (m) => m.dineIn, kind: 'line', indent: 1 },
+    { label: 'Online (Swiggy, Zomato, others): Item Amount (excl)', get: (m) => m.online, kind: 'line', indent: 1 },
+    { label: 'Container charges', get: (m) => m.container, kind: 'line', indent: 1 },
+    ...(all.roundOff ? [{ label: 'Round off', get: (m: Mis) => m.roundOff, kind: 'line' as const, indent: 1 as const }] : []),
+    { label: 'Less: settlement discounts', get: (m) => -m.discount, kind: 'line', indent: 1, minus: true },
+    ...(all.voucherSales ? [{ label: 'Sales vouchers (Gateway)', get: (m: Mis) => m.voucherSales, kind: 'line' as const, indent: 1 as const, minus: all.voucherSales < 0 }] : []),
+    { label: 'Revenue from operations (net sales)', get: (m) => m.sales, kind: 'total' },
+  ]
+  // By nature: each section's heads, each head with its ledgers under it.
+  const nat = (m: Mis) => byNature(m, map)
+  const natRows = (key: 'cogs' | 'indirect' | 'finance'): Row[] => {
+    const heads = nat(all)[key].map((x) => x.h)
+    return heads.flatMap((h) => {
+      const of = (m: Mis) => nat(m)[key].find((x) => x.h === h)!
+      const ks = names((m) => of(m).items)
+      if (!ks.length) return []
+      const label = of(all).label
+      return [
+        { label, get: (m: Mis) => -of(m).v, kind: 'line' as const, indent: 1 as const, minus: true },
+        ...(ks.length === 1 && ks[0].toLowerCase() === label.toLowerCase() ? [] : ks.map((k) => ({ label: k, get: (m: Mis) => -find(of(m).items, k), kind: 'line' as const, indent: 2 as const, minus: true }))),
+      ]
+    })
+  }
+  const natureRows: Row[] = [
+    ...salesRows,
+    { label: 'Less: Direct expenses (cost of goods sold)', get: () => 0, kind: 'head' },
+    ...natRows('cogs'),
+    { label: 'Total cost of goods sold', get: (m) => -nat(m).cogsT, kind: 'sub', minus: true },
+    { label: 'Gross profit', get: (m) => nat(m).grossProfit, kind: 'total' },
+    { label: 'Less: Indirect expenses (SG&A)', get: () => 0, kind: 'head' },
+    ...natRows('indirect'),
+    { label: 'Total indirect expenses', get: (m) => -nat(m).indirectT, kind: 'sub', minus: true },
+    ...(all.otherIncome ? [{ label: 'Add: Other income', get: (m: Mis) => m.otherIncome, kind: 'sub' as const, minus: all.otherIncome < 0 }] : []),
+    { label: 'Operating profit (before finance cost)', get: (m) => nat(m).operating, kind: 'total' },
+    { label: 'Less: Finance cost', get: () => 0, kind: 'head' },
+    ...natRows('finance'),
+    { label: 'Total finance cost', get: (m) => -nat(m).financeT, kind: 'sub', minus: true },
+    { label: 'Net profit', get: (m) => nat(m).net, kind: 'grand' },
+  ]
+  const misRows: Row[] = [
     { label: 'Sales', get: () => 0, kind: 'head' },
     { label: 'Dine-in (cash + UPI): Item Amount (excl)', get: (m) => m.dineIn, kind: 'line', indent: 1 },
     { label: 'Online (Swiggy, Zomato, others): Item Amount (excl)', get: (m) => m.online, kind: 'line', indent: 1 },
@@ -181,11 +227,17 @@ export default function MisReport({ d, scope }: { d: Data; scope: Scope }) {
     { label: 'Less: Monthly variable expenses', get: () => 0, kind: 'head' },
     ...headRows('variableHeads', VARIABLE_HEADS),
     { label: 'Total monthly variable expenses', get: (m) => -m.variable, kind: 'sub', minus: true },
+    ...(names((m) => m.financeItems).length ? [
+      { label: 'Less: Finance cost', get: () => 0, kind: 'head' as const },
+      ...names((m) => m.financeItems).map((k) => ({ label: k, get: (m: Mis) => -find(m.financeItems, k), kind: 'line' as const, indent: 1 as const, minus: true })),
+      { label: 'Total finance cost', get: (m: Mis) => -m.finance, kind: 'sub' as const, minus: true },
+    ] : []),
     ...(all.otherIncome ? [{ label: 'Add: Other income (from Account Books)', get: (m: Mis) => m.otherIncome, kind: 'sub' as const, minus: all.otherIncome < 0 }] : []),
     { label: 'Net profit', get: (m) => m.net, kind: 'grand' },
   ]
+  const rows = view === 'nature' ? natureRows : misRows
 
-  const csv = () => downloadCsv(`BTI-MIS-${scope.month || 'all'}${scope.branch ? '-' + branchName(scope.branch) : ''}.csv`, [
+  const csv = () => downloadCsv(`BTI-${view === 'nature' ? 'PnL-by-nature' : 'MIS'}-${scope.month || 'all'}${scope.branch ? '-' + branchName(scope.branch) : ''}.csv`, [
     ['Particulars', 'Total', '% of sales', ...cols.map((c) => c.b.name)],
     ...rows.map((r) => [r.label, r.kind === 'head' ? '' : r.get(all), r.kind === 'head' ? '' : pct(r.get(all), all.sales), ...cols.map((c) => (r.kind === 'head' ? '' : r.get(c.m)))]),
   ])
@@ -207,8 +259,15 @@ export default function MisReport({ d, scope }: { d: Data; scope: Scope }) {
         <Tile label={all.net >= 0 ? 'Net profit' : 'Net loss'} value={money(all.net)} note={`${pct(all.net, all.sales)} of sales`} tone={all.net >= 0 ? 'green' : 'red'} />
       </div>
 
-      <Card title={`MIS Profit & Loss${scope.branch ? ` · ${branchName(scope.branch)}` : ''}`} className="mt-4" pad={false}
-        actions={<button className="text-xs font-medium text-[#7a2228] hover:underline" onClick={csv}>Download</button>}>
+      <Card title={`${view === 'nature' ? 'Profit & Loss by nature' : 'MIS Profit & Loss'}${scope.branch ? ` · ${branchName(scope.branch)}` : ''}`} className="mt-4" pad={false}
+        actions={<div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-lg ring-1 ring-slate-300" role="radiogroup" aria-label="P&L view">
+            {([['mis', 'MIS (fixed / variable)'], ['nature', 'By nature (Direct / Indirect / Finance)']] as const).map(([v, l]) => (
+              <button key={v} role="radio" aria-checked={view === v} onClick={() => pickView(v)} className={`px-2.5 py-1 text-xs font-medium first:rounded-l-lg last:rounded-r-lg ${view === v ? 'bg-[#7a2228] text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}>{l}</button>
+            ))}
+          </div>
+          <button className="text-xs font-medium text-[#7a2228] hover:underline" onClick={csv}>Download</button>
+        </div>}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm" style={{ minWidth: 560 + cols.length * 120 }}>
             <thead className="bg-slate-50 text-xs text-slate-500">
@@ -238,7 +297,7 @@ export default function MisReport({ d, scope }: { d: Data; scope: Scope }) {
           </table>
         </div>
         <p className="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">
-          Dine-in and online are split by how each day was paid in the Imprest Book. Food cost includes transport inward (freight / hamali).
+          {view === 'nature' ? 'Direct expenses (cost of goods sold): food, salaries & bonus, rent, electricity, water. Indirect (SG&A): payment to directors and other running costs. Finance cost: interest on loans and bank charges. Change where a ledger goes under “Where each ledger goes”. ' : ''}Dine-in and online are split by how each day was paid in the Imprest Book. Food cost includes transport inward (freight / hamali).
           GST is left out (collected for and claimed from the government).
         </p>
       </Card>

@@ -226,7 +226,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
   }
 
   if (parts[1] === 'settings' && parts[2] === 'mis') {
-    const HEADS = ['food', 'salary', 'bonus', 'rent', 'remuneration', 'fixed', 'electricity', 'water', 'variable', 'salaries', 'utilities']
+    const HEADS = ['food', 'salary', 'bonus', 'rent', 'remuneration', 'fixed', 'electricity', 'water', 'variable', 'finance', 'salaries', 'utilities']
     if (req.method === 'GET') {
       const row = await setting(env, 'mis')
       return json({ map: row ? JSON.parse(row.value) : {}, at: row?.updated_at ?? null, by: row?.updated_by ?? null })

@@ -57,11 +57,28 @@ export function bankDateError(entryDate: string, bankDate: string) {
 }
 
 /** Ledger to suggest for a statement line that isn't in the books: bank charges and interest are the usual ones. */
-export function guessBankLedger(l: { narration: string; deposit: number }) {
+export function guessBankLedger(l: { narration: string; deposit: number }, vendors: string[] = []) {
   const t = l.narration.toLowerCase()
-  if (!l.deposit && /charge|chrg|chg|fee|commission|sms|amc|min(imum)? bal|gst on|service tax|penal|debit card|annual/.test(t)) return 'Bank Charges'
+  if (!l.deposit && /charge|chrg|chg|\bfee\b|commission|sms|amc|min(imum)? bal|gst on|service tax|penal|debit card|annual/.test(t)) return 'Bank Charges'
   if (l.deposit && /\bint(erest)?\b|\bint\.? ?(cr|pd|paid)\b|sb int/.test(t)) return 'Bank Interest Received'
-  return ''
+  if (l.deposit) return ''
+  // Money paid out: the usual Central Kitchen payments by their narration, then a vendor named in it.
+  if (/\brent\b|rental/.test(t)) return /kitchen|\bck\b/.test(t) ? 'Rent - Kitchen' : /staff|room|hostel|pg\b/.test(t) ? 'Rent - Staff Room' : 'Rent - Outlet'
+  if (/bescom|electric|\bpower\b|current bill|\beb\b|kptcl|cesc|hescom/.test(t)) return 'Electricity'
+  if (/bwssb|water/.test(t)) return 'Water Charges'
+  if (/salar|\bsal\b|wages|payroll/.test(t)) return 'Salary'
+  if (/bonus/.test(t)) return 'Bonus'
+  if (/remunerat/.test(t)) return 'Remuneration'
+  if (/interest|\bint\b.*loan|loan.*\bint\b/.test(t)) return 'Interest on Unsecured Loans'
+  const vendor = vendors.map((v) => ({ v, k: v.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim() })).filter((x) => x.k.length >= 4)
+    .find((x) => t.replace(/[^a-z0-9 ]/g, ' ').includes(x.k) || t.replace(/[^a-z0-9]/g, '').includes(x.k.replace(/ /g, '')))
+  return vendor?.v ?? ''
+}
+
+/** The outlet a bank line is for, when its narration names one. */
+export function guessBankBranch(narration: string, branches: { id: string; name: string }[]): string | undefined {
+  const t = narration.toLowerCase().replace(/[^a-z0-9]/g, '')
+  return branches.find((b) => b.id !== 'CK' && t.includes(b.name.toLowerCase().replace(/[^a-z0-9]/g, '')))?.id ?? (/kitchen|\bck\b/i.test(narration) ? 'CK' : undefined)
 }
 
 

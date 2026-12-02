@@ -3,10 +3,10 @@ import UploadHint from '../../../components/UploadHint'
 import { bankLinesNow } from '../../../data/banking'
 import { recordBankStatement } from '../../../data/uploads'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { branchName } from '../../../data/mock'
+import { BRANCHES, branchName } from '../../../data/mock'
 import { particulars } from '../../../data/books'
 import {
-  addOpeningItem, autoMatch, bankDateError, bankEntries, deleteOpeningItem, guessBankLedger, ignoreLine, importLines, openingEntries, reconcile,
+  addOpeningItem, autoMatch, bankDateError, bankEntries, deleteOpeningItem, guessBankBranch, guessBankLedger, ignoreLine, importLines, openingEntries, reconcile,
   saveMatches, setBankDate, useBankLines, useBankOpening, useBankRecos, type BankEntry, type BankLine,
 } from '../../../data/banking'
 import { ledgerKey } from '../../../data/ledgerStore'
@@ -122,11 +122,12 @@ ${r.extra.length ? `<h3>On the bank statement, not in the books</h3><table><tr><
 
   const newVoucher = (l: BankLine) => {
     const dep = l.deposit > 0
+    const vendors = books.ledgers.filter((x) => x.group === 'creditors').map((x) => x.name)
     onNewVoucher(dep ? 'Receipt' : 'Payment', {
-      date: l.date, refNo: l.ref || undefined, narration: l.narration,
+      date: l.date, refNo: l.ref || undefined, narration: l.narration, branch: guessBankBranch(l.narration, BRANCHES),
       lines: dep
         ? [{ side: 'Cr', ledger: payoutOf(l) ?? guessBankLedger(l), amount: l.deposit }, { side: 'Dr', ledger, amount: l.deposit }]
-        : [{ side: 'Dr', ledger: guessBankLedger(l), amount: l.withdrawal }, { side: 'Cr', ledger, amount: l.withdrawal }],
+        : [{ side: 'Dr', ledger: guessBankLedger(l, vendors), amount: l.withdrawal }, { side: 'Cr', ledger, amount: l.withdrawal }],
     })
   }
   // A Swiggy / Zomato payout already matched to its weekly statement goes to that partner's ledger for the outlet.

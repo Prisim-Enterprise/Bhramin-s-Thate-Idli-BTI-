@@ -1,3 +1,4 @@
+import VendorRecon from './VendorRecon'
 import { Fragment, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronRight, Search, Truck } from 'lucide-react'
@@ -159,6 +160,7 @@ export default function Vendors() {
         </div>
         <p className="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">Click a vendor to see each bill. Bills from the same vendor are added up under one name even if the name was written slightly differently.</p>
       </Card>
+      <VendorRecon />
     </div>
   )
 }
