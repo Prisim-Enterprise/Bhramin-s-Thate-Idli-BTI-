@@ -1,4 +1,5 @@
 import { useRef, useSyncExternalStore, type ReactNode } from 'react'
+import UploadHint from './UploadHint'
 import { Link, useNavigate } from 'react-router-dom'
 import { FileUp, Loader2, PencilLine, Trash2, X } from 'lucide-react'
 import { Badge, Card, Table } from './ui'
@@ -113,7 +114,7 @@ const setUpload = (p: Partial<typeof upload>) => { upload = { ...upload, ...p };
 const useUpload = () => useSyncExternalStore((l) => { uploadListeners.add(l); return () => { uploadListeners.delete(l) } }, () => upload)
 
 /** "Enter manually" and "Upload PDF" buttons. PDFs that balance are saved at once; the rest open for checking. */
-export function AddEntryButtons({ disabled }: { disabled?: boolean }) {
+export function AddEntryButtons({ disabled, hint }: { disabled?: boolean; hint?: boolean }) {
   const navigate = useNavigate()
   const auth = useAuth()
   const input = useRef<HTMLInputElement>(null)
@@ -136,7 +137,7 @@ export function AddEntryButtons({ disabled }: { disabled?: boolean }) {
   }
 
   return (
-    <div className="relative flex flex-col items-end gap-2">
+    <div className="relative flex flex-col items-start gap-2 sm:items-end">
       <div className="flex flex-wrap gap-2">
         <button disabled={disabled} onClick={() => navigate('/admin/accounting/entry')}
           className="inline-flex items-center gap-2 rounded-xl border-2 border-[#7a2228] bg-white px-4 py-2.5 font-semibold text-[#7a2228] hover:bg-[#fbf3e4] disabled:opacity-50">
@@ -149,6 +150,7 @@ export function AddEntryButtons({ disabled }: { disabled?: boolean }) {
         <input ref={input} type="file" accept={PDF_OR_SHEET} multiple hidden aria-label="Imprest Book PDFs"
           onChange={(ev) => void onFiles([...(ev.target.files ?? [])])} />
       </div>
+      {hint && !disabled && <UploadHint kind="accounting" className="max-w-xl" />}
       {/* Drops down over the page, so showing it never pushes the heading or tiles out of line. */}
       {results.length > 0 && (
         <div className="absolute left-0 top-full z-30 mt-2 w-[min(36rem,calc(100vw-2rem))] sm:left-auto sm:right-0 rounded-xl border border-slate-200 bg-white p-3 text-left text-sm shadow-lg" role="status">

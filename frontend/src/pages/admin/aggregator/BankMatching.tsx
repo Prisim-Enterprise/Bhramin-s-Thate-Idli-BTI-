@@ -1,4 +1,5 @@
 import { matchPayouts } from '../../../data/mobikwikPayouts'
+import UploadHint from '../../../components/UploadHint'
 import { recordBankStatement } from '../../../data/uploads'
 import { useRef, useState } from 'react'
 import { Link2, Upload, Wand2 } from 'lucide-react'
@@ -41,7 +42,7 @@ export default function BankMatching({ R, by, canEdit }: { R: Recon; by: string;
 
   return (
     <Card title="Bank credits" actions={canEdit && <Button size="sm" icon={Wand2} onClick={run}>Run automatic matching</Button>}>
-      {canEdit && (
+      {canEdit && (<>
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <label className="text-xs text-slate-500">Bank account
             <select aria-label="Bank account" className={inputCls + ' mt-1 !w-auto'} value={bank} onChange={(e) => setBank(e.target.value)}>
@@ -49,11 +50,12 @@ export default function BankMatching({ R, by, canEdit }: { R: Recon; by: string;
               {!banks.length && <option value="">No bank ledger yet</option>}
             </select>
           </label>
-          <Button icon={Upload} disabled={!bank} onClick={() => file.current?.click()}>Upload bank statement (Excel / CSV)</Button>
+          <Button icon={Upload} disabled={!bank} onClick={() => file.current?.click()}>Upload bank statement (PDF / Excel)</Button>
           <input ref={file} type="file" hidden accept=".xlsx,.xls,.csv,.pdf" aria-label="Bank statement" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f) }} />
           {!banks.length && <span className="text-xs text-amber-700">Create the bank ledger first: Gateway of Tally → Create → Ledger, group Bank Accounts.</span>}
         </div>
-      )}
+        <UploadHint kind="bank" className="mb-3" />
+      </>)}
       {msg && <p className={`mb-3 rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`} role="status">{msg.text}</p>}
       <label className="mb-2 flex items-center gap-1.5 text-xs text-slate-500"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />Show all credits (not only those that look like Zomato)</label>
       <Table head={['Date', 'Bank', 'Description', 'UTR / ref.', 'Credit', 'Matched', 'Left', 'Matched to', '']}>

@@ -1,28 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, Paperclip, Plus, Trash2, Wallet, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { CheckCircle2, Mic, Paperclip, Plus, RotateCcw, Trash2, Wallet, X } from 'lucide-react'
 import { Badge, Button, Card, Table, inputCls } from '../../../components/ui'
 import { ScopePicker, Tile, downloadCsv, money } from '../../../components/report'
 import { useApp } from '../../../context/AppContext'
 import { useAuth } from '../../../context/AuthContext'
 import { BRANCHES, branchName, inr } from '../../../data/mock'
 import { fmtDateTime, niceDate } from '../../../data/entries'
-import { addManualVoucher, deleteManualVoucher, keepFile, openReceipt, type ReceiptFile } from '../../../data/ledgerStore'
+import { deleteManualVoucher, keepFile, openReceipt, type ReceiptFile } from '../../../data/ledgerStore'
 import { imprestLedger } from '../../../data/books'
 import { monthName, useReportData } from '../../../data/analytics'
-import { pettyLedgers, pettyLines } from '../../../data/petty'
+import { pettyLedgers, pettyLines, savePettyExpense } from '../../../data/petty'
+import { deleteVoiceNote, markVoiceNote, reopenVoiceNote, useVoiceNotes, type VoiceNote } from '../../../data/voiceNotes'
+import { VoiceClip } from '../../../components/VoiceRecorder'
 import { API_ON, listLogins, type Login } from '../../../lib/api'
 import { OpsHeader } from './shared'
 
 const today = () => new Date().toLocaleDateString('en-CA')
 
 /** A branch manager reports a petty expense: saved as a Journal (Dr expense, Cr the branch's cash). */
-function AddPetty({ ledgers, myBranch, onClose, onSaved }: { ledgers: string[]; myBranch: string | null; onClose: () => void; onSaved: (msg: string) => void }) {
+export function AddPetty({ ledgers, myBranch, onClose, onSaved, from }: { ledgers: string[]; myBranch: string | null; onClose: () => void; onSaved: (msg: string, voucherId: string) => void; from?: VoiceNote }) {
   const auth = useAuth()
-  const [branch, setBranch] = useState(myBranch ?? 'B1')
-  const [date, setDate] = useState(today())
+  const [branch, setBranch] = useState(from?.branch ?? myBranch ?? 'B1')
+  const [date, setDate] = useState(from?.date ?? today())
   const [ledger, setLedger] = useState('')
-  const [amount, setAmount] = useState('')
-  const [note, setNote] = useState('')
+  const [amount, setAmount] = useState(from?.amount ? String(from.amount) : '')
+  const [note, setNote] = useState(from?.note ?? '')
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -35,14 +38,8 @@ function AddPetty({ ledgers, myBranch, onClose, onSaved }: { ledgers: string[]; 
     try {
       let receipt: ReceiptFile | undefined
       if (file) receipt = await keepFile(file)
-      const now = new Date().toISOString()
-      const ok = addManualVoucher({
-        id: 'petty-' + branch + '-' + Date.now().toString(36), type: 'Journal', date, branch, amount: Number(amount),
-        drLedger: ledger.trim(), crLedger: imprestLedger(branch), narration: note.trim() || `Petty expense: ${ledger.trim()}`,
-        receipt, addedBy: auth.email ?? 'Demo user', addedAt: now,
-      })
-      if (!ok) throw new Error('Could not save. Check your connection and try again.')
-      onSaved(`Saved ${inr(Number(amount))} for ${ledger.trim()} at ${branchName(branch)}.`)
+      const id = savePettyExpense({ branch, date, ledger, amount: Number(amount), note, receipt, voice: from?.audio, by: auth.email ?? 'Demo user', from: 'Petty Expenses' })
+      onSaved(`Saved ${inr(Number(amount))} for ${ledger.trim()} at ${branchName(branch)}.`, id)
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     } finally {
@@ -54,10 +51,11 @@ function AddPetty({ ledgers, myBranch, onClose, onSaved }: { ledgers: string[]; 
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-label="Add petty expense">
       <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <p className="text-lg font-semibold">Add petty expense</p>
+          <p className="text-lg font-semibold">{from ? 'Expense from a voice message' : 'Add petty expense'}</p>
           <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-700"><X size={18} /></button>
         </div>
         <div className="grid grid-cols-1 gap-3 px-5 py-4 sm:grid-cols-2">
+          {from && <div className="rounded-lg bg-slate-50 p-3 sm:col-span-2"><p className="mb-1.5 text-xs text-slate-500">Listen, then fill in what was spent · {branchName(from.branch)}, {fmtDateTime(from.at)}</p><VoiceClip file={from.audio} seconds={from.seconds} /></div>}
           <label className="text-xs font-medium text-slate-600">Branch
             <select className={inputCls + ' mt-1'} value={branch} disabled={!!myBranch} onChange={(e) => setBranch(e.target.value)}>
               {BRANCHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -88,6 +86,8 @@ export default function PettyExpenses() {
   const R = useReportData()
   const [manager, setManager] = useState('')
   const [adding, setAdding] = useState(false)
+  const [fromVoice, setFromVoice] = useState<VoiceNote | null>(null)
+  const voices = useVoiceNotes()
   const [notice, setNotice] = useState<string | null>(null)
   const [logins, setLogins] = useState<Login[]>([])
   useEffect(() => { if (API_ON && role === 'admin') listLogins().then(setLogins).catch(() => setLogins([])) }, [role])
@@ -157,6 +157,12 @@ export default function PettyExpenses() {
         <Tile label="Highest branch" value={reporting.length ? money(Math.max(...reporting.map((x) => x.total))) : '—'} note={reporting.length ? [...reporting].sort((a, b) => b.total - a.total)[0].b.name : 'none yet'} />
       </div>
 
+      {/* Voice messages are on Misk; a pointer when some are waiting. */}
+      {(() => { const n = voices.filter((v) => v.status === 'new' && (!myBranch || v.branch === myBranch)).length; return n ? (
+        <Link to="/admin/misk" data-testid="misk-waiting" className="mt-5 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 hover:bg-amber-100">
+          <Mic size={15} className="text-[#7a2228]" /><b>{n} voice message{n === 1 ? '' : 's'}</b> from the outlets waiting in <b className="underline">Misk</b>
+        </Link>) : null })()}
+
       {/* Each branch */}
       <h2 className="mb-2 mt-6 text-sm font-semibold text-slate-800">By branch</h2>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -200,6 +206,7 @@ export default function PettyExpenses() {
               <td className="text-slate-500">{l.at ? fmtDateTime(l.at) : '—'}</td>
               <td><Badge tone={l.from === 'Petty journal' ? 'violet' : 'slate'}>{l.from === 'Petty journal' ? 'journal' : 'imprest book'}</Badge></td>
               <td className="whitespace-nowrap text-right">
+                {l.voice && <span className="mr-2 inline-block align-middle"><VoiceClip file={l.voice} /></span>}
                 {l.receipt && (l.receipt.key || l.receipt.dataUrl) && <button aria-label="View receipt" className="mr-2 text-[#7a2228]" onClick={() => openReceipt(l.receipt!)}><Paperclip size={15} /></button>}
                 {l.voucherId && (can('accounts', 'delete') || (l.by === auth.email && can('expenses', 'edit'))) && (
                   <button aria-label="Delete entry" className="text-slate-400 hover:text-rose-600" onClick={() => { if (confirm(`Delete ${inr(l.amount)} for ${l.ledger}?`)) deleteManualVoucher(l.voucherId!) }}><Trash2 size={15} /></button>
@@ -213,6 +220,46 @@ export default function PettyExpenses() {
       </Card>
 
       {adding && <AddPetty ledgers={ledgers} myBranch={myBranch} onClose={() => setAdding(false)} onSaved={(msg) => { setAdding(false); setNotice(msg) }} />}
+      {fromVoice && <AddPetty key={fromVoice.id} from={fromVoice} ledgers={ledgers} myBranch={myBranch} onClose={() => setFromVoice(null)}
+        onSaved={(msg, id) => { markVoiceNote(fromVoice.id, auth.email ?? 'Demo user', id); setFromVoice(null); setNotice(msg + ' The voice message is marked as entered.') }} />}
     </div>
+  )
+}
+
+/** Voice messages from the outlets, newest first: listen, turn into an expense, or mark done. */
+export function VoiceMessages({ notes, show, setShow, canMake, canEdit, canDelete, nameOf, onMake, by }: {
+  notes: VoiceNote[]; show: 'new' | 'done' | 'all'; setShow: (s: 'new' | 'done' | 'all') => void
+  canMake: boolean; canEdit: boolean; canDelete: boolean; nameOf: (email: string) => string; onMake: (v: VoiceNote) => void; by: string
+}) {
+  const waiting = notes.filter((v) => v.status === 'new').length
+  const list = notes.filter((v) => show === 'all' || v.status === show).sort((a, b) => b.at.localeCompare(a.at))
+  const chip = (id: typeof show, label: string) => (
+    <button onClick={() => setShow(id)} className={`rounded-full px-3 py-1 text-xs font-medium ${show === id ? 'bg-[#7a2228] text-white' : 'bg-white text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50'}`}>{label}</button>
+  )
+  return (
+    <section id="voice" className="mt-6 scroll-mt-20" data-testid="voice-messages">
+      <Card pad={false} title={<span className="inline-flex items-center gap-2"><Mic size={15} className="text-[#7a2228]" />Voice messages from the outlets {waiting > 0 && <Badge tone="amber">{`${waiting} waiting`}</Badge>}</span>}
+        actions={<div className="flex gap-1.5">{chip('new', 'Waiting')}{chip('done', 'Entered')}{chip('all', 'All')}</div>}>
+        <Table head={['Outlet', 'When', 'From', 'Message', 'Note / amount', 'Status', '']}>
+          {list.map((v) => (
+            <tr key={v.id} data-testid="voice-row">
+              <td className="font-medium text-slate-900">{branchName(v.branch)}</td>
+              <td className="whitespace-nowrap text-slate-500">{fmtDateTime(v.at)}</td>
+              <td>{nameOf(v.by)}</td>
+              <td><VoiceClip file={v.audio} seconds={v.seconds} /></td>
+              <td className="min-w-[12rem] max-w-[20rem] whitespace-normal break-words text-slate-600">{v.note}{v.amount ? <span className="block font-semibold tabular-nums text-slate-800">{inr(v.amount)}</span> : ''}</td>
+              <td>{v.status === 'done' ? <Badge tone="green">Entered</Badge> : <Badge tone="amber">Waiting</Badge>}{v.doneBy && <span className="block text-xs text-slate-400">{nameOf(v.doneBy)}</span>}</td>
+              <td className="whitespace-nowrap text-right">
+                {v.status === 'new' && canMake && <Button size="sm" onClick={() => onMake(v)}>Make expense</Button>}
+                {v.status === 'new' && canEdit && <button className="ml-2 text-xs font-medium text-slate-500 hover:text-slate-800" onClick={() => markVoiceNote(v.id, by)}>Mark done</button>}
+                {v.status === 'done' && canEdit && <button aria-label="Reopen" className="text-slate-400 hover:text-slate-700" onClick={() => reopenVoiceNote(v.id)}><RotateCcw size={15} /></button>}
+                {canDelete && <button aria-label="Delete voice message" className="ml-2 text-slate-400 hover:text-rose-600" onClick={() => { if (confirm('Delete this voice message?')) deleteVoiceNote(v.id) }}><Trash2 size={15} /></button>}
+              </td>
+            </tr>
+          ))}
+          {!list.length && <tr><td colSpan={7} className="!py-6 text-center text-slate-500">{show === 'new' ? 'No voice messages waiting.' : 'No voice messages.'} Outlets send them from POS Billing → Expenses &amp; voice.</td></tr>}
+        </Table>
+      </Card>
+    </section>
   )
 }

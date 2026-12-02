@@ -105,6 +105,8 @@ export type ManualVoucher = {
   updatedAt?: string
   narration: string
   receipt?: ReceiptFile
+  voice?: ReceiptFile // a voice note recorded with the expense (at the POS or on Petty Expenses)
+  cashReg?: { particulars: string; remark?: string } // entered in the Central Kitchen Cash Book register
   addedBy: string
   addedAt: string
 }
@@ -113,7 +115,10 @@ const ledgers = cloudStore<CustomLedger>('prisim.ledgers', { kind: 'ledgers', id
 const vouchers = cloudStore<ManualVoucher>('prisim.manualVouchers', {
   kind: 'manualVouchers',
   idOf: (v) => v.id,
-  prepare: async (v) => { const r = await fileToCloud(v.receipt); return r === v.receipt ? v : { ...v, receipt: r } },
+  prepare: async (v) => {
+    const r = await fileToCloud(v.receipt), a = await fileToCloud(v.voice)
+    return r === v.receipt && a === v.voice ? v : { ...v, receipt: r, voice: a }
+  },
 })
 
 export const useCustomLedgers = ledgers.use

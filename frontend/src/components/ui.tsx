@@ -19,8 +19,8 @@ export function Card({ title, actions, children, className = '', pad = true }: {
   return (
     <section className={`rounded-xl border border-slate-200 bg-white shadow-sm ${className}`}>
       {title && (
-        <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-          <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+          <h2 className="min-w-0 text-sm font-semibold text-slate-800">{title}</h2>
           {actions}
         </header>
       )}
@@ -74,7 +74,7 @@ const STATUS_TONE: Record<string, keyof typeof BADGE> = {
 export function Badge({ children, tone }: { children: ReactNode; tone?: keyof typeof BADGE }) {
   const key = tone ?? STATUS_TONE[String(children).toLowerCase()] ?? 'slate'
   return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium capitalize ring-1 ring-inset ${BADGE[key]}`}>
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium capitalize ring-1 ring-inset ${BADGE[key]}`}>
       {typeof children === 'string' ? children.replace('_', ' ') : children}
     </span>
   )

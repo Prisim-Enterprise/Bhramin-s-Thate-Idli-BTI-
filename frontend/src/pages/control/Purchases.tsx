@@ -18,7 +18,7 @@ export default function Purchases() {
     <>
       <PageHeader title="Purchases & Vendors" subtitle="Vendor list, approval limits and basket expense rules" />
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
         <Card title="Approval rules">
           <div className="space-y-3">
             <Field label="Branch manager can approve PO up to (₹)"><input type="number" className={inputCls} disabled={!edit} value={rules.managerLimit} onChange={(e) => setRules({ ...rules, managerLimit: +e.target.value })} /></Field>

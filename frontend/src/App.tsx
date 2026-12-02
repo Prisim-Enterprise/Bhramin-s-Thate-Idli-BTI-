@@ -34,6 +34,7 @@ import LiveOrders from './pages/admin/ops/LiveOrders'
 import OnlineOrders from './pages/admin/ops/OnlineOrders'
 import StoreActions from './pages/admin/ops/StoreActions'
 import PettyExpenses from './pages/admin/ops/PettyExpenses'
+import Misk from './pages/admin/ops/Misk'
 import StockSummary from './pages/admin/inventory/StockSummary'
 import MobikwikPayments from './pages/admin/reports/MobikwikPayments'
 import WeeklyStatement from './pages/admin/reports/WeeklyStatement'
@@ -42,6 +43,8 @@ import PartnerPayouts from './pages/admin/reports/PartnerPayouts'
 import ContainerCharges from './pages/admin/reports/ContainerCharges'
 import OdcEntries from './pages/admin/OdcEntries'
 import PosBooks from './pages/admin/reports/PosBooks'
+import CkCashBook from './pages/admin/reports/CkCashBook'
+import SalesEntry from './pages/admin/reports/SalesEntry'
 import AggregatorRecon from './pages/admin/aggregator/AggregatorRecon'
 import InventoryItems from './pages/admin/inventory/InventoryItems'
 import ClosingStock from './pages/admin/inventory/ClosingStock'
@@ -107,6 +110,8 @@ const adminRoutes: R[] = [
   { path: 'accounting/containers', module: 'accounts', el: <ContainerCharges /> },
   { path: 'accounting/odc', module: 'accounts', el: <OdcEntries /> },
   { path: 'accounting/pos-books', module: 'accounts', central: true, el: <PosBooks /> },
+  { path: 'accounting/ck-cash', module: 'accounts', central: true, el: <CkCashBook /> },
+  { path: 'accounting/sales-entry', module: 'accounts', el: <SalesEntry /> },
   { path: 'accounting/aggregator', module: 'accounts', central: true, el: <AggregatorRecon /> },
   { path: 'accounting/weekly-statement', module: 'accounts', el: <Navigate to="/admin/accounting/reconcile" replace /> }, // old address
   { path: 'accounting/pnl', module: 'accounts', el: <ProfitLoss /> },
@@ -120,6 +125,7 @@ const adminRoutes: R[] = [
   { path: 'online-orders', module: 'sales', el: <OnlineOrders /> },
   { path: 'store-actions', module: 'sales', el: <StoreActions /> },
   { path: 'petty-expenses', module: 'expenses', el: <PettyExpenses /> },
+  { path: 'misk', module: 'expenses', el: <Misk /> },
   { path: 'menu', module: 'sales', el: <MenuPage /> },
   { path: 'inventory/items', module: 'dashboard', el: <InventoryItems /> },
   { path: 'inventory/stock', module: 'dashboard', el: <StockSummary /> },

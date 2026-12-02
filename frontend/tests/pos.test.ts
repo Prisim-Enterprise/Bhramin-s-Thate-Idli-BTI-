@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import worker, { type Env } from '../../backend/src/index'
 import { billNo, blankConfig, blankOutlet, cleanBill, cleanConfig, exclAmounts, fyOf, indiaDate, menuFor, missingSetup, toPaise, totalsFor, type PosBill, type PosConfig } from '../src/data/posRules'
 import { receiptHtml } from '../src/lib/posPrint'
+import { moneyCheck } from '../src/data/posMoney'
 
 // Run from frontend/ (npm run test:pos). Nothing leaves this computer.
 
@@ -306,4 +307,33 @@ test('The server works the parcel charge out again, refuses a bill that leaves i
   assert.equal(typeof cleanBill(old), 'object')
   const day = (await call('admin@CK', 'GET', 'summary?from=2026-12-05&to=2026-12-05')).body
   assert.deepEqual(day.map((r: any) => [r.branch, r.bills, r.taxable, r.container, r.tax, r.total]), [['B1', 1, 10476, 952, 524, 11000]])
+})
+
+/* ---------- Phase 3: match the money ---------- */
+
+test('Cash: POS cash against the Imprest Book cash received, short or excess, at POS-only outlets only', () => {
+  // POS day: ₹935 billed; cash ₹330, UPI ₹375, card ₹230 (paise).
+  const d = { branch: 'B1', date: '2026-12-01', source: 'own', bills: 4, cancelled: 1, taxable: 89048, container: 0, tax: 4452, roundOff: 0, total: 93500, cash: 33000, upi: 37500, card: 23000 }
+  // Imprest Book: bill total ₹935 less Mobikwik ₹605 = ₹330 cash received; opening ₹1,000; paid out ₹200.
+  const e = { opening: 1000, sales: 890.48, cgst: 22.26, sgst: 22.26, container: 0, roundOff: 0, discount: 0, mobikwik: 605, swiggy: 0, zomato: 0, rapido: 0, payouts: [{ amount: 200 }] }
+  const ok = moneyCheck(d, e, { upi: 375, card: 230, report: 605 }, 'pos-only')
+  assert.equal(ok.cash.status, 'agrees')
+  assert.deepEqual(ok.inHand, { pos: 1130, imprest: 1130 })
+  assert.deepEqual([ok.upi.diff, ok.card.diff, ok.problems], [0, 0, 0])
+  // ₹50 less cash recorded than the POS took: short. Mobikwik card ₹10 less than the POS card.
+  const short = moneyCheck(d, { ...e, mobikwik: 655 }, { upi: 375, card: 220, report: 595 }, 'pos-only')
+  assert.deepEqual([short.cash.status, short.cash.diff, short.card.diff], ['short', -50, -10])
+  assert.equal(short.problems, 2)
+  assert.equal(moneyCheck(d, { ...e, mobikwik: 555 }, null, 'pos-only').cash.status, 'excess')
+  // Where Petpooja also bills, the Imprest cash is Petpooja's alone: not compared.
+  const both = moneyCheck(d, { ...e, mobikwik: 0 }, null, 'pos-and-petpooja')
+  assert.deepEqual([both.cash.status, both.problems, both.missing], ['not compared', 0, null])
+})
+
+test('A POS-only day missing its Imprest Book or its POS bills is flagged', () => {
+  const d = { branch: 'B1', date: '2026-12-01', source: 'own', bills: 2, cancelled: 0, taxable: 1000, container: 0, tax: 50, roundOff: 0, total: 1050, cash: 1050, upi: 0, card: 0 }
+  const e = { opening: 0, sales: 10, cgst: 0.25, sgst: 0.25, container: 0, roundOff: 0, discount: 0, mobikwik: 0, swiggy: 0, zomato: 0, rapido: 0, payouts: [] }
+  assert.deepEqual([moneyCheck(d, null, null, 'pos-only').missing, moneyCheck(d, null, null, 'pos-only').cash.status], ['imprest', 'no imprest'])
+  assert.deepEqual([moneyCheck(null, e, null, 'pos-only').missing, moneyCheck(null, e, null, 'pos-only').cash.status], ['pos', 'no pos'])
+  assert.equal(moneyCheck(null, e, null, 'pos-and-petpooja').missing, null)
 })

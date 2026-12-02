@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import UploadHint from '../../components/UploadHint'
 import { ChefHat, FileUp, Loader2, Paperclip, Pencil, Plus, Trash2, UtensilsCrossed } from 'lucide-react'
 import { ReportHeader, ScopePicker, Tile, downloadCsv, money } from '../../components/report'
 import { Badge, Button, inputCls } from '../../components/ui'
@@ -112,6 +113,7 @@ export default function OdcEntries() {
   return (
     <div className="mx-auto max-w-7xl">
       <ReportHeader title="ODC Entries" period={(month ? monthName(month) : 'All months') + (branch ? ` · ${branchName(branch)}` : '')} actions={picker} onCsv={list.length ? csv : undefined} />
+      {canEdit && !f && <UploadHint kind="odc" className="mb-4" />}
 
       {msg && <p role="status" className={`mb-4 rounded-lg px-3 py-2 text-sm ${msg.tone === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>{msg.text}</p>}
 

@@ -82,7 +82,7 @@ export default function Roles() {
       )}
       {dirty && <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">You have changes that aren't saved yet. Press <b>Save for everyone</b> to apply them.</p>}
 
-      <div className="grid gap-4 xl:grid-cols-[260px_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
         <Card pad={false}>
           <ul className="divide-y divide-slate-100">
             {ROLES.map((r) => (

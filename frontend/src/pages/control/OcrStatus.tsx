@@ -33,7 +33,7 @@ export default function OcrStatus() {
         <Stat label="Posted this month" value={String(inMonth.filter((b) => posted(b.voucherId)).length)} icon={CheckCircle2} tone="green" />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
         <Card title="Bills by branch · this month" pad={false} className="xl:col-span-2">
           <Table head={['Branch', 'Handwritten', 'PDF', 'Manual', 'Posted', 'To check']}>
             {BRANCHES.map((br) => {

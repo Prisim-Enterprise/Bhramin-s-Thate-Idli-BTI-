@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import UploadHint from '../../../components/UploadHint'
 import { Banknote, CreditCard, FileUp, Loader2, Smartphone, Wallet } from 'lucide-react'
 import { EmptyReport, ReportHeader, ScopePicker, Tile, downloadCsv, money } from '../../../components/report'
 import { Badge, inputCls } from '../../../components/ui'
@@ -176,10 +177,10 @@ export default function MobikwikPayments() {
       <input ref={fileInput} type="file" accept=".xlsx,.xls,.csv,.pdf,application/pdf" hidden aria-label="Mobikwik report" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onReport(f) }} />
     </>
   )
-  const banner = note && <p role="status" className={`mb-4 rounded-lg px-3 py-2 text-sm ${note.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>{note.text}</p>
+  const banner = <>{editable && <UploadHint kind="mobikwik" className="mb-4" />}{note && <p role="status" className={`mb-4 rounded-lg px-3 py-2 text-sm ${note.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>{note.text}</p>}</>
   const picker = <ScopePicker months={R.months} month={R.month} setMonth={R.setMonth} branch={R.branch} setBranch={R.setBranch} monthName={monthName} branches={BRANCHES.filter((b) => b.id !== 'CK')} />
 
-  if (!days.length) return <div>{banner}<EmptyReport title="Mobikwik Payments" period={R.label} icon={Wallet} actions={<>{picker}{upload}</>} text="Cash, UPI and card figures appear once Imprest Books are uploaded for this period. The Mobikwik report then fills in UPI and card for those days." /><Payouts branch={R.branch} /></div>
+  if (!days.length) return <div><EmptyReport note={banner} title="Mobikwik Payments" period={R.label} icon={Wallet} actions={<>{picker}{upload}</>} text="Cash, UPI and card figures appear once Imprest Books are uploaded for this period. The Mobikwik report then fills in UPI and card for those days." /><Payouts branch={R.branch} /></div>
 
   return (
     <div className="mx-auto max-w-7xl">

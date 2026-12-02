@@ -8,17 +8,20 @@ import { OWN_OUTLET, BRANCHES, branchName } from '../data/mock'
 import { BANK_LEDGER, imprestLedger } from '../data/books'
 import { addManualVoucher, deleteManualVoucher, ledgerKey, type ManualVoucher } from '../data/ledgerStore'
 import { moneyLines, monthName, type Data, type Scope } from '../data/analytics'
-import { HEADS, defaultHead, misPnl, saveMisLayout, useMisLayout, type Head, type Mis } from '../data/mis'
+import { FIXED_HEADS, HEADS, VARIABLE_HEADS, defaultHead, misPnl, saveMisLayout, useMisLayout, type Head, type Mis } from '../data/mis'
 
 const pct = (v: number, of: number) => (of ? ((v / of) * 100).toFixed(1) + '%' : '—')
 
-/* ---------- Monthly fixed costs (rent, electricity, water) for an outlet ---------- */
+/* ---------- Monthly expenses paid from the bank (fixed: salary, bonus, rent, remuneration · variable: current, water) ---------- */
 
 const FIXED_FIELDS = [
-  { key: 'rentOutlet', ledger: 'Rent - Outlet', label: 'Rent – outlet' },
-  { key: 'rentStaff', ledger: 'Rent - Staff Room', label: 'Rent – staff room' },
-  { key: 'electricity', ledger: 'Electricity', label: 'Electricity' },
-  { key: 'water', ledger: 'Water Charges', label: 'Water' },
+  { key: 'salary', ledger: 'Salary', label: 'Salary (paid from bank)', kind: 'fixed' },
+  { key: 'bonus', ledger: 'Bonus', label: 'Bonus', kind: 'fixed' },
+  { key: 'rentOutlet', ledger: 'Rent - Outlet', label: 'Rent – outlet', kind: 'fixed' },
+  { key: 'rentStaff', ledger: 'Rent - Staff Room', label: 'Rent – staff room', kind: 'fixed' },
+  { key: 'remuneration', ledger: 'Remuneration', label: 'Remuneration', kind: 'fixed' },
+  { key: 'electricity', ledger: 'Electricity', label: 'Current bill (electricity)', kind: 'variable' },
+  { key: 'water', ledger: 'Water Charges', label: 'Water bill', kind: 'variable' },
 ] as const
 const monthEnd = (m: string) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).toLocaleDateString('en-CA')
 const fixedId = (branch: string, month: string, key: string) => `fixed-${branch}-${month}-${key}`
@@ -50,12 +53,12 @@ function FixedCostsForm({ d, month, branch }: { d: Data; month: string; branch: 
       n++
     }
     setVals({})
-    setDone(`Saved ${n} fixed cost(s) for ${branchName(b)}, ${monthName(m)}. They are in Account Books as Payment vouchers dated ${monthEnd(m)}.`)
+    setDone(`Saved ${n} monthly expense(s) for ${branchName(b)}, ${monthName(m)}. They are in Account Books as Payment vouchers dated ${monthEnd(m)}.`)
   }
 
   return (
-    <Card title={<span className="flex items-center gap-2"><Building size={16} /> Monthly fixed costs</span>} className="mt-4">
-      <p className="mb-3 text-sm text-slate-500">Rent, electricity and water are usually paid from the bank, so they aren't in the Imprest Book. Enter them once a month per outlet.</p>
+    <Card title={<span className="flex items-center gap-2"><Building size={16} /> Monthly expenses</span>} className="mt-4">
+      <p className="mb-3 text-sm text-slate-500">Paid from the bank once a month, so they aren't in the Imprest Book. Enter them per outlet. Salary paid from the outlet's cash is already in its Imprest Book: enter only what the bank paid.</p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <label className="text-xs font-medium text-slate-600">Outlet
           <select className={inputCls + ' mt-1'} value={b} onChange={(e) => { setB(e.target.value); setDone(null) }}>{BRANCHES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
@@ -64,16 +67,21 @@ function FixedCostsForm({ d, month, branch }: { d: Data; month: string; branch: 
         <label className="text-xs font-medium text-slate-600">Paid from
           <select className={inputCls + ' mt-1'} value={paidFrom} onChange={(e) => setPaidFrom(e.target.value as 'bank' | 'cash')}><option value="bank">Bank</option><option value="cash">Branch cash (imprest)</option></select></label>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {FIXED_FIELDS.map((f) => (
-          <label key={f.key} className="text-xs font-medium text-slate-600">{f.label}
-            <input type="number" min="0" step="0.01" aria-label={f.label} className={inputCls + ' mt-1 text-right tabular-nums'} placeholder="0"
-              value={value(f.key)} onChange={(e) => { setVals({ ...vals, [`${b}|${m}|${f.key}`]: e.target.value }); setDone(null) }} />
-          </label>
-        ))}
-      </div>
+      {(['fixed', 'variable'] as const).map((kind) => (
+        <div key={kind} className="mt-3">
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{kind === 'fixed' ? 'Monthly fixed expenses' : 'Monthly variable expenses'}</p>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            {FIXED_FIELDS.filter((f) => f.kind === kind).map((f) => (
+              <label key={f.key} className="text-xs font-medium text-slate-600">{f.label}
+                <input type="number" min="0" step="0.01" aria-label={f.label} className={inputCls + ' mt-1 text-right tabular-nums'} placeholder="0"
+                  value={value(f.key)} onChange={(e) => { setVals({ ...vals, [`${b}|${m}|${f.key}`]: e.target.value }); setDone(null) }} />
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button icon={Save} onClick={save}>Save fixed costs</Button>
+        <Button icon={Save} onClick={save}>Save monthly expenses</Button>
         {done && <span className="flex items-center gap-1.5 text-sm text-emerald-700"><CheckCircle2 size={15} /> {done}</span>}
       </div>
     </Card>
@@ -143,6 +151,17 @@ export default function MisReport({ d, scope }: { d: Data; scope: Scope }) {
   // Rows: every ledger that appears anywhere in the period, under its heading.
   const names = (pick: (m: Mis) => { k: string }[]) => [...new Set([all, ...outlets.map((o) => o.m)].flatMap((m) => pick(m).map((x) => x.k)))]
   const find = (list: { k: string; v: number }[], k: string) => list.find((x) => x.k === k)?.v ?? 0
+  // Each head on its own line (always, so a month without rent shows ₹0 rent), with its ledgers under it.
+  const headRows = (key: 'fixedHeads' | 'variableHeads', heads: Head[]): Row[] => heads.flatMap((h) => {
+    const of = (m: Mis) => m[key].find((x) => x.h === h)!
+    const ks = names((m) => of(m).items)
+    if (!ks.length && (h === 'fixed' || h === 'variable')) return []
+    const single = ks.length === 1 && ks[0].toLowerCase() === HEADS[h].label.toLowerCase()
+    return [
+      { label: HEADS[h].label, get: (m: Mis) => -of(m).v, kind: 'line' as const, indent: 1 as const, minus: true },
+      ...(single ? [] : ks.map((k) => ({ label: k, get: (m: Mis) => -find(of(m).items, k), kind: 'line' as const, indent: 2 as const, minus: true }))),
+    ]
+  })
   const rows: Row[] = [
     { label: 'Sales', get: () => 0, kind: 'head' },
     { label: 'Dine-in (cash + UPI): Item Amount (excl)', get: (m) => m.dineIn, kind: 'line', indent: 1 },
@@ -156,20 +175,12 @@ export default function MisReport({ d, scope }: { d: Data; scope: Scope }) {
     ...names((m) => m.foodItems).map((k) => ({ label: k, get: (m: Mis) => -find(m.foodItems, k), kind: 'line' as const, indent: 1 as const, minus: true })),
     { label: 'Total food cost', get: (m) => -m.food, kind: 'sub', minus: true },
     { label: 'Gross margin', get: (m) => m.gross, kind: 'total' },
-    { label: 'Less: Fixed overheads', get: () => 0, kind: 'head' },
-    ...(['rent', 'salaries', 'utilities', 'fixed'] as Head[]).flatMap((h) => {
-      const ks = names((m) => m.fixedHeads.find((x) => x.h === h)!.items)
-      if (!ks.length) return h === 'rent' || h === 'salaries' || h === 'utilities'
-        ? [{ label: HEADS[h].label, get: () => 0, kind: 'line' as const, indent: 1 as const, minus: true }] : []
-      return [
-        { label: HEADS[h].label, get: (m: Mis) => -m.fixedHeads.find((x) => x.h === h)!.v, kind: 'line' as const, indent: 1 as const, minus: true },
-        ...ks.map((k) => ({ label: k, get: (m: Mis) => -find(m.fixedHeads.find((x) => x.h === h)!.items, k), kind: 'line' as const, indent: 2 as const, minus: true })),
-      ]
-    }),
-    { label: 'Total fixed overheads', get: (m) => -m.fixed, kind: 'sub', minus: true },
-    { label: 'Less: Variable overheads', get: () => 0, kind: 'head' },
-    ...names((m) => m.variableItems).map((k) => ({ label: k, get: (m: Mis) => -find(m.variableItems, k), kind: 'line' as const, indent: 1 as const, minus: true })),
-    { label: 'Total variable overheads', get: (m) => -m.variable, kind: 'sub', minus: true },
+    { label: 'Less: Monthly fixed expenses', get: () => 0, kind: 'head' },
+    ...headRows('fixedHeads', FIXED_HEADS),
+    { label: 'Total monthly fixed expenses', get: (m) => -m.fixed, kind: 'sub', minus: true },
+    { label: 'Less: Monthly variable expenses', get: () => 0, kind: 'head' },
+    ...headRows('variableHeads', VARIABLE_HEADS),
+    { label: 'Total monthly variable expenses', get: (m) => -m.variable, kind: 'sub', minus: true },
     ...(all.otherIncome ? [{ label: 'Add: Other income (from Account Books)', get: (m: Mis) => m.otherIncome, kind: 'sub' as const, minus: all.otherIncome < 0 }] : []),
     { label: 'Net profit', get: (m) => m.net, kind: 'grand' },
   ]
@@ -185,14 +196,14 @@ export default function MisReport({ d, scope }: { d: Data; scope: Scope }) {
       <Summary points={[
         <>Net sales <Big>{money(all.sales)}</Big>: dine-in {money(all.dineIn)}, online {money(all.online)}{all.sales ? ` (${pct(all.online, all.dineIn + all.online)} online)` : ''}.</>,
         <>After food cost of <Big>{money(all.food)}</Big> ({pct(all.food, all.sales)}), the gross margin is <Big>{money(all.gross)}</Big> ({pct(all.gross, all.sales)}).</>,
-        <>Fixed overheads <Big>{money(all.fixed)}</Big> ({pct(all.fixed, all.sales)}) and variable overheads <Big>{money(all.variable)}</Big> ({pct(all.variable, all.sales)}) leave a net {all.net >= 0 ? 'profit' : 'loss'} of <Big>{money(Math.abs(all.net))}</Big>.</>,
-        !all.fixedHeads.find((x) => x.h === 'rent')!.v ? <>No rent entered for this period yet. Add it below under <Big>Monthly fixed costs</Big>.</> : null,
+        <>Monthly fixed expenses <Big>{money(all.fixed)}</Big> ({pct(all.fixed, all.sales)}: salary {money(all.fixedHeads.find((x) => x.h === 'salary')!.v)}, bonus {money(all.fixedHeads.find((x) => x.h === 'bonus')!.v)}, rent {money(all.fixedHeads.find((x) => x.h === 'rent')!.v)}, remuneration {money(all.fixedHeads.find((x) => x.h === 'remuneration')!.v)}) and monthly variable expenses <Big>{money(all.variable)}</Big> ({pct(all.variable, all.sales)}: current bill {money(all.variableHeads.find((x) => x.h === 'electricity')!.v)}, water bill {money(all.variableHeads.find((x) => x.h === 'water')!.v)}) leave a net {all.net >= 0 ? 'profit' : 'loss'} of <Big>{money(Math.abs(all.net))}</Big>.</>,
+        !all.fixedHeads.find((x) => x.h === 'rent')!.v ? <>No rent entered for this period yet. Add it below under <Big>Monthly expenses</Big>.</> : null,
       ].filter(Boolean)} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Tile label="Net sales" value={money(all.sales)} note={`${all.days} day(s)`} />
         <Tile label="Gross margin" value={money(all.gross)} note={`${pct(all.gross, all.sales)} of sales`} tone={all.gross >= 0 ? 'green' : 'red'} />
-        <Tile label="Overheads" value={money(all.fixed + all.variable)} note={`fixed ${money(all.fixed)} · variable ${money(all.variable)}`} />
+        <Tile label="Monthly expenses" value={money(all.fixed + all.variable)} note={`fixed ${money(all.fixed)} · variable ${money(all.variable)}`} />
         <Tile label={all.net >= 0 ? 'Net profit' : 'Net loss'} value={money(all.net)} note={`${pct(all.net, all.sales)} of sales`} tone={all.net >= 0 ? 'green' : 'red'} />
       </div>
 

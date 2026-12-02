@@ -103,7 +103,7 @@ export default function AggregatorRecon() {
             <Tile label="Difference" value={inrU(T.expected - T.received)} note={T.recoverable ? `+ ${inrU(T.recoverable)} recoverable under terms` : 'expected − received'} tone={Math.abs(T.expected - T.received) > 10000 ? 'red' : 'green'} />
             <Tile label="Statements" value={`${count('reconciled')} reconciled`} note={`${count('pending') + count('partial')} pending · ${count('mismatch')} mismatched · ${count('review')} under review`} tone={count('mismatch') ? 'red' : count('review') ? 'amber' : 'green'} />
           </div>
-          <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             {list}
             <Card title="Latest activity">
               <ul className="space-y-2 text-sm" data-testid="activity">

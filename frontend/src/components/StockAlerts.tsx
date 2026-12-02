@@ -104,7 +104,7 @@ export default function StockAlerts() {
   const label = [stock.length && `${stock.length} items running low`, recon.length && `${recon.length} reconcile not matching`].filter(Boolean).join(', ')
 
   const messages = (stockPop.length > 0 || reconPop.length > 0) && createPortal(
-    <div className="pointer-events-none fixed inset-x-4 top-16 z-[60] mx-auto flex max-w-md flex-col gap-3 sm:left-auto sm:right-6 sm:mx-0 sm:w-[400px]">
+    <div className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] mx-auto flex max-w-md flex-col-reverse gap-3 sm:bottom-6 sm:left-auto sm:right-6 sm:mx-0 sm:w-[400px]">
       {reconPop.length > 0 && (
         <div role="alert" aria-live="assertive" data-testid="reconcile-popup" className="pointer-events-auto overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-2xl">
           <div className="flex items-start gap-3 bg-amber-50 px-4 py-3">

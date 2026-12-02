@@ -183,7 +183,10 @@ function MenuEditor({ menu, onChange }: { menu: DraftItem[]; onChange: (m: Draft
   return (
     <Card title="Menu items" pad={false} actions={<Button size="sm" icon={Plus} onClick={add}>Add item</Button>}>
       <datalist id="pos-categories">{[...new Set(menu.map((i) => i.category).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist>
-      {menu.length ? (
+      {menu.length ? (<>
+        <div className={cols + ' hidden border-b border-slate-100 px-3 py-2 text-xs font-medium text-slate-500 sm:grid'} aria-hidden="true">
+          <span>Item</span><span>Category</span><span className="text-right">Price ₹</span><span className="text-right" title="Container / parcel charge per piece, added on takeaway bills">Parcel ₹ (takeaway)</span><span>On sale</span><span /><span />
+        </div>
         <ul className="divide-y divide-slate-100">
           {menu.map((i) => {
             const own = Object.values(i.outlets).filter((o) => o.off || o.price.trim()).length
@@ -218,7 +221,7 @@ function MenuEditor({ menu, onChange }: { menu: DraftItem[]; onChange: (m: Draft
             )
           })}
         </ul>
-      ) : <EmptyState icon={UtensilsCrossed} title="No items yet" text="Add the items you sell. Each one can have a different price at an outlet, or be turned off there." />}
+      </>) : <EmptyState icon={UtensilsCrossed} title="No items yet" text="Add the items you sell. Each one can have a different price at an outlet, or be turned off there." />}
     </Card>
   )
 }

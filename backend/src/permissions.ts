@@ -111,6 +111,7 @@ export const READ_RULES: Record<string, ModuleId[]> = {
   indents: ['indent', 'purchase'],
   paySplits: ['sales', 'accounts'],
   mkPayouts: ['sales', 'accounts'],
+  voiceNotes: ['expenses', 'sales', 'accounts'],
   settlements: ['accounts'],
   company: ['accounts'],
   bankRecos: ['accounts'],
@@ -148,6 +149,8 @@ export const KIND_RULES: Record<string, { write: [ModuleId, Action[]][]; remove:
   paySplits: { write: [['accounts', ['create', 'edit']], ['sales', ['edit']]], remove: [['accounts', ['delete', 'edit']]] },
   // Mobikwik payouts from its Settlement Report (fees, UTR, matched bank credit); their charges post a Journal.
   mkPayouts: { write: [['accounts', ['create', 'edit']]], remove: [['accounts', ['delete', 'edit']]] },
+  // Voice messages from an outlet (mainly about money spent): recorded at the counter, handled by accounts.
+  voiceNotes: { write: [['expenses', ['create', 'edit']], ['sales', ['create', 'edit']], ['accounts', ['create', 'edit']]], remove: [['expenses', ['delete', 'edit']], ['accounts', ['delete', 'edit']]] },
   // Weekly partner statements (Swiggy, Zomato, Rapido, Mobikwik): deductions approved, receipts matched.
   settlements: { write: [['accounts', ['create', 'edit', 'approve']]], remove: [['accounts', ['delete', 'edit']]] },
   // The company master (Gateway of Tally → Company Creation / Alteration): one record.

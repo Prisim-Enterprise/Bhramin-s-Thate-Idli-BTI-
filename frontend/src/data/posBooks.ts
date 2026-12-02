@@ -27,7 +27,8 @@ import type { PosDay } from '../lib/api'
 export const posVoucherId = (branch: string, date: string) => `pos-${branch}-${date}`
 const rupees = (paise: number) => Math.round(paise) / 100
 
-export type PosRule = 'pos-only' | 'pos-and-petpooja' | 'petpooja'
+import type { PosRule } from './posMoney'
+export type { PosRule }
 export function posRuleOf(config: PosConfig | null, branch: string): PosRule {
   const o = config?.outlets?.[branch]
   if (!o?.own) return 'petpooja'
@@ -108,3 +109,6 @@ export function usePosBooksSync(on: boolean, config: PosConfig | null, by: strin
     return () => { stop = true; clearInterval(t) }
   }, [on, config, by])
 }
+
+// Phase 3 (match the money) lives in posMoney.ts, with no store imports, so it can be tested on its own.
+export { moneyCheck, MONEY_TOL, type MoneyCheck } from './posMoney'

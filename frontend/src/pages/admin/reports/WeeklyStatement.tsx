@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import UploadHint from '../../../components/UploadHint'
 import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Download, FileCheck2, FileText, Handshake, Link2, Plus, ScanLine, Trash2, Undo2, Upload, XCircle } from 'lucide-react'
 import { Tile, downloadCsv, money } from '../../../components/report'
@@ -391,6 +392,7 @@ export default function WeeklyStatement() {
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void onFile(f) }} />
         </div>
       </div>
+      {canEdit && <UploadHint kind="reconcile" className="mb-4" />}
 
       {/* A statement kept in Google Sheets: fetched by the server as Excel, then read like an uploaded file. */}
       {canEdit && (

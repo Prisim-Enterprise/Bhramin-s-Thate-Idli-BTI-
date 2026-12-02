@@ -1,6 +1,6 @@
 import { imprestLedger } from './books'
 import { inMonth, guessType } from './entries'
-import { debitLines, groupOf, ledgerKey, reportOf, sides, type ReceiptFile } from './ledgerStore'
+import { addManualVoucher, debitLines, groupOf, ledgerKey, reportOf, sides, type ReceiptFile } from './ledgerStore'
 import type { Data, Scope } from './analytics'
 
 // Petty expenses: small running costs paid from a branch's cash (imprest), reported by the branch manager.
@@ -20,6 +20,7 @@ export type PettyLine = {
   from: 'Petty journal' | 'Imprest Book'
   voucherId?: string
   receipt?: ReceiptFile
+  voice?: ReceiptFile
 }
 
 export function pettyLines(d: Data, s: Scope = {}): PettyLine[] {
@@ -41,7 +42,7 @@ export function pettyLines(d: Data, s: Scope = {}): PettyLine[] {
     debitLines(m, imprestLedger).forEach((l, i) => {
       if (reportOf(groupOf(l.ledger, d.custom)) !== 'expense' || !l.dr) return
       out.push({ key: `${m.id}:${i}`, date: m.date, branch: m.branch, ledger: l.ledger, amount: l.dr, note: m.narration ?? '',
-        by: m.addedBy, at: m.addedAt, from: 'Petty journal', voucherId: m.id, receipt: m.receipt })
+        by: m.addedBy, at: m.addedAt, from: 'Petty journal', voucherId: m.id, receipt: m.receipt, voice: m.voice })
     })
   }
   return out.sort((a, b) => b.date.localeCompare(a.date) || (b.at ?? '').localeCompare(a.at ?? ''))
@@ -56,4 +57,24 @@ export function pettyLedgers(d: Data): string[] {
   d.entries.forEach((e) => e.payouts.filter((p) => p.type === 'expense').forEach((p) => add(p.ledger)))
   d.custom.filter((c) => c.group === 'indirectExp' || c.group === 'directExp').forEach((c) => add(c.name))
   return [...names.values()].filter((n) => guessType(n) === 'expense').sort((a, b) => a.localeCompare(b))
+}
+
+/**
+ * Save a petty expense paid from an outlet's cash, from the POS counter or the Petty Expenses page.
+ * It is posted straight to the books: Journal, Dr <expense ledger>, Cr <Outlet> - Imprest.
+ * Returns the voucher id, or throws with a plain message.
+ */
+export function savePettyExpense(x: { branch: string; date: string; ledger: string; amount: number; note?: string; receipt?: ReceiptFile; voice?: ReceiptFile; by: string; from: 'POS' | 'Petty Expenses' }): string {
+  const ledger = x.ledger.trim()
+  if (!ledger) throw new Error('Choose what the money was spent on.')
+  if (!(x.amount > 0)) throw new Error('Enter the amount spent.')
+  const id = 'petty-' + x.branch + '-' + Date.now().toString(36)
+  const ok = addManualVoucher({
+    id, type: 'Journal', date: x.date, branch: x.branch, amount: Math.round(x.amount * 100) / 100,
+    drLedger: ledger, crLedger: imprestLedger(x.branch),
+    narration: (x.note?.trim() || `Petty expense: ${ledger}`) + (x.from === 'POS' ? ' (entered at the POS)' : ''),
+    receipt: x.receipt, voice: x.voice, addedBy: x.by, addedAt: new Date().toISOString(),
+  })
+  if (!ok) throw new Error('Could not save. Check your connection and try again.')
+  return id
 }

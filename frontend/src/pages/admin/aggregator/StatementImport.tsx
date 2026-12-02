@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import UploadHint from '../../../components/UploadHint'
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Link2, Upload } from 'lucide-react'
 import { Button, Card, inputCls } from '../../../components/ui'
 import { ALL_BRANCHES, branchName } from '../../../data/mock'
@@ -56,6 +57,7 @@ export default function StatementImport({ R, by, canEdit, onImported }: { R: Rec
 
   return (
     <Card title="Import a weekly Zomato statement">
+      <UploadHint kind="zomato" className="mb-3" />
       <div className="flex flex-wrap items-end gap-3">
         <Button icon={Upload} disabled={!canEdit || !!busy} onClick={() => input.current?.click()}>Upload Excel, CSV or PDF</Button>
         <input ref={input} type="file" hidden accept=".xlsx,.xls,.csv,.pdf,application/pdf" aria-label="Zomato statement file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void read(f, 'xlsx') }} />

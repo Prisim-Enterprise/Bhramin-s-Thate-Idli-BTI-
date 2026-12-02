@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import UploadHint from './UploadHint'
 import { CheckCircle2, FileImage, FileText, ScanLine, Upload, X } from 'lucide-react'
 import BillScanner from './BillScanner'
 import { Button, Field, inputCls } from './ui'
@@ -55,6 +56,7 @@ export default function UploadBillDialog({ kind, onClose, onUpload }: {
           </div>
           <button onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-700"><X size={20} /></button>
         </div>
+        <UploadHint kind={handwritten ? 'billPhoto' : 'billPdf'} className="-mt-2 mb-4" />
 
         {handwritten && (
           <>

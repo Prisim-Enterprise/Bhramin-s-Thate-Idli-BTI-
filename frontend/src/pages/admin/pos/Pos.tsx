@@ -10,6 +10,7 @@ import { billsOn, cancelBill, createBill, getRegister, refreshConfig, salesTotal
 import { API_ON, type PosDay } from '../../../lib/api'
 import { printBill, rupees } from '../../../lib/posPrint'
 import { OpsHeader, selCls } from '../ops/shared'
+import PosExpenses from './PosExpenses'
 
 const PAY_LABEL: Record<PayMode, string> = { cash: 'Cash', upi: 'UPI', card: 'Card' }
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -22,7 +23,7 @@ export default function Pos() {
   const outlets = BRANCHES.filter((b) => b.id !== 'CK')
   const [picked, setPicked] = useState(() => { try { return localStorage.getItem(PICKED) ?? '' } catch { return '' } })
   const branch = outlet ?? (outlets.some((b) => b.id === picked) ? picked : outlets[0].id)
-  const [tab, setTab] = useState<'new' | 'bills' | 'sales'>(can('sales', 'create') ? 'new' : 'sales')
+  const [tab, setTab] = useState<'new' | 'bills' | 'expenses' | 'sales'>(can('sales', 'create') ? 'new' : 'sales')
   const pick = (b: string) => { setPicked(b); try { localStorage.setItem(PICKED, b) } catch { /* asked again next time */ } }
 
   return (
@@ -38,11 +39,13 @@ export default function Pos() {
       <Tabs value={tab} onChange={setTab} tabs={[
         ...(can('sales', 'create') ? [{ id: 'new' as const, label: 'New bill' }] : []),
         { id: 'bills', label: 'Bills on this device' },
+        ...(can('expenses', 'create') || can('sales', 'create') ? [{ id: 'expenses' as const, label: 'Expenses' }] : []),
         { id: 'sales', label: 'Sales' },
       ]} />
       {/* Kept open behind the other tabs, so a half-made bill isn't lost. */}
       {can('sales', 'create') && <div className={tab === 'new' ? '' : 'hidden'}><NewBill key={branch} branch={branch} /></div>}
       {tab === 'bills' && <Bills key={branch} branch={branch} />}
+      {tab === 'expenses' && <PosExpenses key={branch} branch={branch} />}
       {tab === 'sales' && <Sales />}
     </div>
   )

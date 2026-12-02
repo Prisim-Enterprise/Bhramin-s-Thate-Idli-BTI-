@@ -43,7 +43,7 @@ export default function AccountingHub() {
   }
 
   return (
-    <Hub id="accounting" stats={stats} action={<AddEntryButtons disabled={!can('accounts', 'create')} />}>
+    <Hub id="accounting" stats={stats} action={<AddEntryButtons hint disabled={!can('accounts', 'create')} />}>
       <EntriesList canEdit={can('accounts', 'view')} canDelete={can('accounts', 'delete')} />
     </Hub>
   )

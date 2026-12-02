@@ -22,7 +22,7 @@ export default function Sales() {
     <>
       <PageHeader title="Sales" subtitle="Payment modes, channels, taxes and day-close for all branches" />
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
         <Card title="Tax & billing">
           <div className="grid grid-cols-2 gap-3">
             <Field label="GST on food (%)"><input type="number" className={inputCls} disabled={!edit} value={tax.gst} onChange={(e) => setTax({ ...tax, gst: +e.target.value })} /></Field>

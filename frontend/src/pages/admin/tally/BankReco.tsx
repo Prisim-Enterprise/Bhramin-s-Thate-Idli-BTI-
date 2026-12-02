@@ -1,4 +1,5 @@
 import { matchPayouts, mkLedger, useMkPayouts } from '../../../data/mobikwikPayouts'
+import UploadHint from '../../../components/UploadHint'
 import { bankLinesNow } from '../../../data/banking'
 import { recordBankStatement } from '../../../data/uploads'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -152,6 +153,7 @@ ${r.extra.length ? `<h3>On the bank statement, not in the books</h3><table><tr><
         <button type="button" onClick={printBrs} className="border border-[#1f5f99] bg-white px-3 py-1.5 text-sm font-semibold text-[#1f5f99]">Print (Ctrl+P)</button>
         <input ref={file} type="file" hidden accept=".xlsx,.xls,.csv,.pdf,.htm,.html" aria-label="Bank statement file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f) }} />
       </div>
+      {canEdit && <UploadHint kind="bank" className="mt-3" />}
       {msg && <p role="status" className={`mt-3 border-l-4 px-3 py-1.5 text-sm ${msg.tone === 'ok' ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-amber-500 bg-amber-50 text-amber-800'}`}>{msg.text}</p>}
 
       {showOpening && (

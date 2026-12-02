@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import UploadHint from '../../components/UploadHint'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, BookText, CheckCircle2, FileImage, FileText, History, Keyboard, PenLine, RotateCw, Paperclip, RefreshCw, RotateCcw, ScanLine, Trash2 } from 'lucide-react'
 import { Badge, Button, Card, EmptyState, PageHeader, Tabs, inputCls } from '../../components/ui'
@@ -280,6 +281,12 @@ export default function OcrBills() {
       }
     />
   )
+  const hint = (
+    <div className="mb-4 grid gap-2 lg:grid-cols-2">
+      <UploadHint kind="billPdf" />
+      <UploadHint kind="billPhoto" />
+    </div>
+  )
   const blockedNote = blocked && (
     <p className="mb-4 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
       <AlertTriangle size={16} className="mt-0.5 shrink-0" />
@@ -291,6 +298,7 @@ export default function OcrBills() {
     return (
       <>
         {header}
+        {hint}
         {blockedNote}
         <Card>
           <EmptyState icon={ScanLine} title="No bills yet"
@@ -325,6 +333,7 @@ export default function OcrBills() {
   return (
     <>
       {header}
+      {hint}
       {blockedNote}
 
       <Tabs
