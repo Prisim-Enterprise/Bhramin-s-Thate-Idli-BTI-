@@ -10,7 +10,9 @@ import { useApp } from '../../context/AppContext'
 import { BRANCHES, ROLES, branchName } from '../../data/mock'
 import { fmtDateTime, niceDate } from '../../data/entries'
 import { useReportData } from '../../data/analytics'
-import { pettyLines } from '../../data/petty'
+import { ACTION_WORDS, kindMany, kindOne } from '../../data/recordKinds'
+import { branchPulse } from '../../data/appPulse'
+import { useVoiceNotes } from '../../data/voiceNotes'
 import { CK, useCentreKitchen } from '../../data/kitchen'
 import { API_ON, getActivity, listLogins, readUsage, type Activity, type Login, type Usage } from '../../lib/api'
 import { ConnectionStatus } from './DataFlow'
@@ -19,15 +21,9 @@ import { ConnectionStatus } from './DataFlow'
 // are the services up, who is using the dashboards, is every branch sending its data, and what needs fixing.
 // (Business figures live in the dashboards themselves.)
 
-const ACTION: Record<string, string> = { save: 'saved', delete: 'deleted', upload: 'uploaded', 'sarvam-read': 'read a handwritten bill' }
-const KIND: Record<string, string> = {
-  dayEntries: 'an Imprest Book day', bills: 'a bill', ledgers: 'a ledger', manualVouchers: 'a voucher', closingStock: 'a closing stock count',
-  stockMoves: 'kitchen goods in/out', indents: 'an indent', files: 'a file', settings: 'a setting', permissions: 'permissions', system: 'the dashboard switch', users: 'a login',
-}
-const KIND_NAME: Record<string, string> = {
-  dayEntries: 'Imprest Book days', bills: 'Bills', ledgers: 'Ledgers', manualVouchers: 'Vouchers', closingStock: 'Closing stock counts',
-  stockMoves: 'Kitchen goods in/out', indents: 'Indents',
-}
+const ACTION = ACTION_WORDS
+const KIND = (k: string) => kindOne(k)
+const KIND_NAME = (k: string) => kindMany(k)
 const daysSince = (iso: string | null) => (iso ? Math.floor((Date.now() - new Date(iso.length === 10 ? iso + 'T00:00:00' : iso).getTime()) / 86400000) : null)
 const ago = (iso: string | null) => {
   const d = daysSince(iso)
@@ -53,17 +49,9 @@ export default function ControlHome() {
     readUsage().then(setUsage).catch(() => setUsage(null))
   }, [tick])
 
-  // What each branch has sent, from the saved data itself.
-  const branches = useMemo(() => BRANCHES.map((b) => {
-    const days = R.d.entries.filter((e) => e.branch === b.id)
-    const bills = R.d.bills.filter((x) => x.branch === b.id)
-    const petty = pettyLines(R.d, { branch: b.id })
-    const lastBook = days.map((e) => e.date).sort().pop() ?? null
-    const lastBill = bills.map((x) => x.uploadedAt || x.date).filter(Boolean).sort().pop() ?? null
-    const lastPetty = petty.map((l) => l.at || l.date).filter(Boolean).sort().pop() ?? null
-    const lastAny = [lastBook, lastBill, lastPetty].filter(Boolean).sort().pop() ?? null
-    return { b, books: days.length, lastBook, bills: bills.length, lastBill, petty: petty.length, lastAny }
-  }), [R.d])
+  // What each branch has sent, from the saved data itself: Imprest Books, POS days, bills, petty expenses, Misk, ODC, CK cash.
+  const voices = useVoiceNotes()
+  const branches = useMemo(() => branchPulse(R.d, voices), [R.d, voices])
   const outlets = branches.filter((x) => x.b.id !== CK)
   const silent = outlets.filter((x) => (daysSince(x.lastAny) ?? 999) > 2)
 
@@ -83,14 +71,17 @@ export default function ControlHome() {
   if (waitingBills) issues.push({ tone: 'amber', text: `${waitingBills} bill(s) uploaded but not posted yet`, to: '/admin/accounting/bills' })
   if (deletes.length) issues.push({ tone: 'amber', text: `${deletes.length} record(s) deleted in the last 7 days`, to: '/control/activity' })
   if (usage && usage.used >= usage.limit) issues.push({ tone: 'amber', text: `All ${usage.limit} handwritten bill reads used today`, to: '/control/ocr' })
+  const miskWaiting = voices.filter((v) => v.status === 'new').length
+  if (miskWaiting) issues.push({ tone: 'amber', text: `${miskWaiting} Misk voice message(s) from the outlets waiting at the Central Kitchen`, to: '/admin/misk' })
   if (ck.low.length) issues.push({ tone: 'amber', text: `${ck.low.length} Centre Kitchen item(s) at or below reorder level`, to: '/control/kitchen' })
 
   const summary: Record<string, string> = {
     '/control/restaurants': `Brahmins' Thatte Idli · ${BRANCHES.length} locations`,
-    '/control/branches': `${outlets.filter((x) => x.lastBook).length} of ${outlets.length} outlets sending Imprest Books`,
+    '/control/branches': `${outlets.filter((x) => x.lastAny).length} of ${outlets.length} outlets sending data`,
+    '/control/app': 'Every page of the app: who can open it, what it holds, open it',
     '/control/kitchen': `${ck.indents.filter((i) => i.status === 'open' || i.status === 'part').length} indent(s) waiting · ${ck.flows.length} movements`,
-    '/control/sales': 'Payment modes and sales rules',
-    '/control/expenses': 'Expense categories, budgets, approval limits',
+    '/control/sales': 'Sales and GST by outlet: Imprest Book, POS and ODC, and the POS rules',
+    '/control/expenses': `Petty, Misk and CK cash by outlet${miskWaiting ? ` · ${miskWaiting} voice message(s) waiting` : ''}`,
     '/control/ocr': usage ? `${usage.used} of ${usage.limit} handwritten reads used today` : 'Sarvam for handwritten · 10 a day',
     '/control/purchases': 'Vendor and purchase rules',
     '/control/deductions': 'PF, ESI, professional tax and TDS rules',
@@ -154,17 +145,20 @@ export default function ControlHome() {
       </div>
 
       <Card title="Data from each branch" className="mt-4" pad={false} actions={<Link to={path('/control/branches')} className="text-xs font-medium text-[#7a2228]">Branch Integrations →</Link>}>
-        <Table head={['Branch', 'Imprest Books', 'Last Imprest Book', 'Bills', 'Last bill', 'Petty entries', 'Last sent']}>
+        <Table head={['Branch', 'Imprest Books', 'POS days', 'Bills', 'Petty', 'Misk', 'ODC', 'CK cash', 'Last sent']}>
           {branches.map((x) => {
             const d = daysSince(x.lastAny)
+            const n = (v: number, last?: string | null) => <span className={v ? '' : 'text-slate-400'}>{v || '—'}{v > 0 && last ? <span className="block text-xs text-slate-400">{niceDate(last.slice(0, 10))}</span> : null}</span>
             return (
-              <tr key={x.b.id}>
+              <tr key={x.b.id} data-testid="branch-pulse">
                 <td className="font-medium text-slate-900">{x.b.name}</td>
-                <td className="tabular-nums">{x.b.id === CK ? '—' : x.books}</td>
-                <td className={x.lastBook ? '' : 'text-slate-400'}>{x.b.id === CK ? '—' : x.lastBook ? niceDate(x.lastBook) : 'none yet'}</td>
-                <td className="tabular-nums">{x.bills}</td>
-                <td className={x.lastBill ? '' : 'text-slate-400'}>{x.lastBill ? niceDate(x.lastBill.slice(0, 10)) : 'none yet'}</td>
-                <td className="tabular-nums">{x.petty}</td>
+                <td className="tabular-nums">{x.b.id === CK ? '—' : n(x.books, x.lastBook)}</td>
+                <td className="tabular-nums">{x.b.id === CK ? '—' : n(x.posDays, x.lastPos)}</td>
+                <td className="tabular-nums">{n(x.bills, x.lastBill)}</td>
+                <td className="tabular-nums">{n(x.petty, x.lastPetty)}</td>
+                <td className="tabular-nums">{n(x.misk, x.lastMisk)}{x.miskWaiting > 0 && <span className="block text-xs font-medium text-amber-700">{x.miskWaiting} waiting</span>}</td>
+                <td className="tabular-nums">{n(x.odc)}</td>
+                <td className="tabular-nums">{n(x.ckCash)}</td>
                 <td><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${d == null ? 'bg-slate-100 text-slate-500' : d <= 2 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{ago(x.lastAny)}</span></td>
               </tr>
             )
@@ -192,7 +186,7 @@ export default function ControlHome() {
             <Table head={['When', 'Who', 'What']}>
               {events.slice(0, 12).map((e, i) => (
                 <tr key={i}><td className="whitespace-nowrap text-slate-500">{fmtDateTime(e.at)}</td><td>{who(e.email)}</td>
-                  <td>{ACTION[e.action] ?? e.action}{e.action === 'sarvam-read' ? '' : ' ' + (KIND[e.kind] ?? e.kind)}</td></tr>
+                  <td>{ACTION[e.action] ?? e.action}{e.action === 'sarvam-read' ? '' : ' ' + KIND(e.kind)}</td></tr>
               ))}
             </Table>
           ) : <p className="p-4 text-sm text-slate-500">{API_ON ? 'Nothing yet.' : 'Activity is tracked on the cloud.'}</p>}
@@ -203,7 +197,7 @@ export default function ControlHome() {
         <Card title="Stored on the cloud" className="mt-4" pad={false}>
           <Table head={['What', 'Records', 'People who added them', 'Last change']}>
             {activity.stored.map((s) => (
-              <tr key={s.kind}><td className="font-medium text-slate-900">{KIND_NAME[s.kind] ?? s.kind}</td><td className="tabular-nums">{s.n}</td><td className="tabular-nums">{s.people}</td><td className="text-slate-500">{s.last ? fmtDateTime(s.last) : '—'}</td></tr>
+              <tr key={s.kind}><td className="font-medium text-slate-900">{KIND_NAME(s.kind)}</td><td className="tabular-nums">{s.n}</td><td className="tabular-nums">{s.people}</td><td className="text-slate-500">{s.last ? fmtDateTime(s.last) : '—'}</td></tr>
             ))}
           </Table>
         </Card>

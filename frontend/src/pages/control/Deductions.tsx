@@ -1,3 +1,4 @@
+import SampleNotice from '../../components/SampleNotice'
 import { RotateCcw } from 'lucide-react'
 import { Button, Card, PageHeader, Table, inputCls } from '../../components/ui'
 import { useApp } from '../../context/AppContext'
@@ -19,6 +20,7 @@ export default function Deductions() {
 
   return (
     <>
+      <SampleNotice links={[{ to: '/admin/accounting/deductions', label: 'Deductions Report' }]} />
       <PageHeader
         title="Deductions"
         subtitle="Statutory and other deductions applied when salary is processed"

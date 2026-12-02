@@ -1,3 +1,4 @@
+import SampleNotice from '../../components/SampleNotice'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PlayCircle } from 'lucide-react'
@@ -17,6 +18,7 @@ export default function Salary() {
 
   return (
     <>
+      <SampleNotice links={[{ to: '/admin/accounting/salary', label: 'Salary Report' }, { to: '/admin/accounting/pnl', label: 'MIS (salary from bank)' }]} />
       <PageHeader
         title="Salary"
         subtitle="Monthly payroll using the rules set under Deductions"

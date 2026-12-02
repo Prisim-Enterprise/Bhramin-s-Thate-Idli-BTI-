@@ -1,3 +1,4 @@
+import SampleNotice from '../../components/SampleNotice'
 import { useState } from 'react'
 import { AlertTriangle, CheckCircle2, ChefHat, Clock, ExternalLink, MapPin, Phone, Plus, Store, User } from 'lucide-react'
 import { Badge, Button, Card, Field, PageHeader, Toggle, inputCls } from '../../components/ui'
@@ -68,6 +69,7 @@ export default function BranchesIntegrations() {
 
   return (
     <div className="mx-auto max-w-7xl">
+      <SampleNotice links={[{ to: '/control', label: 'Control Overview (data from each branch)' }, { to: '/admin/pos/setup', label: 'POS Setup (outlets)' }]} />
       <PageHeader
         title="Branches & Integrations"
         subtitle="Every BTI location, where it is, and which apps and AI tools it's connected to"

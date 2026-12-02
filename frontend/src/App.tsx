@@ -66,6 +66,7 @@ import Roles from './pages/control/Roles'
 import Integrations from './pages/control/Integrations'
 import ActivityLog from './pages/control/ActivityLog'
 import DataFlow from './pages/control/DataFlow'
+import WholeApp from './pages/control/WholeApp'
 
 function Guard({ module, anyOf, children }: { module: ModuleId; anyOf?: ModuleId[]; children: ReactNode }) {
   const { can } = useApp()
@@ -153,6 +154,7 @@ const controlRoutes: R[] = [
   { path: 'roles', module: 'users', el: <Roles /> },
   { path: 'activity', module: 'users', el: <ActivityLog /> },
   { path: 'flow', module: 'settings', el: <DataFlow /> },
+  { path: 'app', module: 'settings', el: <WholeApp /> },
   { path: 'integrations', module: 'settings', el: <Integrations /> },
 ]
 

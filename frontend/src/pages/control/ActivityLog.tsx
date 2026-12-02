@@ -7,10 +7,10 @@ import { Tile } from '../../components/report'
 import { fmtDateTime } from '../../data/entries'
 import { API_ON, getActivity, listLogins, type Activity, type ActivityEvent, type Login } from '../../lib/api'
 
-export const KIND_NAMES: Record<string, string> = {
-  dayEntries: 'Day entry', bills: 'Bill', manualVouchers: 'Voucher', ledgers: 'Ledger', file: 'File', bill: 'Bill',
-  login: 'Login', settings: 'Settings', system: 'Dashboards', posBill: 'POS bill', posDevice: 'Billing device',
-}
+import { RECORD_KINDS, kindMany } from '../../data/recordKinds'
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+export const KIND_NAMES: Record<string, string> = Object.fromEntries(Object.entries(RECORD_KINDS).map(([k, v]) => [k, cap(v.one)]))
 
 /** One audit row in plain words. */
 export function describe(e: ActivityEvent): { text: string; tone: 'green' | 'red' | 'blue' | 'amber' | 'violet' | 'slate' } {
@@ -26,6 +26,10 @@ export function describe(e: ActivityEvent): { text: string; tone: 'green' | 'red
     case 'pos-setup': return { text: 'Changed the POS menu or settings', tone: 'amber' }
     case 'pos-device': return { text: `Set up a billing device: ${e.id}`, tone: 'green' }
     case 'pos-cancel': return { text: `Cancelled POS bill ${e.id}`, tone: 'red' }
+    case 'import-sheet': return { text: `Imported a statement sheet ${e.id}`, tone: 'violet' }
+    case 'outlet-access': return { text: 'Changed which outlets each login can open', tone: 'amber' }
+    case 'ck-settings': return { text: 'Changed Central Kitchen settings', tone: 'amber' }
+    case 'mis-layout': return { text: 'Changed the MIS report layout', tone: 'amber' }
     case 'turn-off': return { text: 'Turned the dashboards OFF', tone: 'red' }
     case 'turn-on': return { text: 'Turned the dashboards ON', tone: 'green' }
     default: return { text: `${e.action} ${what} ${e.id}`, tone: 'slate' }
@@ -117,7 +121,7 @@ export default function ActivityLog() {
           <ul className="divide-y divide-slate-100">
             {(data?.stored ?? []).map((s) => (
               <li key={s.kind} className="flex items-center justify-between px-4 py-2.5 text-sm">
-                <span><span className="block font-medium">{KIND_NAMES[s.kind] ?? s.kind}s</span><span className="text-xs text-slate-500">last change {fmtDateTime(s.last)} · {s.people} people</span></span>
+                <span><span className="block font-medium">{kindMany(s.kind)}</span><span className="text-xs text-slate-500">last change {fmtDateTime(s.last)} · {s.people} people</span></span>
                 <b className="tabular-nums">{s.n}</b>
               </li>
             ))}

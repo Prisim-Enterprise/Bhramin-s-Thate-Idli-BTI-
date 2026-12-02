@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ArrowRight, BookOpen, Brain, Building2, ChefHat, Cloud, Database, FileText, HardDrive, KeyRound, PencilLine, RefreshCw, ScanLine, Server, Settings2, ShieldCheck,
+  ArrowRight, Banknote, BookOpen, Brain, Calculator, Mic, Store, Wallet, ChefHat, Cloud, Database, FileText, HardDrive, KeyRound, PencilLine, RefreshCw, ScanLine, Server, Settings2, ShieldCheck,
   type LucideIcon,
 } from 'lucide-react'
 import { Badge, Button, Card, PageHeader, inputCls } from '../../components/ui'
@@ -15,32 +15,46 @@ import { API_ON, apiHealth, getActivity, listLogins, readUsage, type Activity, t
 
 type Screen = { id: string; label: string; icon: LucideIcon; view: ModuleId[]; write: [ModuleId, ('create' | 'edit' | 'approve')[]][]; writes: string[]; note: string }
 const SCREENS: Screen[] = [
+  { id: 'pos', label: 'POS Billing', icon: Calculator, view: ['sales'], write: [['sales', ['create', 'edit']]], writes: ['posBills', 'vouchers'], note: 'Counter bills; each day posted to the books' },
   { id: 'entry', label: 'Imprest Book / day entry', icon: PencilLine, view: ['accounts', 'sales'], write: [['accounts', ['create', 'edit']], ['sales', ['create', 'edit']]], writes: ['dayEntries'], note: 'Upload Imprest Book PDFs or type a day in' },
+  { id: 'spend', label: 'Outlet expenses (POS, Petty)', icon: Wallet, view: ['expenses', 'sales'], write: [['expenses', ['create', 'edit']]], writes: ['vouchers', 'voice', 'files'], note: 'Needs a voice message; voucher printed' },
+  { id: 'misk', label: 'Misk voice messages', icon: Mic, view: ['expenses', 'sales'], write: [['expenses', ['create', 'edit']], ['sales', ['create', 'edit']]], writes: ['voice'], note: 'Outlets record; Central Kitchen listens' },
+  { id: 'ckcash', label: 'CK Cash Book', icon: Banknote, view: ['accounts'], write: [['accounts', ['create', 'edit']]], writes: ['vouchers'], note: 'Central Kitchen cash, by outlet' },
+  { id: 'odc', label: 'ODC Entries', icon: ChefHat, view: ['accounts'], write: [['accounts', ['create', 'edit']]], writes: ['vouchers', 'files'], note: 'Catering sold, with or without 5% GST' },
+  { id: 'partners', label: 'Swiggy / Zomato / Mobikwik', icon: Store, view: ['accounts', 'sales'], write: [['accounts', ['create', 'edit', 'approve']]], writes: ['partners', 'vouchers', 'files'], note: 'Weekly statements, discounts, payouts' },
   { id: 'inbox', label: 'OCR Bill Inbox', icon: ScanLine, view: ['ocr'], write: [['ocr', ['create', 'edit']]], writes: ['bills', 'files', 'sarvam'], note: 'Upload bills; handwritten ones read by Sarvam' },
   { id: 'post', label: 'Post bill to ledger', icon: ShieldCheck, view: ['ocr'], write: [['ocr', ['approve']]], writes: ['vouchers'], note: 'Checked bill → purchase voucher' },
-  { id: 'books', label: 'Account Books', icon: BookOpen, view: ['accounts'], write: [['accounts', ['create', 'edit']]], writes: ['vouchers', 'files'], note: 'Ledgers, vouchers, receipts' },
+  { id: 'books', label: 'Account Books', icon: BookOpen, view: ['accounts'], write: [['accounts', ['create', 'edit']]], writes: ['vouchers', 'files', 'bank'], note: 'Gateway of Tally: ledgers, vouchers, bank' },
   { id: 'reports', label: 'Reports', icon: FileText, view: ['sales', 'expenses', 'purchase', 'deductions', 'salary'], write: [], writes: [], note: 'Read only, worked out automatically' },
-  { id: 'kitchen', label: 'Kitchen (indents, stock, POs)', icon: ChefHat, view: ['indent', 'purchase'], write: [['indent', ['create', 'edit']]], writes: ['local'], note: 'Kept in the browser for now' },
-  { id: 'control', label: 'Control Panel', icon: Settings2, view: ['users', 'settings'], write: [['users', ['edit']], ['settings', ['edit']]], writes: ['auth', 'settings'], note: 'Logins, permissions, dashboards on/off' },
+  { id: 'kitchen', label: 'Kitchen (indents, stock, POs)', icon: ChefHat, view: ['indent', 'purchase'], write: [['indent', ['create', 'edit']]], writes: ['kitchenData'], note: 'Indents, goods in/out, closing stock' },
+  { id: 'control', label: 'Control Panel', icon: Settings2, view: ['users', 'settings'], write: [['users', ['edit']], ['settings', ['edit']]], writes: ['auth', 'settings'], note: 'Logins, permissions, POS rules, switch' },
 ]
 const STORES: { id: string; label: string; where: string; icon: LucideIcon; kinds: string[] }[] = [
+  { id: 'posBills', label: 'POS bills', where: 'Cloudflare D1', icon: Database, kinds: [] },
   { id: 'dayEntries', label: 'Day entries', where: 'Cloudflare D1', icon: Database, kinds: ['dayEntries'] },
+  { id: 'vouchers', label: 'Vouchers & ledgers', where: 'Cloudflare D1', icon: Database, kinds: ['manualVouchers', 'ledgers', 'company'] },
+  { id: 'voice', label: 'Misk voice messages', where: 'Cloudflare D1 · audio in R2', icon: Database, kinds: ['voiceNotes'] },
+  { id: 'partners', label: 'Partner statements', where: 'Cloudflare D1', icon: Database, kinds: ['settlements', 'paySplits', 'mkPayouts', 'partnerTerms', 'aggregatorOutlets'] },
+  { id: 'bank', label: 'Bank lines & reconciliation', where: 'Cloudflare D1', icon: Database, kinds: ['bankLines', 'bankRecos', 'bankOpening', 'bankMatches'] },
   { id: 'bills', label: 'Bills', where: 'Cloudflare D1', icon: Database, kinds: ['bills'] },
-  { id: 'vouchers', label: 'Vouchers & ledgers', where: 'Cloudflare D1', icon: Database, kinds: ['manualVouchers', 'ledgers'] },
-  { id: 'files', label: 'Bill & receipt files', where: 'Cloudflare R2', icon: HardDrive, kinds: [] },
+  { id: 'files', label: 'Bill, receipt & audio files', where: 'Cloudflare R2', icon: HardDrive, kinds: ['uploads'] },
   { id: 'sarvam', label: 'Handwriting reader', where: 'Sarvam AI · 10 a day', icon: Brain, kinds: [] },
-  { id: 'settings', label: 'Permissions, switch, activity log', where: 'Cloudflare D1', icon: Database, kinds: [] },
+  { id: 'kitchenData', label: 'Kitchen data', where: 'Cloudflare D1', icon: Database, kinds: ['indents', 'stockMoves', 'closingStock'] },
+  { id: 'settings', label: 'Permissions, POS rules, switch, activity log', where: 'Cloudflare D1', icon: Database, kinds: [] },
   { id: 'auth', label: 'Logins & passwords', where: 'Supabase Auth', icon: KeyRound, kinds: [] },
-  { id: 'local', label: 'Kitchen data', where: 'This browser only', icon: Building2, kinds: [] },
 ]
 const REPORTS: { id: string; label: string; to: string; from: string[] }[] = [
-  { id: 'r-sales', label: 'Sales Report', to: '/admin/accounting/sales', from: ['dayEntries'] },
+  { id: 'r-salesentry', label: 'Sales Entry & One-click GST', to: '/admin/accounting/sales-entry', from: ['dayEntries', 'posBills', 'vouchers', 'partners'] },
+  { id: 'r-sales', label: 'Sales Report', to: '/admin/accounting/sales', from: ['dayEntries', 'vouchers'] },
   { id: 'r-exp', label: 'Expenses Report', to: '/admin/accounting/expenses', from: ['dayEntries', 'vouchers'] },
+  { id: 'r-ckcash', label: 'CK Cash Book', to: '/admin/accounting/ck-cash', from: ['vouchers'] },
+  { id: 'r-containers', label: 'Container Charges', to: '/admin/accounting/containers', from: ['dayEntries', 'vouchers', 'partners'] },
   { id: 'r-pur', label: 'Purchases Report', to: '/admin/accounting/purchases', from: ['dayEntries', 'vouchers', 'bills'] },
   { id: 'r-food', label: 'Food Cost Report', to: '/admin/accounting/costing', from: ['dayEntries', 'vouchers'] },
-  { id: 'r-pnl', label: 'Profit & Loss', to: '/admin/accounting/pnl', from: ['dayEntries', 'vouchers'] },
+  { id: 'r-pnl', label: 'Profit & Loss (MIS)', to: '/admin/accounting/pnl', from: ['dayEntries', 'vouchers'] },
   { id: 'r-ded', label: 'Deductions Report', to: '/admin/accounting/deductions', from: ['dayEntries', 'vouchers'] },
-  { id: 'r-books', label: 'Account Books', to: '/admin/accounting/books', from: ['dayEntries', 'vouchers', 'files'] },
+  { id: 'r-books', label: 'Account Books', to: '/admin/accounting/books', from: ['dayEntries', 'vouchers', 'files', 'bank'] },
+  { id: 'r-recon', label: 'Reconcile (partners & bank)', to: '/admin/accounting/reconcile', from: ['partners', 'bank'] },
 ]
 // Sarvam's answer goes back into the bill.
 const EXTRA_EDGES: [string, string][] = [['sarvam', 'r-pur']]

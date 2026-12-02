@@ -1,3 +1,4 @@
+import SampleNotice from '../../components/SampleNotice'
 import { useState } from 'react'
 import { Building2, ChefHat, Plus, Store } from 'lucide-react'
 import { Badge, Button, Card, Field, PageHeader, inputCls } from '../../components/ui'
@@ -26,6 +27,7 @@ export default function Restaurants() {
 
   return (
     <>
+      <SampleNotice links={[{ to: '/control/branches', label: 'Branch Integrations' }, { to: '/admin/pos/setup', label: 'POS Setup (outlets)' }]} />
       <PageHeader
         title="Restaurants & Branches"
         subtitle="R1 … Rn, each with its branches. The central kitchen supplies all of them."

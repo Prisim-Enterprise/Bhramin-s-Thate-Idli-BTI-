@@ -1,3 +1,4 @@
+import SampleNotice from '../../components/SampleNotice'
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Badge, Button, Card, Field, PageHeader, Table, inputCls } from '../../components/ui'
@@ -16,6 +17,7 @@ export default function Purchases() {
 
   return (
     <>
+      <SampleNotice links={[{ to: '/admin/accounting/purchases', label: 'Purchases' }, { to: '/admin/accounting/vendors', label: 'Vendors' }, { to: '/admin/accounting/bills', label: 'OCR Bill Inbox' }]} />
       <PageHeader title="Purchases & Vendors" subtitle="Vendor list, approval limits and basket expense rules" />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">

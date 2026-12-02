@@ -1,3 +1,4 @@
+import SampleNotice from '../../components/SampleNotice'
 import { useState } from 'react'
 import { Brain, Network, Plug, Wifi, WifiOff } from 'lucide-react'
 import { Badge, Button, Card, PageHeader, Table, Toggle } from '../../components/ui'
@@ -26,6 +27,7 @@ export default function Integrations() {
 
   return (
     <>
+      <SampleNotice links={[{ to: '/admin/pos/setup', label: 'POS Setup' }, { to: '/control/ocr', label: 'Bill Reading' }]} />
       <PageHeader title="Integrations & AI" subtitle="Connections, AI models and the branch network" />
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-slate-800">Running now</h2>

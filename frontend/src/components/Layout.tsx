@@ -6,7 +6,7 @@ import AccountMenu from './AccountMenu'
 import StockAlerts from './StockAlerts'
 import { DashboardsOffBanner } from './DashboardPower'
 import {
-  ScanLine, BookOpenCheck, ClipboardList, Warehouse, ShoppingCart, Store, Settings2, Building2, IndianRupee, Receipt, Cpu, PackagePlus, MinusCircle, Wallet, Users, ShieldCheck, Plug, Scale, Calculator, Library, ChevronRight, ChefHat, Menu, X, LogOut, CreditCard, FileCheck2, type LucideIcon, Truck, ArrowLeftRight, Activity, Network, PanelLeftClose, PanelLeftOpen, Landmark, FolderOpen, Banknote, Package, ReceiptIndianRupee } from 'lucide-react'
+  ScanLine, BookOpenCheck, ClipboardList, Warehouse, ShoppingCart, Store, Settings2, Building2, IndianRupee, Receipt, Cpu, PackagePlus, MinusCircle, Wallet, Users, ShieldCheck, Plug, Scale, Calculator, Library, ChevronRight, ChefHat, Menu, X, LogOut, CreditCard, FileCheck2, type LucideIcon, Truck, ArrowLeftRight, Activity, Network, PanelLeftClose, PanelLeftOpen, Landmark, FolderOpen, Banknote, Package, ReceiptIndianRupee, LayoutGrid } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { usePos, usePosSync } from '../data/posStore'
@@ -27,6 +27,7 @@ export type NavGroup = { section: string; items: NavItem[] }
 
 export const CONTROL_NAV: NavItem[] = [
   { to: '/control', label: 'Control Overview', icon: Settings2, module: 'settings' },
+  { to: '/control/app', label: 'Whole App', icon: LayoutGrid, module: 'settings' },
   { to: '/control/restaurants', label: 'Restaurants & Branches', icon: Building2, module: 'settings' },
   { to: '/control/branches', label: 'Branch Integrations', icon: Store, module: 'settings' },
   { to: '/control/kitchen', label: 'Centre Kitchen', icon: ChefHat, module: 'settings' },
@@ -43,9 +44,9 @@ export const CONTROL_NAV: NavItem[] = [
   { to: '/control/integrations', label: 'Integrations & AI', icon: Plug, module: 'settings' },
 ]
 const CONTROL_GROUPS: NavGroup[] = [
-  { section: 'Setup', items: CONTROL_NAV.slice(0, 4) },
-  { section: 'Money', items: CONTROL_NAV.slice(4, 10) },
-  { section: 'Access & System', items: CONTROL_NAV.slice(10) },
+  { section: 'Setup', items: CONTROL_NAV.slice(0, 5) },
+  { section: 'Money', items: CONTROL_NAV.slice(5, 11) },
+  { section: 'Access & System', items: CONTROL_NAV.slice(11) },
 ]
 
 

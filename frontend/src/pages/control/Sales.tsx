@@ -1,83 +1,80 @@
-import { useState } from 'react'
-import { Card, Field, PageHeader, Table, Toggle, inputCls } from '../../components/ui'
-import { useApp } from '../../context/AppContext'
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ExternalLink } from 'lucide-react'
+import { Badge, Card, PageHeader, Table } from '../../components/ui'
+import { Tile } from '../../components/report'
+import { monthName } from '../../data/analytics'
 import { BRANCHES, inr } from '../../data/mock'
+import { posRuleOf } from '../../data/posBooks'
+import { usePos } from '../../data/posStore'
+import { useBooks } from '../admin/tally/useBooks'
+import { gstByMonth } from '../admin/reports/SalesEntry'
+
+// Sales across the whole company, from the books (Imprest Book, POS days and ODC catering), and the POS rules
+// that decide how bills are made. The rules are changed on POS Setup; this page shows what is in force.
+
+const r2 = (n: number) => Math.round(n * 100) / 100
+const today = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
+const RULE_NAME = { 'pos-only': 'POS only', 'pos-and-petpooja': 'POS + Petpooja', petpooja: 'Petpooja (Imprest Book)' } as const
 
 export default function Sales() {
-  const { can } = useApp()
-  const edit = can('sales', 'edit')
-  const [modes, setModes] = useState({ Cash: true, Card: true, UPI: true, 'Credit (on account)': false, Wallet: false })
-  const [channels, setChannels] = useState([
-    { name: 'Dine-in', on: true, commission: 0 },
-    { name: 'Takeaway', on: true, commission: 0 },
-    { name: 'Swiggy', on: true, commission: 0 },
-    { name: 'Zomato', on: true, commission: 0 },
-    { name: 'Own website', on: false, commission: 0 },
-  ])
-  const [tax, setTax] = useState({ gst: 5, service: 0, roundOff: true, dayClose: '23:30' })
+  const books = useBooks()
+  const { config } = usePos()
   const outlets = BRANCHES.filter((b) => b.id !== 'CK')
-  const total = outlets.reduce((s, b) => s + b.sales, 0)
+  const months = useMemo(() => [...new Set([today().slice(0, 7), ...gstByMonth(books.vouchers, books.manual, '').map((g) => g.m)])].sort().reverse(), [books])
+  const [month, setMonth] = useState(months[0])
+  const rows = useMemo(() => [...outlets, BRANCHES.find((b) => b.id === 'CK')!].filter(Boolean).map((b) => {
+    const g = gstByMonth(books.vouchers, books.manual, b.id).find((x) => x.m === month)
+    return { b, g, gst: g ? r2(g.cgst + g.sgst + g.igst) : 0 }
+  }), [books, month]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sum = (f: (r: (typeof rows)[number]) => number) => r2(rows.reduce((s, r) => s + f(r), 0))
+  const taxable = sum((r) => r.g?.taxable ?? 0), gst = sum((r) => r.gst), noGst = sum((r) => r.g?.noGst ?? 0)
+  const sel = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700'
+  const rate = config?.gstRate != null ? config.gstRate / 100 : null
 
   return (
     <>
-      <PageHeader title="Sales" subtitle="Payment modes, channels, taxes and day-close for all branches" />
+      <PageHeader title="Sales" subtitle={`Every outlet's sales and GST for ${monthName(month)}, from the books, and the POS rules in force`}
+        actions={<select aria-label="Month" className={sel} value={month} onChange={(e) => setMonth(e.target.value)}>{months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}</select>} />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
-        <Card title="Tax & billing">
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="GST on food (%)"><input type="number" className={inputCls} disabled={!edit} value={tax.gst} onChange={(e) => setTax({ ...tax, gst: +e.target.value })} /></Field>
-            <Field label="Service charge (%)"><input type="number" className={inputCls} disabled={!edit} value={tax.service} onChange={(e) => setTax({ ...tax, service: +e.target.value })} /></Field>
-            <Field label="Day close time"><input type="time" className={inputCls} disabled={!edit} value={tax.dayClose} onChange={(e) => setTax({ ...tax, dayClose: e.target.value })} /></Field>
-            <div className="flex items-end gap-2 pb-2 text-sm">
-              <Toggle checked={tax.roundOff} disabled={!edit} onChange={() => setTax({ ...tax, roundOff: !tax.roundOff })} label="Round off" /> Round off bills
-            </div>
-          </div>
-        </Card>
-
-        <Card title="Payment modes">
-          <ul className="space-y-2.5">
-            {Object.entries(modes).map(([m, on]) => (
-              <li key={m} className="flex items-center justify-between text-sm">
-                {m}
-                <Toggle checked={on} disabled={!edit} label={m} onChange={() => setModes({ ...modes, [m]: !on })} />
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card title="Sales channels">
-          <ul className="space-y-2">
-            {channels.map((c, i) => (
-              <li key={c.name} className="flex items-center gap-3 text-sm">
-                <Toggle checked={c.on} disabled={!edit} label={c.name} onChange={() => setChannels(channels.map((x, j) => j === i ? { ...x, on: !x.on } : x))} />
-                <span className="flex-1">{c.name}</span>
-                <input type="number" className={inputCls + ' !w-16 !py-1 text-right'} disabled={!edit} value={c.commission}
-                  onChange={(e) => setChannels(channels.map((x, j) => j === i ? { ...x, commission: +e.target.value } : x))} />
-                <span className="text-xs text-slate-400">% fee</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
+      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Tile label="Taxable sales" value={inr(taxable)} note="all outlets, excluding GST" />
+        <Tile label="Output GST" value={inr(gst)} note={`CGST ${inr(sum((r) => r.g?.cgst ?? 0))} · SGST ${inr(sum((r) => r.g?.sgst ?? 0))}`} />
+        <Tile label="Sales with GST" value={inr(r2(taxable + gst))} />
+        <Tile label="Sales without GST" value={inr(noGst)} note="e.g. ODC entered without GST" />
       </div>
 
-      <Card title="Sales by branch (month to date)" className="mt-4" pad={false}>
-        <Table head={['Branch', 'Gross sales', 'GST collected', 'Share', 'Food cost %']}>
-          {outlets.map((b) => (
-            <tr key={b.id}>
-              <td className="font-medium">{b.name}</td>
-              <td className="tabular-nums">{inr(b.sales)}</td>
-              <td className="tabular-nums">{inr(Math.round(b.sales * tax.gst / (100 + tax.gst)))}</td>
-              <td>
-                <div className="flex items-center gap-2">
-                  <div className="h-1.5 w-24 rounded bg-slate-100"><div className="h-1.5 rounded bg-brand-500" style={{ width: (total ? b.sales / total : 0) * 100 + '%' }} /></div>
-                  <span className="text-xs text-slate-500">{((total ? b.sales / total : 0) * 100).toFixed(1)}%</span>
-                </div>
-              </td>
-              <td className={b.foodCost > 32 ? 'text-rose-600' : ''}>{b.foodCost}%</td>
+      <Card title="By outlet" pad={false} className="mb-4" actions={<Link to="/admin/accounting/sales-entry" className="inline-flex items-center gap-1 text-xs font-medium text-[#7a2228]">Sales Entry <ExternalLink size={12} /></Link>}>
+        <Table head={['Outlet', 'Billing', 'Taxable', 'CGST 2.5%', 'SGST 2.5%', 'With GST', 'GST from Imprest Book', 'from POS', 'from ODC', 'Without GST']}>
+          {rows.map(({ b, g, gst: og }) => (
+            <tr key={b.id} data-testid="ctl-sales-row">
+              <td className="font-medium text-slate-900">{b.name}</td>
+              <td>{b.id === 'CK' ? <span className="text-slate-400">—</span> : <Badge tone="slate">{RULE_NAME[posRuleOf(config, b.id)]}</Badge>}</td>
+              <td className="tabular-nums">{g ? inr(g.taxable) : '—'}</td>
+              <td className="tabular-nums">{g ? inr(g.cgst) : '—'}</td>
+              <td className="tabular-nums">{g ? inr(g.sgst) : '—'}</td>
+              <td className="font-semibold tabular-nums">{g ? inr(r2(g.taxable + og)) : '—'}</td>
+              <td className="tabular-nums">{g?.imprest ? inr(g.imprest) : '—'}</td>
+              <td className="tabular-nums">{g?.pos ? inr(g.pos) : '—'}</td>
+              <td className="tabular-nums">{g?.odc ? inr(g.odc) : '—'}</td>
+              <td className="tabular-nums">{g?.noGst ? inr(g.noGst) : '—'}</td>
             </tr>
           ))}
-          <tr className="bg-slate-50 font-semibold"><td>Total</td><td>{inr(total)}</td><td>{inr(Math.round(total * tax.gst / (100 + tax.gst)))}</td><td /><td /></tr>
+          <tr className="bg-slate-50 font-semibold"><td>Total</td><td /><td>{inr(taxable)}</td><td>{inr(sum((r) => r.g?.cgst ?? 0))}</td><td>{inr(sum((r) => r.g?.sgst ?? 0))}</td><td>{inr(r2(taxable + gst))}</td>
+            <td>{inr(sum((r) => r.g?.imprest ?? 0))}</td><td>{inr(sum((r) => r.g?.pos ?? 0))}</td><td>{inr(sum((r) => r.g?.odc ?? 0))}</td><td>{inr(noGst)}</td></tr>
         </Table>
+      </Card>
+
+      <Card title="POS rules in force" actions={<Link to="/admin/pos/setup" className="inline-flex items-center gap-1 text-xs font-medium text-[#7a2228]">Change on POS Setup <ExternalLink size={12} /></Link>}>
+        {config ? (
+          <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div><dt className="text-xs text-slate-500">GST on bills</dt><dd className="font-medium">{config.gstMode === 'included' ? 'Included in prices' : config.gstMode === 'added' ? 'Added on top' : 'Not chosen yet (no bills)'}</dd></div>
+            <div><dt className="text-xs text-slate-500">GST rate</dt><dd className="font-medium">{rate != null ? `${rate}% (CGST ${rate / 2}% + SGST ${rate / 2}%)` : '—'}</dd></div>
+            <div><dt className="text-xs text-slate-500">Round off</dt><dd className="font-medium">{config.roundOff ? 'To the nearest rupee' : 'Off'}</dd></div>
+            <div><dt className="text-xs text-slate-500">Menu</dt><dd className="font-medium">{config.menu.length} items</dd></div>
+          </dl>
+        ) : <p className="text-sm text-slate-500">The POS has not been set up yet. Open POS Setup to choose GST, round off and the menu.</p>}
+        <p className="mt-3 text-xs text-slate-500">Parcel container charges carry 5% GST (2.5% + 2.5%); aggregator discounts go to the debit side; payment modes are cash, UPI and card (UPI and card settle through Mobikwik).</p>
       </Card>
     </>
   )
