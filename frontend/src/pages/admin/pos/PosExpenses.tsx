@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Camera, Mic, Paperclip, Printer, Save } from 'lucide-react'
 import { printSavedVoucher } from '../../../lib/cashVoucherPrint'
-import { VoiceClip } from '../../../components/VoiceRecorder'
+import VoiceRecorder, { VoiceClip, type Recording } from '../../../components/VoiceRecorder'
+import { saveOutletExpenseVoice } from '../../../data/voiceNotes'
 import { Button, Card, inputCls } from '../../../components/ui'
 import { useApp } from '../../../context/AppContext'
 import { useAuth } from '../../../context/AuthContext'
@@ -31,22 +32,26 @@ export default function PosExpenses({ branch }: { branch: string }) {
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
   const [paidTo, setPaidTo] = useState('')
+  const [rec, setRec] = useState<Recording | null>(null)
   const [printIt, setPrintIt] = useState(true)
   const [photo, setPhoto] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [formKey, setFormKey] = useState(0) // resets the file input after saving
 
-  const clear = () => { setLedger(''); setAmount(''); setNote(''); setPaidTo(''); setPhoto(null); setFormKey((k) => k + 1) }
+  const clear = () => { setLedger(''); setAmount(''); setNote(''); setPaidTo(''); setRec(null); setPhoto(null); setFormKey((k) => k + 1) }
   const amt = Number(amount)
 
   const saveExpense = async () => {
     setMsg(null); setBusy(true)
     try {
+      if (!rec) throw new Error('Record a voice message first: say what was bought, for how much, and why.')
       const receipt = photo ? await keepFile(photo, 1024 * 1024) : undefined
-      const id = savePettyExpense({ branch, date: today, ledger, amount: amt, note, receipt, paidTo, by, from: 'POS' })
+      const voice = await keepFile(rec.file, 1024 * 1024)
+      const id = savePettyExpense({ branch, date: today, ledger, amount: amt, note, receipt, voice, paidTo, by, from: 'POS' })
+      await saveOutletExpenseVoice({ branch, date: today, ledger, amount: amt, note, by, audio: voice, seconds: rec.seconds, voucherId: id })
       if (printIt) printSavedVoucher(id, branchName(branch))
-      setMsg({ ok: true, text: `Saved: ${inr(amt)} for ${ledger.trim()} at ${branchName(branch)}, paid from the counter cash. It is in the books now.` })
+      setMsg({ ok: true, text: `Saved: ${inr(amt)} for ${ledger.trim()} at ${branchName(branch)}, paid from the counter cash. It is in the books now, and the voice message is in the Central Kitchen’s Misk.` })
       clear()
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }) }
     setBusy(false)
@@ -72,6 +77,7 @@ export default function PosExpenses({ branch }: { branch: string }) {
           <label className="block text-xs font-medium text-slate-600">Note {canSpend ? '(optional)' : ''}
             <input aria-label="Expense note" className={inputCls + ' mt-1'} placeholder="e.g. 2 cans of drinking water, paid to Ravi" value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
+          {canSpend && <VoiceRecorder value={rec} onChange={setRec} label="Voice message (required): what was bought, for how much, and why" optional={false} />}
           {canSpend && (
             <label className="block text-xs font-medium text-slate-600">Paid to Mr./Mrs. (name on the voucher)
               <input aria-label="Paid to" className={inputCls + ' mt-1'} placeholder="e.g. Sudha Traders" value={paidTo} onChange={(e) => setPaidTo(e.target.value)} />
@@ -86,11 +92,11 @@ export default function PosExpenses({ branch }: { branch: string }) {
           )}
           {msg && <p role="status" className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>{msg.text}</p>}
           <div className="flex flex-wrap gap-2">
-            {canSpend && <Button icon={Save} disabled={busy || !ledger.trim() || !(amt > 0)} onClick={() => void saveExpense()}>Save expense</Button>}
+            {canSpend && <Button icon={Save} disabled={busy || !ledger.trim() || !(amt > 0) || !rec} onClick={() => void saveExpense()}>Save expense</Button>}
             <Link to="/admin/misk" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><Mic size={15} className="text-[#7a2228]" /> Send a voice message (Misk)</Link>
           </div>
           <p className="text-xs text-slate-500">
-            <b>Save expense</b> puts it in the books now: Dr {ledger.trim() || 'the expense'}, Cr {branchName(branch)} - Imprest (counter cash).
+            A voice message is required. <b>Save expense</b> puts it in the books now and sends the voice message to the Central Kitchen’s Misk: Dr {ledger.trim() || 'the expense'}, Cr {branchName(branch)} - Imprest (counter cash).
             {' '}Don’t know the amount or the head? Send a voice message from <b>Misk</b> and the Central Kitchen enters it.
           </p>
         </div>

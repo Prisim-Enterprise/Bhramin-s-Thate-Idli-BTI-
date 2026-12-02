@@ -67,14 +67,14 @@ import Integrations from './pages/control/Integrations'
 import ActivityLog from './pages/control/ActivityLog'
 import DataFlow from './pages/control/DataFlow'
 
-function Guard({ module, children }: { module: ModuleId; children: ReactNode }) {
+function Guard({ module, anyOf, children }: { module: ModuleId; anyOf?: ModuleId[]; children: ReactNode }) {
   const { can } = useApp()
-  if (!can(module)) return <NoAccess module={MODULES.find((m) => m.id === module)?.name ?? module} />
+  if (!(anyOf ?? [module]).some((m) => can(m))) return <NoAccess module={MODULES.find((m) => m.id === module)?.name ?? module} />
   return <>{children}</>
 }
 
 // central: company-wide pages, for Central Kitchen logins only.
-type R = { path: string; module: ModuleId; el: ReactNode; central?: boolean }
+type R = { path: string; module: ModuleId; anyOf?: ModuleId[]; el: ReactNode; central?: boolean }
 
 // Re-mount the entry screen when moving between saved entries.
 function DayEntryKeyed() {
@@ -124,7 +124,7 @@ const adminRoutes: R[] = [
   { path: 'online-orders', module: 'sales', el: <OnlineOrders /> },
   { path: 'store-actions', module: 'sales', el: <StoreActions /> },
   { path: 'petty-expenses', module: 'expenses', el: <PettyExpenses /> },
-  { path: 'misk', module: 'expenses', el: <Misk /> },
+  { path: 'misk', module: 'expenses', anyOf: ['expenses', 'sales'], el: <Misk /> },
   { path: 'menu', module: 'sales', el: <MenuPage /> },
   { path: 'inventory/items', module: 'dashboard', el: <InventoryItems /> },
   { path: 'inventory/stock', module: 'dashboard', el: <StockSummary /> },
@@ -196,7 +196,7 @@ function Portal({ portal, routes }: { portal: 'admin' | 'control'; routes: R[] }
             // An accounting-only login is sent back to Accounting from any other page.
             portal === 'admin' && accountingOnly(role) && !(r.path === 'accounting' || r.path.startsWith('accounting/')) ? <Navigate to={ACCOUNTING_HOME} replace /> :
             r.central && outlet ? <NoAccess module="this page (Central Kitchen only)" /> :
-            <Guard module={r.module}>
+            <Guard module={r.module} anyOf={r.anyOf}>
               {portal === 'admin' && hubFor(r.path) && <BackLink hub={hubFor(r.path)!} />}
               {r.el}
             </Guard>

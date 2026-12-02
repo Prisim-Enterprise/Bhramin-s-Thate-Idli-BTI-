@@ -12,8 +12,8 @@ import { imprestLedger } from '../../../data/books'
 import { monthName, useReportData } from '../../../data/analytics'
 import { printSavedVoucher } from '../../../lib/cashVoucherPrint'
 import { pettyLedgers, pettyLines, savePettyExpense } from '../../../data/petty'
-import { deleteVoiceNote, markVoiceNote, reopenVoiceNote, useVoiceNotes, type VoiceNote } from '../../../data/voiceNotes'
-import { VoiceClip } from '../../../components/VoiceRecorder'
+import { deleteVoiceNote, markVoiceNote, reopenVoiceNote, useVoiceNotes, type VoiceNote, saveOutletExpenseVoice } from '../../../data/voiceNotes'
+import VoiceRecorder, { VoiceClip, type Recording } from '../../../components/VoiceRecorder'
 import { API_ON, listLogins, type Login } from '../../../lib/api'
 import { OpsHeader } from './shared'
 
@@ -29,10 +29,12 @@ export function AddPetty({ ledgers, myBranch, onClose, onSaved, from }: { ledger
   const [note, setNote] = useState(from?.note ?? '')
   const [paidTo, setPaidTo] = useState('')
   const [printIt, setPrintIt] = useState(true)
+  const [rec, setRec] = useState<Recording | null>(null)
+  const needVoice = !!myBranch && !from // an outlet's own expense comes with a voice message
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const valid = ledger.trim() && Number(amount) > 0 && date
+  const valid = ledger.trim() && Number(amount) > 0 && date && (!needVoice || rec)
 
   const save = async () => {
     if (!valid) return
@@ -41,7 +43,9 @@ export function AddPetty({ ledgers, myBranch, onClose, onSaved, from }: { ledger
     try {
       let receipt: ReceiptFile | undefined
       if (file) receipt = await keepFile(file)
-      const id = savePettyExpense({ branch, date, ledger, amount: Number(amount), note, receipt, voice: from?.audio, paidTo, by: auth.email ?? 'Demo user', from: 'Petty Expenses' })
+      const voice = rec ? await keepFile(rec.file, 1024 * 1024) : from?.audio
+      const id = savePettyExpense({ branch, date, ledger, amount: Number(amount), note, receipt, voice, paidTo, by: auth.email ?? 'Demo user', from: 'Petty Expenses' })
+      if (rec && voice) await saveOutletExpenseVoice({ branch, date, ledger, amount: Number(amount), note, by: auth.email ?? 'Demo user', audio: voice, seconds: rec.seconds, voucherId: id })
       if (printIt) printSavedVoucher(id, branchName(branch))
       onSaved(`Saved ${inr(Number(amount))} for ${ledger.trim()} at ${branchName(branch)}.`, id)
     } catch (e) {
@@ -71,6 +75,7 @@ export function AddPetty({ ledgers, myBranch, onClose, onSaved, from }: { ledger
           <label className="text-xs font-medium text-slate-600">Amount (₹)<input type="number" min="0" step="0.01" className={inputCls + ' mt-1 text-right'} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
           <label className="text-xs font-medium text-slate-600">Bill / receipt (optional)<input type="file" accept="image/*,application/pdf" className="mt-1 block w-full text-xs" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
           <label className="text-xs font-medium text-slate-600 sm:col-span-2">Note (optional)<input className={inputCls + ' mt-1'} value={note} placeholder="e.g. auto to market for vegetables" onChange={(e) => setNote(e.target.value)} /></label>
+          {needVoice && <div className="sm:col-span-2"><VoiceRecorder value={rec} onChange={setRec} label="Voice message (required): what was bought, for how much, and why" optional={false} /></div>}
           <label className="text-xs font-medium text-slate-600 sm:col-span-2">Paid to Mr./Mrs. (name on the voucher)<input aria-label="Paid to" className={inputCls + ' mt-1'} value={paidTo} placeholder="e.g. Sudha Traders" onChange={(e) => setPaidTo(e.target.value)} /></label>
           <div className="sm:col-span-2"><label className="inline-flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" aria-label="Print the voucher" checked={printIt} onChange={(e) => setPrintIt(e.target.checked)} /> Print the Cash Payment Voucher</label></div>
           <p className="text-xs text-slate-500 sm:col-span-2">Saved as a Journal in Account Books: <b>Dr {ledger.trim() || 'expense'}</b>, <b>Cr {imprestLedger(branch)}</b>.</p>
@@ -254,8 +259,8 @@ export function VoiceMessages({ notes, show, setShow, canMake, canEdit, canDelet
               <td className="whitespace-nowrap text-slate-500">{fmtDateTime(v.at)}</td>
               <td>{nameOf(v.by)}</td>
               <td><VoiceClip file={v.audio} seconds={v.seconds} /></td>
-              <td className="min-w-[12rem] max-w-[20rem] whitespace-normal break-words text-slate-600">{v.note}{v.amount ? <span className="block font-semibold tabular-nums text-slate-800">{inr(v.amount)}</span> : ''}</td>
-              <td>{v.status === 'done' ? <Badge tone="green">Entered</Badge> : <Badge tone="amber">Waiting</Badge>}{v.doneBy && <span className="block text-xs text-slate-400">{nameOf(v.doneBy)}</span>}</td>
+              <td className="min-w-[12rem] max-w-[20rem] whitespace-normal break-words text-slate-600">{v.ledger && <span className="block font-medium text-slate-800">{v.ledger}</span>}{v.note}{v.amount ? <span className="block font-semibold tabular-nums text-slate-800">{inr(v.amount)}</span> : ''}</td>
+              <td>{v.status === 'done' ? <Badge tone="green">{v.ledger ? 'Entered at outlet' : 'Entered'}</Badge> : <Badge tone="amber">Waiting</Badge>}{v.doneBy && <span className="block text-xs text-slate-400">{nameOf(v.doneBy)}</span>}</td>
               <td className="whitespace-nowrap text-right">
                 {v.status === 'new' && canMake && <Button size="sm" onClick={() => onMake(v)}>Make expense</Button>}
                 {v.status === 'new' && canEdit && <button className="ml-2 text-xs font-medium text-slate-500 hover:text-slate-800" onClick={() => markVoiceNote(v.id, by)}>Mark done</button>}
@@ -264,7 +269,7 @@ export function VoiceMessages({ notes, show, setShow, canMake, canEdit, canDelet
               </td>
             </tr>
           ))}
-          {!list.length && <tr><td colSpan={7} className="!py-6 text-center text-slate-500">{show === 'new' ? 'No voice messages waiting.' : 'No voice messages.'} Outlets send them from POS Billing → Expenses &amp; voice.</td></tr>}
+          {!list.length && <tr><td colSpan={7} className="!py-6 text-center text-slate-500">{show === 'new' ? 'No voice messages waiting.' : 'No voice messages.'} Outlets send them from Misk, or with an expense at POS → Expenses.</td></tr>}
         </Table>
       </Card>
     </section>

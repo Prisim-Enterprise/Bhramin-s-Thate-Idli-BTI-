@@ -81,7 +81,7 @@ function MiskInbox() {
   const voices = useVoiceNotes()
   const ledgers = useMemo(() => pettyLedgers(R.d), [R.d])
   const [branch, setBranch] = useState('')
-  const [show, setShow] = useState<'new' | 'done' | 'all'>('new')
+  const [show, setShow] = useState<'new' | 'done' | 'all'>('all')
   const [making, setMaking] = useState<VoiceNote | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const outlets = BRANCHES.filter((b) => b.id !== 'CK')
@@ -94,7 +94,7 @@ function MiskInbox() {
           <option value="">All outlets</option>{outlets.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
       </OpsHeader>
-      <p className="-mt-2 mb-4 text-sm text-slate-500">Outlets record these in Misk to say what money was spent. Listen, then <b>Make expense</b> to post it to the books, or <b>Mark done</b>.</p>
+      <p className="-mt-2 mb-4 text-sm text-slate-500">Every voice message from every outlet comes here: the ones sent from Misk, and the ones recorded with an expense at the outlet (already in the books, marked <b>Entered at outlet</b>). For a waiting one, listen, then <b>Make expense</b> or <b>Mark done</b>.</p>
       {notice && <p className="mb-4 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800"><CheckCircle2 size={16} />{notice}</p>}
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <Tile label="Waiting" value={String(waiting(branch || undefined))} note="not yet entered" tone={waiting(branch || undefined) ? 'amber' : 'green'} />
