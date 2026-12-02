@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2, Printer } from 'lucide-react'
 import { ReportHeader, Tile, downloadCsv, money } from '../../../components/report'
 import { Badge, Button, Card, inputCls } from '../../../components/ui'
 import { useApp } from '../../../context/AppContext'
@@ -9,6 +9,7 @@ import { niceDate } from '../../../data/entries'
 import { BRANCHES, branchName, inr } from '../../../data/mock'
 import { deleteManualVoucher, useCustomLedgers, useManualVouchers } from '../../../data/ledgerStore'
 import { HEADS } from '../../../data/mis'
+import { printSavedVoucher } from '../../../lib/cashVoucherPrint'
 import { PAY_HEADS, cashRegister, receiptFrom, saveCashLine } from '../../../data/ckCash'
 
 // Central Kitchen Cash Book: the head-office cash register, line by line, in the same columns as the paper register.
@@ -55,15 +56,17 @@ export default function CkCashBook() {
 
   // The entry row.
   const [kind, setKind] = useState<'payment' | 'receipt'>('payment')
-  const [f, setF] = useState({ date: today(), particulars: '', amount: '', branch: 'CK', head: '', remark: '' })
+  const [f, setF] = useState({ date: today(), particulars: '', amount: '', branch: 'CK', head: '', remark: '', paidTo: '' })
+  const [printIt, setPrintIt] = useState(true)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const banks = ledgers.filter((l) => l.group === 'bank' || l.group === 'bankOD').map((l) => l.name)
   const heads = kind === 'payment' ? [...new Set([...PAY_HEADS, ...ledgers.filter((l) => l.group === 'indirectExp' || l.group === 'directExp').map((l) => l.name)])] : receiptFrom(banks, BRANCHES.filter((b) => b.id !== 'CK'))
   const save = () => {
     try {
-      saveCashLine({ date: f.date, kind, particulars: f.particulars, amount: Number(f.amount), branch: f.branch, head: f.head, remark: f.remark, by })
+      const id = saveCashLine({ date: f.date, kind, particulars: f.particulars, amount: Number(f.amount), branch: f.branch, head: f.head, remark: f.remark, paidTo: f.paidTo, by })
+      if (kind === 'payment' && printIt) printSavedVoucher(id, branchName(f.branch))
       setMsg({ ok: true, text: `Saved: ${kind === 'payment' ? 'paid' : 'received'} ${inr(Number(f.amount))} · ${f.particulars} · ${branchName(f.branch)}. It is in the Cash Book and the books.` })
-      setF({ ...f, particulars: '', amount: '', head: '', remark: '' })
+      setF({ ...f, particulars: '', amount: '', head: '', remark: '', paidTo: '' })
       if (f.date.slice(0, 7) !== month) setMonth(f.date.slice(0, 7))
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }) }
   }
@@ -99,9 +102,11 @@ export default function CkCashBook() {
               <input aria-label="Head" list="ck-cash-heads" className={inputCls + ' mt-1'} placeholder={kind === 'payment' ? 'e.g. Rent - Outlet' : 'e.g. bank account'} value={f.head} onChange={(e) => setF({ ...f, head: e.target.value })} />
               <datalist id="ck-cash-heads">{heads.map((h) => <option key={h} value={h} />)}</datalist></label>
             <label className="text-xs font-medium text-slate-600">Remark<input aria-label="Remark" className={inputCls + ' mt-1'} value={f.remark} onChange={(e) => setF({ ...f, remark: e.target.value })} /></label>
+            {kind === 'payment' && <label className="text-xs font-medium text-slate-600 sm:col-span-2">Paid to Mr./Mrs. (name on the voucher)<input aria-label="Paid to" className={inputCls + ' mt-1'} placeholder="e.g. Sudha Traders" value={f.paidTo} onChange={(e) => setF({ ...f, paidTo: e.target.value })} /></label>}
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <Button icon={Plus} onClick={save}>Save line</Button>
+            {kind === 'payment' && <label className="inline-flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" aria-label="Print the voucher" checked={printIt} onChange={(e) => setPrintIt(e.target.checked)} /> Print the Cash Payment Voucher</label>}
             {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-emerald-700' : 'text-rose-700'}`}>{msg.text}</p>}
           </div>
           <p className="mt-2 text-xs text-slate-500">Payment: <b>Dr {f.head.trim() || 'the head'}, Cr Cash</b>, booked to the outlet chosen, so it shows in that outlet’s expenses and MIS. Receipt: <b>Dr Cash, Cr {f.head.trim() || 'where it came from'}</b>.</p>
@@ -148,7 +153,7 @@ export default function CkCashBook() {
                   <td className="whitespace-nowrap">{branchName(l.branch)}</td>
                   <td>{l.head}{l.kind && l.payment ? <span className="block text-xs text-slate-400">{HEADS[l.kind].label} · {HEADS[l.kind].section === 'fixed' ? 'fixed' : 'variable'}</span> : ''}</td>
                   <td className="text-slate-500">{l.remark}</td>
-                  <td>{l.own && can('accounts', 'delete') && <button aria-label="Delete line" className="text-slate-400 hover:text-rose-600" onClick={() => { if (confirm(`Delete “${l.particulars}” (${inr(l.payment || l.receipt)})?`)) deleteManualVoucher(l.id) }}><Trash2 size={15} /></button>}</td>
+                  <td className="whitespace-nowrap">{l.payment > 0 && <button aria-label="Print voucher" title="Print Cash Payment Voucher" className="mr-2 text-slate-400 hover:text-[#7a2228]" onClick={() => printSavedVoucher(l.id, branchName(l.branch))}><Printer size={15} /></button>}{l.own && can('accounts', 'delete') && <button aria-label="Delete line" className="text-slate-400 hover:text-rose-600" onClick={() => { if (confirm(`Delete “${l.particulars}” (${inr(l.payment || l.receipt)})?`)) deleteManualVoucher(l.id) }}><Trash2 size={15} /></button>}</td>
                 </tr>
               ))}
               {!lines.length && <tr><td colSpan={9} className="!py-6 text-center text-slate-500">No cash lines in {monthName(month)}{outlet ? ` for ${branchName(outlet)}` : ''}.</td></tr>}

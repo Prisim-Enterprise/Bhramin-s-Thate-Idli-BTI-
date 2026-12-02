@@ -21,6 +21,7 @@ export type PettyLine = {
   voucherId?: string
   receipt?: ReceiptFile
   voice?: ReceiptFile
+  paidTo?: string
 }
 
 export function pettyLines(d: Data, s: Scope = {}): PettyLine[] {
@@ -42,7 +43,7 @@ export function pettyLines(d: Data, s: Scope = {}): PettyLine[] {
     debitLines(m, imprestLedger).forEach((l, i) => {
       if (reportOf(groupOf(l.ledger, d.custom)) !== 'expense' || !l.dr) return
       out.push({ key: `${m.id}:${i}`, date: m.date, branch: m.branch, ledger: l.ledger, amount: l.dr, note: m.narration ?? '',
-        by: m.addedBy, at: m.addedAt, from: 'Petty journal', voucherId: m.id, receipt: m.receipt, voice: m.voice })
+        by: m.addedBy, at: m.addedAt, from: 'Petty journal', voucherId: m.id, receipt: m.receipt, voice: m.voice, paidTo: m.paidTo })
     })
   }
   return out.sort((a, b) => b.date.localeCompare(a.date) || (b.at ?? '').localeCompare(a.at ?? ''))
@@ -64,7 +65,7 @@ export function pettyLedgers(d: Data): string[] {
  * It is posted straight to the books: Journal, Dr <expense ledger>, Cr <Outlet> - Imprest.
  * Returns the voucher id, or throws with a plain message.
  */
-export function savePettyExpense(x: { branch: string; date: string; ledger: string; amount: number; note?: string; receipt?: ReceiptFile; voice?: ReceiptFile; by: string; from: 'POS' | 'Petty Expenses' }): string {
+export function savePettyExpense(x: { branch: string; date: string; ledger: string; amount: number; note?: string; receipt?: ReceiptFile; voice?: ReceiptFile; paidTo?: string; by: string; from: 'POS' | 'Petty Expenses' }): string {
   const ledger = x.ledger.trim()
   if (!ledger) throw new Error('Choose what the money was spent on.')
   if (!(x.amount > 0)) throw new Error('Enter the amount spent.')
@@ -73,7 +74,7 @@ export function savePettyExpense(x: { branch: string; date: string; ledger: stri
     id, type: 'Journal', date: x.date, branch: x.branch, amount: Math.round(x.amount * 100) / 100,
     drLedger: ledger, crLedger: imprestLedger(x.branch),
     narration: (x.note?.trim() || `Petty expense: ${ledger}`) + (x.from === 'POS' ? ' (entered at the POS)' : ''),
-    receipt: x.receipt, voice: x.voice, addedBy: x.by, addedAt: new Date().toISOString(),
+    receipt: x.receipt, voice: x.voice, paidTo: x.paidTo?.trim() || undefined, addedBy: x.by, addedAt: new Date().toISOString(),
   })
   if (!ok) throw new Error('Could not save. Check your connection and try again.')
   return id

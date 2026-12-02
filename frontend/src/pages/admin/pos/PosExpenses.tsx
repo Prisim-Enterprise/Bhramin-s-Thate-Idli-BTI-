@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Camera, Mic, Paperclip, Save } from 'lucide-react'
+import { Camera, Mic, Paperclip, Printer, Save } from 'lucide-react'
+import { printSavedVoucher } from '../../../lib/cashVoucherPrint'
 import { VoiceClip } from '../../../components/VoiceRecorder'
 import { Button, Card, inputCls } from '../../../components/ui'
 import { useApp } from '../../../context/AppContext'
@@ -29,19 +30,22 @@ export default function PosExpenses({ branch }: { branch: string }) {
   const [ledger, setLedger] = useState('')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
+  const [paidTo, setPaidTo] = useState('')
+  const [printIt, setPrintIt] = useState(true)
   const [photo, setPhoto] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [formKey, setFormKey] = useState(0) // resets the file input after saving
 
-  const clear = () => { setLedger(''); setAmount(''); setNote(''); setPhoto(null); setFormKey((k) => k + 1) }
+  const clear = () => { setLedger(''); setAmount(''); setNote(''); setPaidTo(''); setPhoto(null); setFormKey((k) => k + 1) }
   const amt = Number(amount)
 
   const saveExpense = async () => {
     setMsg(null); setBusy(true)
     try {
       const receipt = photo ? await keepFile(photo, 1024 * 1024) : undefined
-      savePettyExpense({ branch, date: today, ledger, amount: amt, note, receipt, by, from: 'POS' })
+      const id = savePettyExpense({ branch, date: today, ledger, amount: amt, note, receipt, paidTo, by, from: 'POS' })
+      if (printIt) printSavedVoucher(id, branchName(branch))
       setMsg({ ok: true, text: `Saved: ${inr(amt)} for ${ledger.trim()} at ${branchName(branch)}, paid from the counter cash. It is in the books now.` })
       clear()
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }) }
@@ -69,6 +73,12 @@ export default function PosExpenses({ branch }: { branch: string }) {
             <input aria-label="Expense note" className={inputCls + ' mt-1'} placeholder="e.g. 2 cans of drinking water, paid to Ravi" value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           {canSpend && (
+            <label className="block text-xs font-medium text-slate-600">Paid to Mr./Mrs. (name on the voucher)
+              <input aria-label="Paid to" className={inputCls + ' mt-1'} placeholder="e.g. Sudha Traders" value={paidTo} onChange={(e) => setPaidTo(e.target.value)} />
+            </label>
+          )}
+          {canSpend && <label className="inline-flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" aria-label="Print the voucher" checked={printIt} onChange={(e) => setPrintIt(e.target.checked)} /> Print the Cash Payment Voucher</label>}
+          {canSpend && (
             <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600 hover:border-slate-400">
               <Camera size={16} className="text-slate-500" /> {photo ? photo.name : 'Photo of the bill (optional)'}
               <input aria-label="Bill photo" type="file" accept="image/*,application/pdf" capture="environment" className="hidden" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
@@ -94,6 +104,7 @@ export default function PosExpenses({ branch }: { branch: string }) {
                 <li key={l.key} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
                   <span className="min-w-0 flex-1"><span className="font-medium text-slate-800">{l.ledger}</span><span className="block truncate text-xs text-slate-500">{time(l.at)} · {l.note}</span></span>
                   {l.voice && <VoiceClip file={l.voice} />}
+                  {l.voucherId && <button aria-label="Print voucher" title="Print Cash Payment Voucher" className="text-slate-400 hover:text-[#7a2228]" onClick={() => printSavedVoucher(l.voucherId!, branchName(l.branch))}><Printer size={15} /></button>}
                   {l.receipt && <button aria-label="View bill" className="text-[#7a2228]" onClick={() => openReceipt(l.receipt!)}><Paperclip size={15} /></button>}
                   <span className="w-20 text-right font-semibold tabular-nums">{inr(l.amount)}</span>
                 </li>

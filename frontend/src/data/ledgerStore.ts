@@ -106,6 +106,7 @@ export type ManualVoucher = {
   narration: string
   receipt?: ReceiptFile
   voice?: ReceiptFile // a voice note recorded with the expense (at the POS or on Petty Expenses)
+  paidTo?: string // cash payments: the person or shop the cash was handed to (printed on the Cash Payment Voucher)
   cashReg?: { particulars: string; remark?: string } // entered in the Central Kitchen Cash Book register
   addedBy: string
   addedAt: string

@@ -29,7 +29,7 @@ export type CashRegLine = {
 const r2 = (n: number) => Math.round(n * 100) / 100
 const isCash = (l: string) => ledgerKey(l) === ledgerKey(CASH_LEDGER)
 
-export function saveCashLine(x: { date: string; kind: 'payment' | 'receipt'; particulars: string; amount: number; branch: string; head: string; remark?: string; by: string }): string {
+export function saveCashLine(x: { date: string; kind: 'payment' | 'receipt'; particulars: string; amount: number; branch: string; head: string; remark?: string; paidTo?: string; by: string }): string {
   const head = x.head.trim(), particulars = x.particulars.trim()
   if (!particulars) throw new Error('Enter the particulars.')
   if (!(x.amount > 0)) throw new Error('Enter the amount.')
@@ -47,6 +47,7 @@ export function saveCashLine(x: { date: string; kind: 'payment' | 'receipt'; par
     lines: pay ? [{ ledger: head, dr: amount, cr: 0 }, { ledger: CASH_LEDGER, dr: 0, cr: amount }] : [{ ledger: CASH_LEDGER, dr: amount, cr: 0 }, { ledger: head, dr: 0, cr: amount }],
     drLedger: pay ? head : CASH_LEDGER, crLedger: pay ? CASH_LEDGER : head,
     narration: `${particulars}${x.remark?.trim() ? ` · ${x.remark.trim()}` : ''} (Central Kitchen cash, ${branchName(x.branch)})`,
+    paidTo: pay ? x.paidTo?.trim() || undefined : undefined,
     cashReg: { particulars, remark: x.remark?.trim() || undefined },
     addedBy: x.by, addedAt: now,
   })

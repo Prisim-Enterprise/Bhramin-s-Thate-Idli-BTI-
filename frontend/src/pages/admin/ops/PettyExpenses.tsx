@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, Mic, Paperclip, Plus, RotateCcw, Trash2, Wallet, X } from 'lucide-react'
+import { CheckCircle2, Mic, Paperclip, Plus, RotateCcw, Trash2, Wallet, X, Printer } from 'lucide-react'
 import { Badge, Button, Card, Table, inputCls } from '../../../components/ui'
 import { ScopePicker, Tile, downloadCsv, money } from '../../../components/report'
 import { useApp } from '../../../context/AppContext'
@@ -10,6 +10,7 @@ import { fmtDateTime, niceDate } from '../../../data/entries'
 import { deleteManualVoucher, keepFile, openReceipt, type ReceiptFile } from '../../../data/ledgerStore'
 import { imprestLedger } from '../../../data/books'
 import { monthName, useReportData } from '../../../data/analytics'
+import { printSavedVoucher } from '../../../lib/cashVoucherPrint'
 import { pettyLedgers, pettyLines, savePettyExpense } from '../../../data/petty'
 import { deleteVoiceNote, markVoiceNote, reopenVoiceNote, useVoiceNotes, type VoiceNote } from '../../../data/voiceNotes'
 import { VoiceClip } from '../../../components/VoiceRecorder'
@@ -26,6 +27,8 @@ export function AddPetty({ ledgers, myBranch, onClose, onSaved, from }: { ledger
   const [ledger, setLedger] = useState('')
   const [amount, setAmount] = useState(from?.amount ? String(from.amount) : '')
   const [note, setNote] = useState(from?.note ?? '')
+  const [paidTo, setPaidTo] = useState('')
+  const [printIt, setPrintIt] = useState(true)
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -38,7 +41,8 @@ export function AddPetty({ ledgers, myBranch, onClose, onSaved, from }: { ledger
     try {
       let receipt: ReceiptFile | undefined
       if (file) receipt = await keepFile(file)
-      const id = savePettyExpense({ branch, date, ledger, amount: Number(amount), note, receipt, voice: from?.audio, by: auth.email ?? 'Demo user', from: 'Petty Expenses' })
+      const id = savePettyExpense({ branch, date, ledger, amount: Number(amount), note, receipt, voice: from?.audio, paidTo, by: auth.email ?? 'Demo user', from: 'Petty Expenses' })
+      if (printIt) printSavedVoucher(id, branchName(branch))
       onSaved(`Saved ${inr(Number(amount))} for ${ledger.trim()} at ${branchName(branch)}.`, id)
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
@@ -67,6 +71,8 @@ export function AddPetty({ ledgers, myBranch, onClose, onSaved, from }: { ledger
           <label className="text-xs font-medium text-slate-600">Amount (₹)<input type="number" min="0" step="0.01" className={inputCls + ' mt-1 text-right'} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
           <label className="text-xs font-medium text-slate-600">Bill / receipt (optional)<input type="file" accept="image/*,application/pdf" className="mt-1 block w-full text-xs" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
           <label className="text-xs font-medium text-slate-600 sm:col-span-2">Note (optional)<input className={inputCls + ' mt-1'} value={note} placeholder="e.g. auto to market for vegetables" onChange={(e) => setNote(e.target.value)} /></label>
+          <label className="text-xs font-medium text-slate-600 sm:col-span-2">Paid to Mr./Mrs. (name on the voucher)<input aria-label="Paid to" className={inputCls + ' mt-1'} value={paidTo} placeholder="e.g. Sudha Traders" onChange={(e) => setPaidTo(e.target.value)} /></label>
+          <div className="sm:col-span-2"><label className="inline-flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" aria-label="Print the voucher" checked={printIt} onChange={(e) => setPrintIt(e.target.checked)} /> Print the Cash Payment Voucher</label></div>
           <p className="text-xs text-slate-500 sm:col-span-2">Saved as a Journal in Account Books: <b>Dr {ledger.trim() || 'expense'}</b>, <b>Cr {imprestLedger(branch)}</b>.</p>
           {err && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 sm:col-span-2">{err}</p>}
         </div>
@@ -208,6 +214,7 @@ export default function PettyExpenses() {
               <td className="whitespace-nowrap text-right">
                 {l.voice && <span className="mr-2 inline-block align-middle"><VoiceClip file={l.voice} /></span>}
                 {l.receipt && (l.receipt.key || l.receipt.dataUrl) && <button aria-label="View receipt" className="mr-2 text-[#7a2228]" onClick={() => openReceipt(l.receipt!)}><Paperclip size={15} /></button>}
+                {l.voucherId && <button aria-label="Print voucher" title="Print Cash Payment Voucher" className="mr-2 text-slate-400 hover:text-[#7a2228]" onClick={() => printSavedVoucher(l.voucherId!, branchName(l.branch))}><Printer size={15} /></button>}
                 {l.voucherId && (can('accounts', 'delete') || (l.by === auth.email && can('expenses', 'edit'))) && (
                   <button aria-label="Delete entry" className="text-slate-400 hover:text-rose-600" onClick={() => { if (confirm(`Delete ${inr(l.amount)} for ${l.ledger}?`)) deleteManualVoucher(l.voucherId!) }}><Trash2 size={15} /></button>
                 )}
