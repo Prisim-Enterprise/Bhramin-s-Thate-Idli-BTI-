@@ -30,7 +30,7 @@ export const useVoiceNotes = store.use
 export const voiceNotesNow = () => store.get()
 
 export function addVoiceNote(v: Omit<VoiceNote, 'id' | 'status'>): VoiceNote {
-  const n: VoiceNote = { ...v, id: `voice-${v.branch}-${Date.now().toString(36)}`, status: 'new' }
+  const n: VoiceNote = { ...v, id: `voice-${v.branch}-${Date.now().toString(36) + Math.random().toString(36).slice(2, 6)}`, status: 'new' }
   if (!store.set([n, ...store.get()])) throw new Error('Could not save the voice message. Check your connection and try again.')
   return n
 }

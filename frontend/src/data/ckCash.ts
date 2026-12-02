@@ -41,7 +41,7 @@ export function saveCashLine(x: { date: string; kind: 'payment' | 'receipt'; par
   if (!customLedgersNow().some((l) => ledgerKey(l.name) === ledgerKey(head))) addLedger({ name: head, group: groupOf(head, customLedgersNow()), opening: 0, addedBy: x.by, addedAt: now })
   const pay = x.kind === 'payment'
   const fromBank = !pay && /bank|o\/d/i.test(head)
-  const id = `ckcash-${x.date}-${Date.now().toString(36)}`
+  const id = `ckcash-${x.date}-${Date.now().toString(36) + Math.random().toString(36).slice(2, 6)}`
   const ok = addManualVoucher({
     id, type: pay ? 'Payment' : fromBank ? 'Contra' : 'Receipt', date: x.date, branch: x.branch, amount,
     lines: pay ? [{ ledger: head, dr: amount, cr: 0 }, { ledger: CASH_LEDGER, dr: 0, cr: amount }] : [{ ledger: CASH_LEDGER, dr: amount, cr: 0 }, { ledger: head, dr: 0, cr: amount }],

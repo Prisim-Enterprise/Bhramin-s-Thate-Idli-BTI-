@@ -68,7 +68,7 @@ export function savePettyExpense(x: { branch: string; date: string; ledger: stri
   const ledger = x.ledger.trim()
   if (!ledger) throw new Error('Choose what the money was spent on.')
   if (!(x.amount > 0)) throw new Error('Enter the amount spent.')
-  const id = 'petty-' + x.branch + '-' + Date.now().toString(36)
+  const id = 'petty-' + x.branch + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
   const ok = addManualVoucher({
     id, type: 'Journal', date: x.date, branch: x.branch, amount: Math.round(x.amount * 100) / 100,
     drLedger: ledger, crLedger: imprestLedger(x.branch),

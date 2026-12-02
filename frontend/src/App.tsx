@@ -42,7 +42,6 @@ import Documents from './pages/admin/Documents'
 import PartnerPayouts from './pages/admin/reports/PartnerPayouts'
 import ContainerCharges from './pages/admin/reports/ContainerCharges'
 import OdcEntries from './pages/admin/OdcEntries'
-import PosBooks from './pages/admin/reports/PosBooks'
 import CkCashBook from './pages/admin/reports/CkCashBook'
 import SalesEntry from './pages/admin/reports/SalesEntry'
 import AggregatorRecon from './pages/admin/aggregator/AggregatorRecon'
@@ -109,7 +108,7 @@ const adminRoutes: R[] = [
   { path: 'accounting/documents', module: 'accounts', el: <Documents /> },
   { path: 'accounting/containers', module: 'accounts', el: <ContainerCharges /> },
   { path: 'accounting/odc', module: 'accounts', el: <OdcEntries /> },
-  { path: 'accounting/pos-books', module: 'accounts', central: true, el: <PosBooks /> },
+  { path: 'accounting/pos-books', module: 'accounts', el: <Navigate to="/admin/accounting/sales-entry" replace /> }, // old address: POS in Books is now part of Sales Entry
   { path: 'accounting/ck-cash', module: 'accounts', central: true, el: <CkCashBook /> },
   { path: 'accounting/sales-entry', module: 'accounts', el: <SalesEntry /> },
   { path: 'accounting/aggregator', module: 'accounts', central: true, el: <AggregatorRecon /> },

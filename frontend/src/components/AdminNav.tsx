@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import {
   Boxes, Briefcase, Calculator, ChefHat, ChevronDown, ChevronRight, Clock, ClipboardCheck, Contact, FileBarChart, Globe, LayoutDashboard,
   LayoutGrid, ListChecks, Wallet, Megaphone, PackageSearch, Receipt, Store, UtensilsCrossed, type LucideIcon,
-  PackageCheck, Settings2, Mic,
+  PackageCheck, Settings2, Mic, ShoppingBag, Truck,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { accountingOnly, type ModuleId } from '../data/mock'
@@ -36,8 +36,11 @@ export const adminSidebar = (): SideEntry[] => (cached ??= [
   { kind: 'group', label: 'Expenses', icon: Wallet, items: [
     { to: '/admin/petty-expenses', label: 'Petty Expenses', icon: Receipt, module: 'expenses' },
     { to: '/admin/misk', label: 'Misk (voice messages)', icon: Mic, module: 'expenses', anyOf: ['expenses', 'sales'] },
+    { to: '/admin/accounting/purchases', label: 'Purchases', icon: ShoppingBag, module: 'purchase' },
+    { to: '/admin/accounting/vendors', label: 'Vendors', icon: Truck, module: 'purchase' },
   ] },
-  { kind: 'group', label: 'Accounting', icon: Calculator, items: hubItems('accounting', 'All accounting') },
+  // Purchases and Vendors sit under Expenses (above), so they are left out of the Accounting group here.
+  { kind: 'group', label: 'Accounting', icon: Calculator, items: hubItems('accounting', 'All accounting').filter((i) => !/\/accounting\/(purchases|vendors)$/.test(i.to)) },
   { kind: 'group', label: 'Kitchen Manager', icon: ChefHat, items: hubItems('kitchen', 'Kitchen overview') },
   { kind: 'link', to: '/admin/menu', label: 'Menu', icon: UtensilsCrossed, module: 'sales' },
   { kind: 'group', label: 'Inventory', icon: Boxes, items: [

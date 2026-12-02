@@ -52,7 +52,7 @@ export function saveOdc(o: OdcInput, by: string): ManualVoucher {
   const odc: OdcInfo = { kind: o.kind, withGst: o.withGst, party: o.party.trim(), items: o.items.trim(), persons: o.persons || undefined, via: o.via, bank: o.via === 'bank' ? o.bank : undefined }
   const what = o.kind === 'catering' ? `ODC catering for ${odc.party}` : `Outsourced food from ${odc.party}`
   const v: ManualVoucher = {
-    id: had?.id ?? `odc-${o.date}-${Date.now().toString(36)}`, type, date: o.date, branch: o.branch, amount: total, lines, inv,
+    id: had?.id ?? `odc-${o.date}-${Date.now().toString(36) + Math.random().toString(36).slice(2, 6)}`, type, date: o.date, branch: o.branch, amount: total, lines, inv,
     drLedger: lines.find((l) => l.dr)?.ledger, crLedger: lines.find((l) => l.cr)?.ledger, refNo: o.refNo?.trim() || undefined,
     narration: `${what}${odc.items ? `: ${odc.items}` : ''}${odc.persons ? ` (${odc.persons} persons)` : ''}, ${branchName(o.branch)}, ${o.withGst ? `with GST ${ODC_GST}%` : 'without GST'}${o.note ? `. ${o.note}` : ''}`,
     receipt: o.receipt ?? had?.receipt, odc,
