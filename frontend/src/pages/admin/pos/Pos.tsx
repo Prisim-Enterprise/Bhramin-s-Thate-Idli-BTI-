@@ -5,7 +5,7 @@ import { Badge, Button, Card, EmptyState, Field, Stat, Table, Tabs, inputCls } f
 import { useApp } from '../../../context/AppContext'
 import { useAuth } from '../../../context/AuthContext'
 import { BRANCHES, branchName } from '../../../data/mock'
-import { PAY_MODES, exclAmounts, indiaDate, menuFor, missingSetup, toPaise, totalsFor, type OrderType, type PayMode, type PosConfig } from '../../../data/posRules'
+import { CHANNELS, CHANNEL_NAME, PAY_MODES, exclAmounts, indiaDate, menuFor, missingSetup, percentOf, toPaise, totalsFor, type Channel, type OrderType, type PayMode, type PosConfig } from '../../../data/posRules'
 import { billsOn, cancelBill, createBill, getRegister, refreshConfig, salesTotals, setUpDevice, syncPos, usePos, type LocalBill } from '../../../data/posStore'
 import { API_ON, type PosDay } from '../../../lib/api'
 import { printBill, rupees } from '../../../lib/posPrint'
@@ -154,9 +154,14 @@ function NewBill({ branch }: { branch: string }) {
 
 function Counter({ branch, config }: { branch: string; config: PosConfig }) {
   const auth = useAuth()
-  const menu = useMemo(() => menuFor(config, branch), [config, branch])
+  const [channel, setChannel] = useState<Channel>('counter')
+  const app = channel !== 'counter'
+  const menu = useMemo(() => menuFor(config, branch, channel), [config, branch, channel])
   const [qty, setQty] = useState<Record<string, number>>({})
-  const [type, setType] = useState<OrderType>('dinein')
+  const [orderType, setType] = useState<OrderType>('dinein')
+  const type: OrderType = app ? 'takeaway' : orderType // app orders go out as parcels
+  const [orderRef, setOrderRef] = useState('')
+  const [disc, setDisc] = useState<{ open: boolean; by: 'pct' | 'amt'; value: string; note: string }>({ open: false, by: 'pct', value: '', note: '' })
   const [category, setCategory] = useState('')
   const [search, setSearch] = useState('')
   const [mode, setMode] = useState<PayMode | 'split'>('cash')
@@ -173,7 +178,13 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
   const lines = menu.filter((i) => qty[i.id]).map((i) => ({ id: i.id, name: i.name, price: i.price, qty: qty[i.id], ...(i.container ? { container: i.container } : {}) }))
   // Items that left the menu while this bill was open. Saving waits until the cashier has removed them.
   const gone = Object.keys(qty).filter((id) => qty[id] && !menu.some((i) => i.id === id))
-  const t = totalsFor(lines, config.gstMode!, config.gstRate!, config.roundOff, type === 'takeaway')
+  const food = lines.reduce((s, l) => s + l.price * l.qty, 0)
+  const maxDisc = config.maxDiscount ?? 0
+  // The discount in paise (as priced, off the food). null = not a proper amount.
+  const discTyped = disc.open && disc.value.trim() ? (disc.by === 'pct' ? toPaise(disc.value) : toPaise(disc.value)) : 0
+  const discount = discTyped === null ? null : disc.by === 'pct' ? percentOf(food, discTyped) : discTyped
+  const discTooBig = discount !== null && discount * 10_000 > food * maxDisc
+  const t = totalsFor(lines, config.gstMode!, config.gstRate!, config.roundOff, type === 'takeaway', discount && !discTooBig ? discount : 0)
   const excl = exclAmounts(lines, t)
   const change = (id: string, by: number) => {
     if (saving.current) return
@@ -182,26 +193,34 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
   }
   const clear = () => {
     setQty({}); setGiven(''); setSplit({ cash: '', upi: '', card: '' }); setMode('cash'); setError(null)
+    setOrderRef(''); setDisc({ open: false, by: 'pct', value: '', note: '' })
     cart.current = crypto.randomUUID()
   }
 
   const splitPaise = Object.fromEntries(PAY_MODES.map((m) => [m, split[m].trim() ? toPaise(split[m]) : 0])) as Record<PayMode, number | null>
   const splitSum = PAY_MODES.reduce((s, m) => s + (splitPaise[m] ?? 0), 0)
-  const cashDue = mode === 'cash' ? t.total : mode === 'split' ? splitPaise.cash ?? 0 : 0
+  const cashDue = app ? 0 : mode === 'cash' ? t.total : mode === 'split' ? splitPaise.cash ?? 0 : 0
   const givenPaise = cashDue && given.trim() ? toPaise(given) : 0
 
   const save = async (print: boolean) => {
     if (saving.current) return
     setError(null)
-    if (mode === 'split' && PAY_MODES.some((m) => splitPaise[m] === null)) return setError('Enter each payment in rupees, such as 120 or 120.50.')
-    if (mode === 'split' && splitSum !== t.total) return setError(`The payments add up to ₹${rupees(splitSum)}, but the bill is ₹${rupees(t.total)}.`)
+    if (discount === null) return setError(disc.by === 'pct' ? 'Enter the discount as a percentage, such as 10.' : 'Enter the discount in rupees, such as 20.')
+    if (discTooBig) return setError(`The discount is more than the ${maxDisc / 100}% allowed.`)
+    if (discount && !disc.note.trim()) return setError('Enter why the discount was given.')
+    if (app && !orderRef.trim()) return setError(`Enter the ${CHANNEL_NAME[channel]} order number.`)
+    if (!app && mode === 'split' && PAY_MODES.some((m) => splitPaise[m] === null)) return setError('Enter each payment in rupees, such as 120 or 120.50.')
+    if (!app && mode === 'split' && splitSum !== t.total) return setError(`The payments add up to ₹${rupees(splitSum)}, but the bill is ₹${rupees(t.total)}.`)
     if (givenPaise === null) return setError('Enter the cash received in rupees, such as 200.')
     if (givenPaise && givenPaise < cashDue) return setError('The cash received is less than the cash due.')
     saving.current = true
     setBusy(true)
     try {
-      const pay = mode === 'split' ? (splitPaise as Record<PayMode, number>) : { cash: 0, upi: 0, card: 0, [mode]: t.total }
-      const bill = await createBill({ cart: cart.current, branch, type, lines, pay, given: givenPaise, by: auth.email ?? 'demo', config })
+      const pay = app ? { cash: 0, upi: 0, card: 0 } : mode === 'split' ? (splitPaise as Record<PayMode, number>) : { cash: 0, upi: 0, card: 0, [mode]: t.total }
+      const bill = await createBill({
+        cart: cart.current, branch, type, lines, pay, given: app ? 0 : givenPaise, by: auth.email ?? 'demo', config,
+        channel, orderRef: orderRef.trim(), discount: discount ?? 0, discountNote: discount ? disc.note.trim() : '',
+      })
       setLast(bill)
       clear()
       if (print) printBill(bill, { paper: config.paper, kitchenSlip: config.kitchenSlip, copy: false, demo: !API_ON })
@@ -254,10 +273,17 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
         )}
         <Card title="Current bill" actions={lines.length || gone.length ? <Button size="sm" variant="ghost" icon={Trash2} disabled={busy} onClick={clear}>Clear</Button> : undefined}>
           <fieldset disabled={busy} className="space-y-3">
-            <div className="flex gap-2">
-              <button className={choice(type === 'dinein')} aria-pressed={type === 'dinein'} onClick={() => setType('dinein')}>Dine in</button>
-              <button className={choice(type === 'takeaway')} aria-pressed={type === 'takeaway'} onClick={() => setType('takeaway')}>Takeaway</button>
+            <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Order from">
+              {CHANNELS.map((c) => <button key={c} role="radio" aria-checked={channel === c} className={choice(channel === c) + ' px-1'} onClick={() => { setChannel(c); setError(null) }}>{CHANNEL_NAME[c]}</button>)}
             </div>
+            {app ? (
+              <Field label={`${CHANNEL_NAME[channel]} order number`}><input aria-label="App order number" className={inputCls} value={orderRef} maxLength={40} onChange={(e) => setOrderRef(e.target.value)} placeholder="from the app" /></Field>
+            ) : (
+              <div className="flex gap-2">
+                <button className={choice(type === 'dinein')} aria-pressed={type === 'dinein'} onClick={() => setType('dinein')}>Dine in</button>
+                <button className={choice(type === 'takeaway')} aria-pressed={type === 'takeaway'} onClick={() => setType('takeaway')}>Takeaway</button>
+              </div>
+            )}
             {lines.length ? (
               <div>
               <p className="flex justify-between text-xs font-medium text-slate-500"><span>Item</span><span>Item Amount (excl)</span></p>
@@ -281,8 +307,23 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
               </Alert>
             )}
 
+            {maxDisc > 0 && lines.length > 0 && (disc.open ? (
+              <div className="space-y-2 rounded-lg bg-slate-50 p-2.5" data-testid="pos-discount">
+                <div className="flex items-end gap-2">
+                  <div className="flex overflow-hidden rounded-lg ring-1 ring-slate-300">
+                    {(['pct', 'amt'] as const).map((b) => <button key={b} aria-pressed={disc.by === b} onClick={() => setDisc({ ...disc, by: b })} className={`px-3 py-2 text-sm font-medium ${disc.by === b ? 'bg-[#7a2228] text-white' : 'bg-white text-slate-700'}`}>{b === 'pct' ? '%' : '₹'}</button>)}
+                  </div>
+                  <input aria-label="Discount" inputMode="decimal" className={inputCls + ' w-24'} value={disc.value} onChange={(e) => setDisc({ ...disc, value: e.target.value })} placeholder={disc.by === 'pct' ? 'e.g. 10' : 'e.g. 20'} />
+                  <Button size="sm" variant="ghost" onClick={() => setDisc({ open: false, by: 'pct', value: '', note: '' })}>Remove</Button>
+                </div>
+                <input aria-label="Reason for the discount" className={inputCls} maxLength={120} value={disc.note} onChange={(e) => setDisc({ ...disc, note: e.target.value })} placeholder="Reason (e.g. regular customer, staff meal)" />
+                <p className={`text-xs ${discTooBig ? 'text-rose-700' : 'text-slate-500'}`}>Up to {maxDisc / 100}% of the food{discTooBig ? ': this is more.' : '.'} GST is worked out after the discount.</p>
+              </div>
+            ) : <button className="text-sm font-medium text-[#7a2228] hover:underline" onClick={() => setDisc({ ...disc, open: true })}>+ Add a discount</button>)}
+
             <dl className="space-y-1 border-t border-slate-100 pt-3 text-sm [&>div]:flex [&>div]:justify-between [&_dd]:tabular-nums">
-              <div className="text-slate-600"><dt>Item Amount (excl)</dt><dd>₹{rupees(t.taxable - t.container)}</dd></div>
+              <div className="text-slate-600"><dt>Item Amount (excl)</dt><dd>₹{rupees(t.taxable - t.container + t.discountExcl)}</dd></div>
+              {t.discountExcl > 0 && <div className="text-emerald-700" data-testid="pos-discount-line"><dt>Less discount (excl)</dt><dd>−₹{rupees(t.discountExcl)}</dd></div>}
               {t.container > 0 && <div className="text-slate-600" data-testid="pos-container"><dt>Container charges (parcel, excl)</dt><dd>₹{rupees(t.container)}</dd></div>}
               <div className="text-slate-600"><dt>CGST {config.gstRate! / 200}%</dt><dd>₹{rupees(t.cgst)}</dd></div>
               <div className="text-slate-600"><dt>SGST {config.gstRate! / 200}%</dt><dd>₹{rupees(t.sgst)}</dd></div>
@@ -290,10 +331,11 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
               <div className="pt-1 text-xl font-bold text-slate-900"><dt>Total</dt><dd>₹{rupees(t.total)}</dd></div>
             </dl>
 
+            {app ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Paid to {CHANNEL_NAME[channel]}. Nothing is taken at the counter: {CHANNEL_NAME[channel]} owes this to us until it settles.</p> : (
             <div className="grid grid-cols-4 gap-2">
               {([...PAY_MODES, 'split'] as const).map((m) => <button key={m} className={choice(mode === m)} aria-pressed={mode === m} onClick={() => { setMode(m); setError(null) }}>{m === 'split' ? 'Split' : PAY_LABEL[m]}</button>)}
-            </div>
-            {mode === 'split' && (
+            </div>)}
+            {!app && mode === 'split' && (
               <div className="grid grid-cols-3 gap-2">
                 {PAY_MODES.map((m) => <Field key={m} label={`${PAY_LABEL[m]} ₹`}><input inputMode="decimal" className={inputCls} value={split[m]} onChange={(e) => setSplit({ ...split, [m]: e.target.value })} /></Field>)}
               </div>
@@ -309,7 +351,7 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
               <Button className="flex-1 justify-center py-3" icon={Printer} disabled={busy || !lines.length || gone.length > 0} onClick={() => void save(true)}>{busy ? 'Saving…' : 'Paid: save & print'}</Button>
               <Button variant="secondary" disabled={busy || !lines.length || gone.length > 0} onClick={() => void save(false)}>Save only</Button>
             </div>
-            <p className="text-xs text-slate-500">UPI and card payments aren’t checked by the app. Make sure the money has arrived before you save.</p>
+            {!app && <p className="text-xs text-slate-500">UPI and card payments aren’t checked by the app. Make sure the money has arrived before you save.</p>}
           </fieldset>
         </Card>
       </div>
@@ -353,7 +395,8 @@ function Bills({ branch }: { branch: string }) {
               <td className="font-semibold">{b.bill.token}</td>
               <td>{new Date(b.bill.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })}</td>
               <td className="max-w-64 truncate" title={b.bill.lines.map((l) => `${l.qty} × ${l.name}`).join(', ')}>{b.bill.lines.map((l) => `${l.qty} × ${l.name}`).join(', ')}</td>
-              <td>{PAY_MODES.filter((m) => b.bill.pay[m]).map((m) => PAY_LABEL[m]).join(' + ')}</td>
+              <td>{(b.bill.channel ?? 'counter') !== 'counter' ? <span><Badge tone="violet">{CHANNEL_NAME[b.bill.channel]}</Badge>{b.bill.orderRef && <span className="block text-xs text-slate-500">#{b.bill.orderRef}</span>}</span> : PAY_MODES.filter((m) => b.bill.pay[m]).map((m) => PAY_LABEL[m]).join(' + ')}
+                {b.bill.totals.discount ? <span className="block text-xs text-emerald-700" title={b.bill.discountNote}>discount ₹{rupees(b.bill.totals.discount)}</span> : null}</td>
               <td className={`text-right tabular-nums ${b.cancel ? 'line-through' : 'font-medium'}`}>₹{rupees(b.bill.totals.total)}</td>
               <td>
                 <span className="flex gap-1">
@@ -408,7 +451,7 @@ function Sales() {
     return () => { live = false }
   }, [from, to, outlet, version])
 
-  const sum = (k: 'total' | 'taxable' | 'container' | 'tax' | 'roundOff' | 'bills' | 'cancelled' | 'cash' | 'upi' | 'card') => (rows ?? []).reduce((s, r) => s + (r[k] ?? 0), 0)
+  const sum = (k: 'total' | 'taxable' | 'container' | 'discount' | 'tax' | 'roundOff' | 'bills' | 'cancelled' | 'cash' | 'upi' | 'card' | 'swiggy' | 'zomato' | 'rapido') => (rows ?? []).reduce((s, r) => s + (r[k] ?? 0), 0)
   const petpooja = BRANCHES.filter((b) => config?.outlets[b.id]?.petpooja).map((b) => b.name)
 
   return (
@@ -431,27 +474,29 @@ function Sales() {
             <Stat label="Total, with GST" value={'₹' + rupees(sum('total'))} hint={`${sum('bills')} bills`} />
             <Stat label="Average bill" value={'₹' + rupees(sum('bills') ? Math.round(sum('total') / sum('bills')) : 0)} />
             {PAY_MODES.map((m) => <Stat key={m} label={PAY_LABEL[m]} value={'₹' + rupees(sum(m))} />)}
+            <Stat label="Swiggy · Zomato · Rapido" value={'₹' + rupees(sum('swiggy') + sum('zomato') + sum('rapido'))} hint={`₹${rupees(sum('swiggy'))} · ₹${rupees(sum('zomato'))} · ₹${rupees(sum('rapido'))}`} />
+            <Stat label="Discounts given (excl)" value={'₹' + rupees(sum('discount'))} />
           </div>
           <Card pad={false} title="By outlet and day">
             {rows.length ? (
-              <Table head={['Date', 'Outlet', 'Billed in', 'Bills', 'Cancelled', 'Item Amount (excl)', 'Containers (excl)', 'CGST', 'SGST', 'Round off', 'Cash', 'UPI', 'Card', 'Total']}>
+              <Table head={['Date', 'Outlet', 'Billed in', 'Bills', 'Cancelled', 'Item Amount (excl)', 'Containers (excl)', 'CGST', 'SGST', 'Round off', 'Cash', 'UPI', 'Card', 'Swiggy', 'Zomato', 'Rapido', 'Total']}>
                 {rows.map((r) => (
                   <tr key={r.branch + r.date + r.source} className="tabular-nums">
                     <td>{r.date}</td><td className="font-medium">{branchName(r.branch)}</td><td>{r.source === 'own' ? 'Our POS' : 'Petpooja'}</td><td>{r.bills}</td><td>{r.cancelled}</td>
-                    {[r.taxable - (r.container ?? 0), r.container ?? 0, r.tax / 2, r.tax / 2, r.roundOff, r.cash, r.upi, r.card].map((v, i) => <td key={i}>₹{rupees(v)}</td>)}
+                    {[r.taxable - (r.container ?? 0), r.container ?? 0, r.tax / 2, r.tax / 2, r.roundOff, r.cash, r.upi, r.card, r.swiggy ?? 0, r.zomato ?? 0, r.rapido ?? 0].map((v, i) => <td key={i}>₹{rupees(v)}</td>)}
                     <td className="font-semibold">₹{rupees(r.total)}</td>
                   </tr>
                 ))}
                 <tr className="bg-slate-50 font-semibold tabular-nums">
                   <td colSpan={3}>Total</td><td>{sum('bills')}</td><td>{sum('cancelled')}</td>
-                  {[sum('taxable') - sum('container'), sum('container'), sum('tax') / 2, sum('tax') / 2, sum('roundOff'), sum('cash'), sum('upi'), sum('card'), sum('total')].map((v, i) => <td key={i}>₹{rupees(v)}</td>)}
+                  {[sum('taxable') - sum('container'), sum('container'), sum('tax') / 2, sum('tax') / 2, sum('roundOff'), sum('cash'), sum('upi'), sum('card'), sum('swiggy'), sum('zomato'), sum('rapido'), sum('total')].map((v, i) => <td key={i}>₹{rupees(v)}</td>)}
                 </tr>
               </Table>
             ) : <EmptyState icon={ReceiptIndianRupee} title="No bills in these dates" />}
           </Card>
           <p className="text-xs text-slate-500">
             {API_ON ? 'These are the bills that have reached the server. Bills waiting on a device are added once they’re sent. ' : ''}
-            POS sales aren’t added to the Sales Report, Profit &amp; Loss or Accounting yet, so keep entering the Imprest Book as usual.
+            Item Amount (excl) is after discounts. POS days post to the books automatically (Accounting → Sales Entry).
           </p>
         </>
       )}

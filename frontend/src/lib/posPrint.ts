@@ -1,6 +1,6 @@
 import type { LocalBill } from '../data/posStore'
 import { branchName } from '../data/mock'
-import { exclAmounts } from '../data/posRules'
+import { CHANNEL_NAME, exclAmounts } from '../data/posRules'
 
 // Prints a bill on a receipt printer (58 or 80 mm) through the browser's own print window.
 
@@ -16,7 +16,8 @@ export function receiptHtml({ bill, cancel }: LocalBill, o: PrintOptions): strin
   const unit = bill.gstMode === 'included' ? ' incl. GST' : '' // the menu price, beside an amount without GST
   const row = (a: string, b: string, cls = '') => `<tr class="${cls}"><td>${esc(a)}</td><td class="r">${esc(b)}</td></tr>`
   const when = new Date(bill.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
-  const type = bill.type === 'dinein' ? 'Dine in' : 'Takeaway'
+  const app = bill.channel && bill.channel !== 'counter' ? CHANNEL_NAME[bill.channel] : ''
+  const type = app ? `${app} order${bill.orderRef ? ` #${bill.orderRef}` : ''}` : bill.type === 'dinein' ? 'Dine in' : 'Takeaway'
   const mark = `${o.demo ? '<p class="mark">DEMO – NOT A BILL</p>' : ''}${cancel ? '<p class="mark">CANCELLED</p>' : ''}`
   const modes = { cash: 'Cash', upi: 'UPI', card: 'Card' } as const
 
@@ -31,7 +32,8 @@ export function receiptHtml({ bill, cancel }: LocalBill, o: PrintOptions): strin
       ${bill.lines.map((l, i) => `<tr><td>${esc(l.name)}<br><small>${l.qty} × ${rupees(l.price)}${unit}</small></td><td class="r">${rupees(excl[i])}</td></tr>`).join('')}
     </table>
     <table class="line">
-      ${row('Item Amount (excl)', rupees(t.taxable - (t.container ?? 0)), 'b')}
+      ${row('Item Amount (excl)', rupees(t.taxable - (t.container ?? 0) + (t.discountExcl ?? 0)), 'b')}
+      ${t.discountExcl ? row(`Less discount (excl)${bill.discountNote ? ` · ${bill.discountNote}` : ''}`, '-' + rupees(t.discountExcl)) : ''}
       ${t.container ? row('Container charges (parcel, excl)', rupees(t.container)) : ''}
       ${row(`CGST ${pct(bill.gstRate / 2)}`, rupees(t.cgst))}${row(`SGST ${pct(bill.gstRate / 2)}`, rupees(t.sgst))}
       ${t.roundOff ? row('Round off', rupees(t.roundOff)) : ''}
@@ -40,6 +42,7 @@ export function receiptHtml({ bill, cancel }: LocalBill, o: PrintOptions): strin
     <table class="line">
       ${(['cash', 'upi', 'card'] as const).filter((m) => bill.pay[m]).map((m) => row(modes[m], rupees(bill.pay[m]))).join('')}
       ${bill.given > bill.pay.cash ? row('Cash received', rupees(bill.given)) + row('Change', rupees(bill.given - bill.pay.cash)) : ''}
+      ${app ? row(`Paid to ${app}`, rupees(t.total)) : ''}
     </table>
     ${cancel ? `<p>Cancelled: ${esc(cancel.reason)}</p>` : ''}
     <p class="c">${esc(s.footer)}</p>${mark}</section>`

@@ -23,6 +23,7 @@ export const RECORD_KINDS: Record<string, RecordKind> = {
   uploads: { one: 'uploaded document', many: 'Uploaded documents', where: 'Cloudflare D1 (files in R2)', page: '/admin/accounting/documents' },
   partnerTerms: { one: 'partner terms', many: 'Partner commission terms', where: 'Cloudflare D1', page: '/admin/accounting/aggregator' },
   aggregatorOutlets: { one: 'aggregator outlet ID', many: 'Aggregator outlet IDs', where: 'Cloudflare D1', page: '/admin/accounting/aggregator' },
+  posRecipes: { one: 'POS recipe', many: 'POS recipes (food cost)', where: 'Cloudflare D1', page: '/admin/pos/food-cost' },
   // Not documents, but logged by the Worker
   posBill: { one: 'POS bill', many: 'POS bills', where: 'Cloudflare D1 (pos_bills)', page: '/admin/pos' },
   posDevice: { one: 'billing device', many: 'Billing devices', where: 'Cloudflare D1', page: '/admin/pos/setup' },

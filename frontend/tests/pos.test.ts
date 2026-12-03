@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import worker, { type Env } from '../../backend/src/index'
-import { billNo, blankConfig, blankOutlet, cleanBill, cleanConfig, exclAmounts, fyOf, indiaDate, menuFor, missingSetup, toPaise, totalsFor, wholeRupees, type PosBill, type PosConfig } from '../src/data/posRules'
+import { billNo, blankConfig, blankOutlet, cleanBill, cleanConfig, exclAmounts, percentOf, fyOf, indiaDate, menuFor, missingSetup, toPaise, totalsFor, wholeRupees, type PosBill, type PosConfig } from '../src/data/posRules'
 import { receiptHtml } from '../src/lib/posPrint'
 import { moneyCheck } from '../src/data/posMoney'
 
@@ -58,7 +58,7 @@ function makeBill(seq: number, p: Partial<PosBill> = {}): PosBill {
   const totals = totalsFor(lines, 'included', 500, true)
   return {
     no: billNo(branch, register, indiaDate(at), seq), cart: `cart-${branch}-${register}-${seq}`, branch, register, token: `${register}-${seq}`,
-    date: indiaDate(at), at, by: 'cashier@B1', type: 'dinein', lines, gstMode: 'included', gstRate: 500, rounded: true, totals,
+    date: indiaDate(at), at, by: 'cashier@B1', type: 'dinein', channel: 'counter', orderRef: '', discountNote: '', lines, gstMode: 'included', gstRate: 500, rounded: true, totals,
     pay: { cash: totals.total, upi: 0, card: 0 }, given: 0,
     seller: { business: 'Test Foods', gstin: config.gstin, address: 'Road 1', phone: '', fssai: '', sac: '', footer: '' }, ...p,
   }
@@ -73,10 +73,10 @@ test('The app and the server use the same rules file', () => {
 
 test('GST: included in the price, or added on top', () => {
   const one = [{ price: 5000, qty: 1 }]
-  assert.deepEqual(totalsFor(one, 'included', 500, true), { items: 5000, parcel: 0, taxable: 4762, container: 0, cgst: 119, sgst: 119, roundOff: 0, total: 5000 })
-  assert.deepEqual(totalsFor(one, 'added', 500, false), { items: 5000, parcel: 0, taxable: 5000, container: 0, cgst: 125, sgst: 125, roundOff: 0, total: 5250 })
+  assert.deepEqual(totalsFor(one, 'included', 500, true), { items: 5000, parcel: 0, discount: 0, discountExcl: 0, taxable: 4762, container: 0, cgst: 119, sgst: 119, roundOff: 0, total: 5000 })
+  assert.deepEqual(totalsFor(one, 'added', 500, false), { items: 5000, parcel: 0, discount: 0, discountExcl: 0, taxable: 5000, container: 0, cgst: 125, sgst: 125, roundOff: 0, total: 5250 })
   // ₹52.50 exactly: 50 paise rounds down
-  assert.deepEqual(totalsFor(one, 'added', 500, true), { items: 5000, parcel: 0, taxable: 5000, container: 0, cgst: 125, sgst: 125, roundOff: -50, total: 5200 })
+  assert.deepEqual(totalsFor(one, 'added', 500, true), { items: 5000, parcel: 0, discount: 0, discountExcl: 0, taxable: 5000, container: 0, cgst: 125, sgst: 125, roundOff: -50, total: 5200 })
 })
 
 test('round off: 50 paise or less down, more than 50 paise up', () => {
@@ -286,10 +286,10 @@ test('Parcel charges: a takeaway bill adds the container charge with GST on it; 
   assert.deepEqual([dine.parcel, dine.container, dine.total], [0, 0, 10000])
   const take = totalsFor(lines, 'included', 500, true, true)
   // ₹110 with GST: food ₹100 + containers ₹10; GST 5% on the whole ₹110 (₹2.62 CGST + ₹2.62 SGST).
-  assert.deepEqual(take, { items: 10000, parcel: 1000, taxable: 10476, container: 952, cgst: 262, sgst: 262, roundOff: 0, total: 11000 })
+  assert.deepEqual(take, { items: 10000, parcel: 1000, discount: 0, discountExcl: 0, taxable: 10476, container: 952, cgst: 262, sgst: 262, roundOff: 0, total: 11000 })
   assert.equal(exclAmounts(lines, take).reduce((s, n) => s + n, 0), take.taxable - take.container, 'item amounts + containers = the amount before GST')
   // GST added on top: the containers are charged as priced and GST is added to them as well.
-  assert.deepEqual(totalsFor(lines, 'added', 500, false, true), { items: 10000, parcel: 1000, taxable: 11000, container: 1000, cgst: 275, sgst: 275, roundOff: 0, total: 11550 })
+  assert.deepEqual(totalsFor(lines, 'added', 500, false, true), { items: 10000, parcel: 1000, discount: 0, discountExcl: 0, taxable: 11000, container: 1000, cgst: 275, sgst: 275, roundOff: 0, total: 11550 })
 })
 
 test('The receipt shows the container charges on their own line', () => {
@@ -346,4 +346,64 @@ test('A POS-only day missing its Imprest Book or its POS bills is flagged', () =
   assert.deepEqual([moneyCheck(d, null, null, 'pos-only').missing, moneyCheck(d, null, null, 'pos-only').cash.status], ['imprest', 'no imprest'])
   assert.deepEqual([moneyCheck(null, e, null, 'pos-only').missing, moneyCheck(null, e, null, 'pos-only').cash.status], ['pos', 'no pos'])
   assert.equal(moneyCheck(null, e, null, 'pos-and-petpooja').missing, null)
+})
+
+/* ---------- Phase 4: discounts and app orders ---------- */
+
+test('A discount comes off the food before GST; item amounts less the discount equal the taxable value', () => {
+  const lines = [{ id: 'idli', name: 'Thatte Idli', price: 5000, qty: 2 }, { id: 'cof', name: 'Coffee', price: 2550, qty: 1 }]
+  // Prices include GST: ₹125.50 less 10% (₹12.55) = ₹112.95 with GST.
+  const t = totalsFor(lines, 'included', 500, false, false, percentOf(12550, 1000))
+  assert.equal(t.discount, 1255)
+  assert.equal(t.taxable + t.cgst + t.sgst, 11295)
+  assert.equal(exclAmounts(lines, t).reduce((s, n) => s + n, 0) - t.discountExcl, t.taxable - t.container)
+  // GST added: the discount is taken off as priced, and GST is on what is left.
+  const a = totalsFor(lines, 'added', 500, false, true, 2000)
+  assert.deepEqual([a.discountExcl, a.taxable, a.cgst], [2000, 10550, 264])
+  // Never more than the food, and never off the containers.
+  const c = totalsFor([{ id: 'x', name: 'X', price: 1000, qty: 1, container: 500 }], 'added', 500, false, true, 99_999)
+  assert.deepEqual([c.discount, c.taxable, c.container], [1000, 500, 500])
+})
+
+test('Bills: a discount needs a reason; app orders are parcels paid to the app', () => {
+  const lines = [{ id: 'idli', name: 'Thatte Idli', price: 5000, qty: 2 }]
+  const t = totalsFor(lines, 'included', 500, true, false, 1000)
+  const disc = makeBill(901, { totals: t, pay: { cash: t.total, upi: 0, card: 0 }, discountNote: 'Regular' })
+  assert.deepEqual(cleanBill(disc), disc)
+  assert.match(String(cleanBill({ ...disc, discountNote: '' })), /reason/)
+  assert.match(String(cleanBill({ ...disc, totals: { ...t, discount: 20000 } })), /more than the food/)
+  const at = totalsFor(lines, 'included', 500, true, true)
+  const app = makeBill(902, { channel: 'swiggy', orderRef: '12345', type: 'takeaway', totals: at, pay: { cash: 0, upi: 0, card: 0 } })
+  assert.deepEqual(cleanBill(app), app)
+  assert.match(String(cleanBill({ ...app, pay: { cash: at.total, upi: 0, card: 0 } })), /paid to Swiggy/)
+  assert.match(String(cleanBill({ ...app, type: 'dinein', totals: totalsFor(lines, 'included', 500, true) })), /parcels/)
+  assert.match(String(cleanBill({ ...app, channel: 'ubereats' })), /source/)
+  // A bill from before phase 4 (no channel, no discount fields) is still a good counter bill.
+  const old = makeBill(903) as Partial<PosBill>
+  delete old.channel; delete old.orderRef; delete old.discountNote
+  assert.equal((cleanBill(old) as PosBill).channel, 'counter')
+  // The app price is used for app orders.
+  const c = { ...config, menu: [{ ...config.menu[0], appPrice: 6500 }] }
+  assert.deepEqual([menuFor(c, 'B1')[0].price, menuFor(c, 'B1', 'zomato')[0].price], [5000, 6500])
+})
+
+test('Server totals: app orders, discounts, item sales and GSTR-1 figures', async () => {
+  const day = '2026-12-01', at = '2026-12-01T06:00:00.000Z'
+  const lines = [{ id: 'idli', name: 'Thatte Idli', price: 5000, qty: 2 }]
+  const t = totalsFor(lines, 'included', 500, true, false, 1000)
+  const at2 = totalsFor(lines, 'included', 500, true, true)
+  const r = await send('cashier@B1', [
+    makeBill(501, { at, totals: t, pay: { cash: t.total, upi: 0, card: 0 }, discountNote: 'Staff' }),
+    makeBill(502, { at, channel: 'zomato', orderRef: 'Z1', type: 'takeaway', totals: at2, pay: { cash: 0, upi: 0, card: 0 } }),
+  ])
+  assert.ok(r.body.results.every((x: any) => !x.error), JSON.stringify(r.body))
+  const [s] = (await call('admin@CK', 'GET', `summary?from=${day}&to=${day}`)).body
+  assert.deepEqual([s.bills, s.discount, s.zomato, s.swiggy, s.cash], [2, t.discountExcl, at2.total, 0, t.total])
+  assert.equal(s.cash + s.upi + s.card + s.swiggy + s.zomato + s.rapido, s.taxable + s.tax + s.roundOff, 'every rupee is held by someone')
+  const items = (await call('admin@CK', 'GET', `items?from=${day}&to=${day}`)).body
+  assert.deepEqual(items.map((i: any) => [i.channel, i.id, i.qty, i.value]), [['counter', 'idli', 2, 10000], ['zomato', 'idli', 2, 10000]])
+  const g = (await call('admin@CK', 'GET', `gstr1?from=${day}&to=${day}`)).body
+  assert.deepEqual(g.rates.map((x: any) => [x.rate, x.channel, x.bills]), [[500, 'counter', 1], [500, 'zomato', 1]])
+  assert.deepEqual(g.series.map((x: any) => [x.series, x.first, x.last, x.issued, x.cancelled]), [['B101-2627', 'B101-2627-000501', 'B101-2627-000502', 2, 0]])
+  assert.equal((await call('cashier@B2', 'GET', `gstr1?from=${day}&to=${day}`)).body.series.length, 0, 'an outlet sees only its own bills')
 })

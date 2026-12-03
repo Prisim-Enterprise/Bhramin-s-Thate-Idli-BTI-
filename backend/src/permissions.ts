@@ -121,6 +121,7 @@ export const READ_RULES: Record<string, ModuleId[]> = {
   partnerTerms: ['accounts', 'settings'],
   bankMatches: ['accounts'],
   aggregatorOutlets: ['accounts'],
+  posRecipes: ['sales', 'indent', 'purchase', 'accounts', 'settings'],
 }
 
 // Records without an outlet are the company's own (its bank statements, reconciliations) and stay with the
@@ -168,6 +169,8 @@ export const KIND_RULES: Record<string, { write: [ModuleId, Action[]][]; remove:
   // Aggregator Reconciliation: bank credits matched to weekly statements (many to many), and restaurant ID → outlet.
   bankMatches: { write: [['accounts', ['edit', 'approve']]], remove: [['accounts', ['edit', 'approve']]] },
   aggregatorOutlets: { write: [['accounts', ['create', 'edit']]], remove: [['settings', ['edit']]] },
+  // POS recipes: what goes into one plate of each menu item, for food cost and stock use (Central Kitchen admins and kitchen).
+  posRecipes: { write: [['settings', ['edit']], ['indent', ['edit']]], remove: [['settings', ['edit']], ['indent', ['delete', 'edit']]] },
 }
 
 /**

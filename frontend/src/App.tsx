@@ -52,6 +52,8 @@ import { PendingPurchases, PoApproval } from './pages/admin/inventory/Approvals'
 import ReportsCentre from './pages/admin/ReportsCentre'
 import Pos from './pages/admin/pos/Pos'
 import PosSetup from './pages/admin/pos/PosSetup'
+import PosFoodCost from './pages/admin/pos/PosFoodCost'
+import PosGstr1 from './pages/admin/pos/PosGstr1'
 import { CrmPage, ManagementPage, MarketingPage, MenuPage } from './pages/admin/MoreTabs'
 
 import ControlHome from './pages/control/ControlHome'
@@ -123,6 +125,8 @@ const adminRoutes: R[] = [
   { path: 'kitchen/purchase-orders', module: 'purchase', el: <PurchaseOrders /> },
   { path: 'pos', module: 'sales', el: <Pos /> },
   { path: 'pos/setup', module: 'settings', central: true, el: <PosSetup /> },
+  { path: 'pos/food-cost', module: 'sales', central: true, el: <PosFoodCost /> },
+  { path: 'pos/gstr1', module: 'accounts', central: true, el: <PosGstr1 /> },
   { path: 'live-orders', module: 'sales', el: <LiveOrders /> },
   { path: 'online-orders', module: 'sales', el: <OnlineOrders /> },
   { path: 'store-actions', module: 'sales', el: <StoreActions /> },

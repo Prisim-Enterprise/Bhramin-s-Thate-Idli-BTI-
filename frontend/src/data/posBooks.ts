@@ -12,7 +12,9 @@ import type { PosDay } from '../lib/api'
 // the same shape as the Imprest Book's sale entry, and posted again by itself when late bills sync or a bill is cancelled:
 //     Dr  <Outlet> - Imprest          cash
 //     Dr  Mobikwik - <Outlet>         UPI + card (Mobikwik takes the counter's UPI and card payments)
-//     Cr  Sales - <Outlet>            food, without GST
+//     Dr  Swiggy / Zomato - <Outlet>, Rapido   app orders (phase 4): the app collected the money and owes it to us
+//     Dr  Discount Allowed            discounts given on bills, without GST (phase 4)
+//     Cr  Sales - <Outlet>            food before discounts, without GST
 //     Cr  Container Charges           parcel containers on takeaway bills, without GST
 //     Cr  Output CGST @ 2.5%          half the GST
 //     Cr  Output SGST @ 2.5%          the other half
@@ -43,14 +45,18 @@ export function posDayLines(d: PosDay, gstRate: number): { lines: VoucherLine[];
   const lines: VoucherLine[] = [
     { ledger: imprestLedger(d.branch), dr: rupees(d.cash), cr: 0 },
     { ledger: `Mobikwik - ${b}`, dr: rupees(d.upi + d.card), cr: 0 },
-    { ledger: `Sales - ${b}`, dr: 0, cr: rupees(d.taxable - (d.container ?? 0)) },
+    { ledger: `Swiggy - ${b}`, dr: rupees(d.swiggy ?? 0), cr: 0 }, // the same ledgers the Imprest Book posts to
+    { ledger: `Zomato - ${b}`, dr: rupees(d.zomato ?? 0), cr: 0 },
+    { ledger: 'Rapido', dr: rupees(d.rapido ?? 0), cr: 0 },
+    { ledger: 'Discount Allowed', dr: rupees(d.discount ?? 0), cr: 0 },
+    { ledger: `Sales - ${b}`, dr: 0, cr: rupees(d.taxable - (d.container ?? 0) + (d.discount ?? 0)) },
     { ledger: 'Container Charges', dr: 0, cr: rupees(d.container ?? 0) }, // parcel containers on takeaway bills, before GST
     { ledger: `Output CGST @ ${pct}%`, dr: 0, cr: rupees(half) },
     { ledger: `Output SGST @ ${pct}%`, dr: 0, cr: rupees(d.tax - half) },
     d.roundOff >= 0 ? { ledger: 'Round Off', dr: 0, cr: rupees(d.roundOff) } : { ledger: 'Round Off', dr: rupees(-d.roundOff), cr: 0 },
   ].filter((l) => l.dr || l.cr)
   // Payments taken must equal the bill totals; anything else is a bill paid short or over, shown for a check.
-  const paid = d.cash + d.upi + d.card, billed = d.taxable + d.tax + d.roundOff
+  const paid = d.cash + d.upi + d.card + (d.swiggy ?? 0) + (d.zomato ?? 0) + (d.rapido ?? 0), billed = d.taxable + d.tax + d.roundOff
   return { lines, balanced: paid === billed }
 }
 
@@ -73,7 +79,7 @@ export function syncPosBooks(days: PosDay[], config: PosConfig | null, by: strin
     const v: ManualVoucher = {
       id, type: 'Journal', date: d.date, branch: d.branch, amount: rupees(d.total), lines,
       drLedger: imprestLedger(d.branch), crLedger: `Sales - ${branchName(d.branch)}`,
-      narration: `POS sales, ${branchName(d.branch)}, ${d.date}: ${d.bills} bill(s)${d.cancelled ? `, ${d.cancelled} cancelled (left out)` : ''}. Cash ₹${rupees(d.cash)}, UPI ₹${rupees(d.upi)}, card ₹${rupees(d.card)}.`,
+      narration: `POS sales, ${branchName(d.branch)}, ${d.date}: ${d.bills} bill(s)${d.cancelled ? `, ${d.cancelled} cancelled (left out)` : ''}. Cash ₹${rupees(d.cash)}, UPI ₹${rupees(d.upi)}, card ₹${rupees(d.card)}${(['swiggy', 'zomato', 'rapido'] as const).map((a) => d[a] ? `, ${a[0].toUpperCase() + a.slice(1)} ₹${rupees(d[a]!)}` : '').join('')}${d.discount ? `; discounts ₹${rupees(d.discount)} (excl. GST)` : ''}.`,
       pos: { bills: d.bills, cancelled: d.cancelled, total: rupees(d.total), posOnly: rule === 'pos-only' },
       addedBy: had?.addedBy ?? by, addedAt: had?.addedAt ?? now, ...(had ? { updatedBy: by, updatedAt: now } : {}),
     }

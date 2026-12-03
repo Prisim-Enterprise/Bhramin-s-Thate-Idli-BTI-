@@ -16,14 +16,15 @@ const OUTLETS = ALL_BRANCHES.filter((b) => b.id !== 'CK')
 const money = (paise: number) => String(paise / 100)
 
 // Prices and the GST rate stay as typed until they're saved, so half-typed numbers aren't changed.
-type DraftItem = Omit<PosItem, 'price' | 'container' | 'outlets'> & { price: string; container: string; outlets: Record<string, { price: string; off: boolean }> }
-type Draft = Omit<PosConfig, 'menu' | 'gstRate'> & { gstRate: string; menu: DraftItem[] }
+type DraftItem = Omit<PosItem, 'price' | 'container' | 'appPrice' | 'outlets'> & { price: string; container: string; appPrice: string; outlets: Record<string, { price: string; off: boolean }> }
+type Draft = Omit<PosConfig, 'menu' | 'gstRate' | 'maxDiscount'> & { gstRate: string; maxDiscount: string; menu: DraftItem[] }
 
 const toDraft = (c: PosConfig): Draft => ({
   ...c,
   gstRate: c.gstRate ? String(c.gstRate / 100) : '',
+  maxDiscount: c.maxDiscount ? String(c.maxDiscount / 100) : '',
   menu: c.menu.map((i) => ({
-    ...i, price: money(i.price), container: i.container ? money(i.container) : '',
+    ...i, price: money(i.price), container: i.container ? money(i.container) : '', appPrice: i.appPrice ? money(i.appPrice) : '',
     outlets: Object.fromEntries(Object.entries(i.outlets).map(([b, o]) => [b, { price: o.price === undefined ? '' : money(o.price), off: !!o.off }])),
   })),
 })
@@ -32,6 +33,8 @@ const toDraft = (c: PosConfig): Draft => ({
 function fromDraft(d: Draft): PosConfig | string {
   const gstRate = toPaise(d.gstRate) // "5" -> 500, same shape as rupees to paise
   if (!gstRate) return 'Enter the GST rate as a number, such as 5.'
+  const maxDiscount = d.maxDiscount.trim() ? toPaise(d.maxDiscount) : 0 // "10" -> 1000 (hundredths of a percent)
+  if (maxDiscount === null || maxDiscount > 10_000) return 'Enter the largest discount as a percentage up to 100, such as 10, or leave it empty for no discounts.'
   const menu: PosItem[] = []
   for (const i of d.menu) {
     const name = i.name.trim() || 'the item with no name'
@@ -39,16 +42,18 @@ function fromDraft(d: Draft): PosConfig | string {
     if (!price) return `Enter a price for ${name}, such as 50 or 52.50.`
     const container = i.container.trim() ? toPaise(i.container) : 0
     if (container === null) return `Enter the parcel charge for ${name} in rupees, such as 5, or leave it empty.`
+    const appPrice = i.appPrice.trim() ? toPaise(i.appPrice) : 0
+    if (appPrice === null) return `Enter the app price for ${name} in rupees, such as 60, or leave it empty.`
     const outlets: PosItem['outlets'] = {}
     for (const [b, o] of Object.entries(i.outlets)) {
       const own = o.price.trim() ? toPaise(o.price) : undefined
       if (own === null || own === 0) return `Check the outlet prices for ${name}.`
       if (own !== undefined || o.off) outlets[b] = { ...(own !== undefined && { price: own }), ...(o.off && { off: true }) }
     }
-    const { container: _typed, ...rest } = i
-    menu.push({ ...rest, price, ...(container ? { container } : {}), outlets })
+    const { container: _typed, appPrice: _app, ...rest } = i
+    menu.push({ ...rest, price, ...(container ? { container } : {}), ...(appPrice ? { appPrice } : {}), outlets })
   }
-  return { ...d, gstRate, menu }
+  return { ...d, gstRate, maxDiscount, menu }
 }
 
 export default function PosSetup() {
@@ -156,6 +161,12 @@ export default function PosSetup() {
                 <div className="flex items-center justify-between text-sm"><span>Round the bill to whole rupees (50p or less down, above 50p up)</span><Toggle label="Round off" checked={d.roundOff} onChange={() => edit({ roundOff: !d.roundOff })} /></div>
               </div>
             </Card>
+            <Card title="Discounts">
+              <div className="space-y-3">
+                <Field label="Largest discount a cashier can give, % of the food (empty = no discounts)"><input aria-label="Largest discount" inputMode="decimal" className={inputCls} value={d.maxDiscount} onChange={(e) => edit({ maxDiscount: e.target.value })} placeholder="e.g. 10" /></Field>
+                <p className="text-xs text-slate-500">The cashier types a % or ₹ amount and a reason; it prints on the bill. GST is worked out after the discount. In the books it is posted to <b>Discount Allowed</b>.</p>
+              </div>
+            </Card>
             <Card title="Receipt">
               <div className="space-y-3">
                 <Field label="Registered business name"><input className={inputCls} maxLength={80} value={d.business} onChange={(e) => edit({ business: e.target.value })} /></Field>
@@ -177,7 +188,7 @@ export default function PosSetup() {
 function MenuEditor({ menu, onChange }: { menu: DraftItem[]; onChange: (m: DraftItem[]) => void }) {
   const [open, setOpen] = useState<string | null>(null)
   const patch = (id: string, p: Partial<DraftItem>) => onChange(menu.map((i) => (i.id === id ? { ...i, ...p } : i)))
-  const add = () => onChange([...menu, { id: crypto.randomUUID(), name: '', category: menu[menu.length - 1]?.category ?? '', price: '', container: '', active: true, outlets: {} }])
+  const add = () => onChange([...menu, { id: crypto.randomUUID(), name: '', category: menu[menu.length - 1]?.category ?? '', price: '', container: '', appPrice: '', active: true, outlets: {} }])
   const cols = 'grid grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_110px_110px_auto_auto_auto]'
 
   return (
@@ -189,7 +200,7 @@ function MenuEditor({ menu, onChange }: { menu: DraftItem[]; onChange: (m: Draft
         </div>
         <ul className="divide-y divide-slate-100">
           {menu.map((i) => {
-            const own = Object.values(i.outlets).filter((o) => o.off || o.price.trim()).length
+            const own = Object.values(i.outlets).filter((o) => o.off || o.price.trim()).length + (i.appPrice.trim() ? 1 : 0)
             return (
               <li key={i.id} className="p-3">
                 <div className={cols}>
@@ -203,6 +214,10 @@ function MenuEditor({ menu, onChange }: { menu: DraftItem[]; onChange: (m: Draft
                 </div>
                 {open === i.id && (
                   <div className="mt-3 grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-3">
+                      <span className="min-w-0 flex-1">Price on Swiggy / Zomato / Rapido orders<span className="block text-xs text-slate-500">Empty: the same as at the counter.</span></span>
+                      <span className="w-24"><input aria-label={`App price of ${i.name}`} placeholder={i.price || 'Price'} inputMode="decimal" className={inputCls + ' text-right'} value={i.appPrice} onChange={(e) => patch(i.id, { appPrice: e.target.value })} /></span>
+                    </div>
                     {OUTLETS.map((b) => {
                       const o = i.outlets[b.id] ?? { price: '', off: false }
                       const set = (p: Partial<typeof o>) => patch(i.id, { outlets: { ...i.outlets, [b.id]: { ...o, ...p } } })

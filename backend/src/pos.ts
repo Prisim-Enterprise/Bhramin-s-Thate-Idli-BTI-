@@ -94,9 +94,9 @@ export async function posRoute(req: Request, env: Db, user: Who, rights: Rights,
       const data = JSON.stringify(bill)
       const t = bill.totals
       await env.DB.prepare(
-        `INSERT INTO pos_bills (source, branch, no, date, at, taxable, container, tax, round_off, total, cash, upi, card, data, received_at, sent_by)
-         VALUES ('own', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-      ).bind(bill.branch, bill.no, bill.date, bill.at, t.taxable, t.container, t.cgst + t.sgst, t.roundOff, t.total, bill.pay.cash, bill.pay.upi, bill.pay.card,
+        `INSERT INTO pos_bills (source, branch, no, date, at, taxable, container, discount, channel, tax, round_off, total, cash, upi, card, data, received_at, sent_by)
+         VALUES ('own', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+      ).bind(bill.branch, bill.no, bill.date, bill.at, t.taxable, t.container, t.discountExcl, bill.channel, t.cgst + t.sgst, t.roundOff, t.total, bill.pay.cash, bill.pay.upi, bill.pay.card,
         data, new Date().toISOString(), user.email).run()
       const stored = await env.DB.prepare("SELECT data FROM pos_bills WHERE source = 'own' AND branch = ? AND no = ?").bind(bill.branch, bill.no).first<{ data: string }>()
       if (stored?.data !== data) { refuse('A different bill already has this number. Stop billing on this device and tell the admin.'); continue }
@@ -131,13 +131,49 @@ export async function posRoute(req: Request, env: Db, user: Who, rights: Rights,
     const from = q.get('from') ?? '', to = q.get('to') ?? ''
     if (!DATE.test(from) || !DATE.test(to)) return no(400, 'Choose the dates.')
     const live = (col: string) => `SUM(CASE WHEN cancelled_at IS NULL THEN ${col} ELSE 0 END)`
+    const app = (c: string) => live(`CASE WHEN channel = '${c}' THEN total ELSE 0 END`)
     const { results } = await env.DB.prepare(
-      `SELECT branch, date, source, ${live('1')} AS bills, ${live('taxable')} AS taxable, ${live('container')} AS container, ${live('tax')} AS tax, ${live('round_off')} AS roundOff,
-       ${live('total')} AS total, ${live('cash')} AS cash, ${live('upi')} AS upi, ${live('card')} AS card, SUM(cancelled_at IS NOT NULL) AS cancelled
+      `SELECT branch, date, source, ${live('1')} AS bills, ${live('taxable')} AS taxable, ${live('container')} AS container, ${live('discount')} AS discount, ${live('tax')} AS tax, ${live('round_off')} AS roundOff,
+       ${live('total')} AS total, ${live('cash')} AS cash, ${live('upi')} AS upi, ${live('card')} AS card,
+       ${app('swiggy')} AS swiggy, ${app('zomato')} AS zomato, ${app('rapido')} AS rapido, SUM(cancelled_at IS NOT NULL) AS cancelled
        FROM pos_bills WHERE date >= ? AND date <= ?${only ? ' AND branch = ?' : ''}
        GROUP BY branch, date, source ORDER BY date DESC, branch, source`,
     ).bind(...(only ? [from, to, only] : [from, to])).all()
     return ok(results)
+  }
+
+  // Item by item: how many of each menu item were sold, and for how much (as priced, before any bill discount).
+  // Feeds food cost and the stock used (phase 5). Cancelled bills are left out.
+  if (route === 'GET items') {
+    const q = new URL(req.url).searchParams
+    const from = q.get('from') ?? '', to = q.get('to') ?? ''
+    if (!DATE.test(from) || !DATE.test(to)) return no(400, 'Choose the dates.')
+    const { results } = await env.DB.prepare(
+      `SELECT b.branch AS branch, b.channel AS channel, json_extract(l.value, '$.id') AS id, json_extract(l.value, '$.name') AS name,
+       SUM(json_extract(l.value, '$.qty')) AS qty, SUM(json_extract(l.value, '$.qty') * json_extract(l.value, '$.price')) AS value
+       FROM pos_bills b, json_each(b.data, '$.lines') l
+       WHERE b.cancelled_at IS NULL AND b.date >= ? AND b.date <= ?${only ? ' AND b.branch = ?' : ''}
+       GROUP BY b.branch, b.channel, id, name ORDER BY b.branch, name`,
+    ).bind(...(only ? [from, to, only] : [from, to])).all()
+    return ok(results)
+  }
+
+  // GSTR-1 from the POS bills (phase 6): totals by GST rate and order source, and each bill number series
+  // (one per outlet, device and year) with its first and last number, bills issued and bills cancelled.
+  if (route === 'GET gstr1') {
+    const q = new URL(req.url).searchParams
+    const from = q.get('from') ?? '', to = q.get('to') ?? ''
+    if (!DATE.test(from) || !DATE.test(to)) return no(400, 'Choose the dates.')
+    const live = (col: string) => `SUM(CASE WHEN cancelled_at IS NULL THEN ${col} ELSE 0 END)`
+    const where = `source = 'own' AND date >= ? AND date <= ?${only ? ' AND branch = ?' : ''}`
+    const args = only ? [from, to, only] : [from, to]
+    const rates = await env.DB.prepare(
+      `SELECT json_extract(data, '$.gstRate') AS rate, channel, ${live('1')} AS bills, ${live('taxable')} AS taxable, ${live('tax')} AS tax, ${live('total')} AS total
+       FROM pos_bills WHERE ${where} GROUP BY rate, channel ORDER BY rate, channel`).bind(...args).all()
+    const series = await env.DB.prepare(
+      `SELECT branch, substr(no, 1, 9) AS series, MIN(no) AS first, MAX(no) AS last, COUNT(*) AS issued, SUM(cancelled_at IS NOT NULL) AS cancelled
+       FROM pos_bills WHERE ${where} GROUP BY branch, series ORDER BY branch, series`).bind(...args).all()
+    return ok({ rates: rates.results, series: series.results })
   }
 
   return no(404, 'Not found')

@@ -184,9 +184,23 @@ export async function sendPosBills(device: string, bills: PosBill[], cancels: Po
 export type PosDay = {
   branch: string; date: string; source: string; bills: number; cancelled: number
   taxable: number; container?: number; tax: number; roundOff: number; total: number; cash: number; upi: number; card: number // container: part of taxable (parcel charges)
+  discount?: number // what discounts took off the taxable value
+  swiggy?: number; zomato?: number; rapido?: number // app orders: bill totals the app owes us
 }
 export async function getPosSummary(from: string, to: string): Promise<PosDay[]> {
   return (await call('/api/pos/summary?' + new URLSearchParams({ from, to }).toString())).json() as Promise<PosDay[]>
+}
+/** One menu item's sales at an outlet through one order source (value as priced, paise). */
+export type PosItemSale = { branch: string; channel: string; id: string; name: string; qty: number; value: number }
+export async function getPosItems(from: string, to: string): Promise<PosItemSale[]> {
+  return (await call('/api/pos/items?' + new URLSearchParams({ from, to }).toString())).json() as Promise<PosItemSale[]>
+}
+export type PosGstr1 = {
+  rates: { rate: number; channel: string; bills: number; taxable: number; tax: number; total: number }[]
+  series: { branch: string; series: string; first: string; last: string; issued: number; cancelled: number }[]
+}
+export async function getPosGstr1(from: string, to: string): Promise<PosGstr1> {
+  return (await call('/api/pos/gstr1?' + new URLSearchParams({ from, to }).toString())).json() as Promise<PosGstr1>
 }
 
 /** Is the API reachable at all (no login needed)? */

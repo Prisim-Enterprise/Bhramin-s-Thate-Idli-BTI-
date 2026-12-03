@@ -7,6 +7,7 @@ export type PosItem = {
   id: string; name: string; category: string
   price: number // paise
   container?: number // parcel (container) charge per piece, paise, added on takeaway bills only; same GST setting as the price
+  appPrice?: number // price on Swiggy / Zomato / Rapido orders, paise (the counter price if not set)
   active: boolean
   outlets: Record<string, { price?: number; off?: boolean }> // an outlet's own price, or not sold there
 }
@@ -23,6 +24,7 @@ export type PosConfig = {
   business: string; gstin: string; footer: string
   paper: 58 | 80 // receipt width, mm
   kitchenSlip: boolean
+  maxDiscount: number // largest discount a cashier can give, hundredths of a percent of the food (0 = no discounts)
   outlets: Record<string, PosOutlet>
   menu: PosItem[]
 }
@@ -31,10 +33,15 @@ export const PAY_MODES = ['cash', 'upi', 'card'] as const
 export type PayMode = (typeof PAY_MODES)[number]
 export type Payments = Record<PayMode, number>
 export type OrderType = 'dinein' | 'takeaway'
+/** Where the order came from. App orders are paid to the app, which owes the money to us until it settles. */
+export const CHANNELS = ['counter', 'swiggy', 'zomato', 'rapido'] as const
+export type Channel = (typeof CHANNELS)[number]
+export const CHANNEL_NAME: Record<Channel, string> = { counter: 'Counter', swiggy: 'Swiggy', zomato: 'Zomato', rapido: 'Rapido' }
 export type BillItem = { id: string; name: string; price: number; qty: number; container?: number } // container: per piece, as it was when billed
 // items: food as priced · parcel: container charges as priced (takeaway) · taxable: food + containers without GST,
-// of which container is the containers' part · GST is on the whole taxable value.
-export type Totals = { items: number; parcel: number; taxable: number; container: number; cgst: number; sgst: number; roundOff: number; total: number }
+// of which container is the containers' part · GST is on the whole taxable value · discount: off the food, as priced,
+// and discountExcl: what it takes off the taxable value (taxable is after the discount).
+export type Totals = { items: number; parcel: number; discount: number; discountExcl: number; taxable: number; container: number; cgst: number; sgst: number; roundOff: number; total: number }
 
 export type PosBill = {
   no: string // e.g. B101-2627-000001
@@ -46,6 +53,9 @@ export type PosBill = {
   at: string // ISO time
   by: string // who billed
   type: OrderType
+  channel: Channel // counter, or the app the order came through
+  orderRef: string // the app's order number (app orders)
+  discountNote: string // why a discount was given
   lines: BillItem[]
   gstMode: GstMode; gstRate: number; rounded: boolean // as they were when the bill was made
   totals: Totals
@@ -60,7 +70,7 @@ export const DEFAULT_GST_RATE = 500
 export const blankOutlet = (): PosOutlet => ({ own: false, petpooja: false, address: '', phone: '', fssai: '' })
 export const blankConfig = (): PosConfig => ({
   gstMode: null, gstRate: DEFAULT_GST_RATE, sac: '', roundOff: true, business: '', gstin: '', footer: 'Thank you. Visit again!',
-  paper: 80, kitchenSlip: false, outlets: {}, menu: [],
+  paper: 80, kitchenSlip: false, maxDiscount: 0, outlets: {}, menu: [],
 })
 
 /** Bill numbers have room for two characters of outlet code. */
@@ -100,26 +110,34 @@ export const wholeRupees = (paise: number) => { const r = Math.floor(paise / 100
  * CGST and SGST are worked out as two equal halves of the rate, on food and parcel containers together
  * (containers are charged on takeaway bills only, and taxed like the food they carry).
  */
-export function totalsFor(lines: Pick<BillItem, 'price' | 'qty' | 'container'>[], gstMode: GstMode, gstRate: number, rounded: boolean, takeaway = false): Totals {
+export function totalsFor(lines: Pick<BillItem, 'price' | 'qty' | 'container'>[], gstMode: GstMode, gstRate: number, rounded: boolean, takeaway = false, discount = 0): Totals {
   const items = lines.reduce((s, l) => s + l.price * l.qty, 0)
   const parcel = takeaway ? lines.reduce((s, l) => s + (l.container ?? 0) * l.qty, 0) : 0
-  const gross = items + parcel
+  discount = Math.min(Math.max(0, discount), items) // off the food only, never the containers
+  const gross = items - discount + parcel
   const half = roundDiv(gross * gstRate, gstMode === 'included' ? 2 * (10_000 + gstRate) : 20_000)
   const taxable = gstMode === 'included' ? gross - 2 * half : gross
   // The containers' share of the taxable value (prices with GST: in proportion; GST added: as priced).
   const container = !parcel ? 0 : gstMode === 'included' ? roundDiv(parcel * taxable, gross) : parcel
   const exact = taxable + 2 * half
   const total = rounded ? wholeRupees(exact) : exact
-  return { items, parcel, taxable, container, cgst: half, sgst: half, roundOff: total - exact, total }
+  // The discount's taxable part: the food's taxable value without the discount, less what it is with it.
+  let discountExcl = 0
+  if (discount) { const t0 = totalsFor(lines, gstMode, gstRate, rounded, takeaway, 0); discountExcl = (t0.taxable - t0.container) - (taxable - container) }
+  return { items, parcel, discount, discountExcl, taxable, container, cgst: half, sgst: half, roundOff: total - exact, total }
 }
+
+/** A discount typed as a percentage (hundredths) of the food, in paise, rounded half up. */
+export const percentOf = (paise: number, hundredths: number) => roundDiv(paise * hundredths, 10_000)
 
 /**
  * Each line's amount without GST. They always add up exactly to the bill's taxable value: when prices include GST,
  * paise lost to rounding go to the lines that lost the most.
  */
-export function exclAmounts(lines: Pick<BillItem, 'price' | 'qty'>[], t: Pick<Totals, 'items' | 'taxable'> & { container?: number }): number[] {
+export function exclAmounts(lines: Pick<BillItem, 'price' | 'qty'>[], t: Pick<Totals, 'items' | 'taxable'> & { container?: number; discountExcl?: number }): number[] {
   if (!t.items) return lines.map(() => 0)
-  const food = t.taxable - (t.container ?? 0) // the food's taxable value: containers are shown on their own line
+  // The food's taxable value before any discount: containers and the discount are shown on their own lines.
+  const food = t.taxable - (t.container ?? 0) + (t.discountExcl ?? 0)
   const exact = lines.map((l) => l.price * l.qty * food)
   const out = exact.map((n) => Math.floor(n / t.items))
   const left = food - out.reduce((s, n) => s + n, 0)
@@ -157,6 +175,10 @@ export function cleanConfig(input: unknown): PosConfig | string {
   out.footer = str(input.footer, 120)
   out.paper = input.paper === 58 ? 58 : 80
   out.kitchenSlip = input.kitchenSlip === true
+  if (input.maxDiscount !== undefined && input.maxDiscount !== null) {
+    if (!whole(input.maxDiscount, 0, 10_000)) return 'The largest discount must be between 0% and 100%.'
+    out.maxDiscount = input.maxDiscount
+  }
   if (isObj(input.outlets)) {
     for (const [b, v] of Object.entries(input.outlets)) {
       if (!isOutlet(b) || !isObj(v)) continue
@@ -172,6 +194,7 @@ export function cleanConfig(input: unknown): PosConfig | string {
     if (!name) return 'Every menu item needs a name.'
     if (!whole(v.price, 1, MAX_PRICE)) return `${name} needs a price above ₹0.`
     if (v.container !== undefined && !whole(v.container, 0, MAX_PRICE)) return `${name}: the parcel charge must be ₹0 or more.`
+    if (v.appPrice !== undefined && v.appPrice !== 0 && !whole(v.appPrice, 1, MAX_PRICE)) return `${name}: the app price must be above ₹0, or left empty.`
     ids.add(id)
     const outlets: PosItem['outlets'] = {}
     if (isObj(v.outlets)) {
@@ -181,14 +204,14 @@ export function cleanConfig(input: unknown): PosConfig | string {
         if (o.price !== undefined || o.off === true) outlets[b] = { ...(o.price !== undefined && { price: o.price as number }), ...(o.off === true && { off: true }) }
       }
     }
-    out.menu.push({ id, name, category: str(v.category, 40) || 'Other', price: v.price, ...(v.container ? { container: v.container as number } : {}), active: v.active !== false, outlets })
+    out.menu.push({ id, name, category: str(v.category, 40) || 'Other', price: v.price, ...(v.container ? { container: v.container as number } : {}), ...(v.appPrice ? { appPrice: v.appPrice as number } : {}), active: v.active !== false, outlets })
   }
   return out
 }
 
-/** What an outlet sells, at its own prices. */
-export const menuFor = (c: PosConfig, branch: string): PosItem[] =>
-  c.menu.filter((i) => i.active && !i.outlets[branch]?.off).map((i) => ({ ...i, price: i.outlets[branch]?.price ?? i.price }))
+/** What an outlet sells, at its own prices (app orders at the app price, where one is set). */
+export const menuFor = (c: PosConfig, branch: string, channel: Channel = 'counter'): PosItem[] =>
+  c.menu.filter((i) => i.active && !i.outlets[branch]?.off).map((i) => ({ ...i, price: (channel !== 'counter' && i.appPrice) || (i.outlets[branch]?.price ?? i.price) }))
 
 /** Everything that still has to be set up before an outlet can bill. Empty = ready. */
 export function missingSetup(c: PosConfig | null, branch: string): string[] {
@@ -231,23 +254,38 @@ export function cleanBill(input: unknown): PosBill | string {
     lines.push({ id: str(l.id, 40), name: str(l.name, 80), price: l.price, qty: l.qty, ...(l.container ? { container: l.container as number } : {}) })
   }
   const rounded = input.rounded === true
+  // Bills from before app orders and discounts were added are counter bills without a discount.
+  const channel: Channel = input.channel === undefined ? 'counter' : (CHANNELS as readonly unknown[]).includes(input.channel) ? (input.channel as Channel) : ('' as Channel)
+  if (!channel) return 'The bill’s order source is not valid.'
   const type: OrderType = input.type === 'takeaway' ? 'takeaway' : 'dinein'
-  // Worked out again here (on the server too): the containers and the GST on them can't be changed on the way.
-  const totals = totalsFor(lines, gstMode, gstRate, rounded, type === 'takeaway')
+  if (channel !== 'counter' && type !== 'takeaway') return 'App orders are parcels (takeaway).'
   const sent = input.totals
+  const discount = sent.discount ?? 0
+  const items = lines.reduce((s, l) => s + l.price * l.qty, 0)
+  if (!whole(discount, 0, items)) return 'The discount can’t be more than the food.'
+  const discountNote = str(input.discountNote, 120)
+  if (discount && !discountNote) return 'A discount needs a reason.'
+  // Worked out again here (on the server too): the containers, the discount and the GST can't be changed on the way.
+  const totals = totalsFor(lines, gstMode, gstRate, rounded, type === 'takeaway', discount)
   // Bills made before parcel charges existed have no parcel / container figures: they count as 0.
   if ((Object.keys(totals) as (keyof Totals)[]).some((k) => (sent[k] ?? 0) !== totals[k])) return 'The bill total does not add up.'
   if (totals.total <= 0) return 'The bill total must be more than ₹0.'
   const { cash, upi, card } = input.pay
-  if (!whole(cash, 0, totals.total) || !whole(upi, 0, totals.total) || !whole(card, 0, totals.total) || cash + upi + card !== totals.total) return 'The payments do not add up to the bill total.'
   const given = input.given
-  if (!whole(given, 0, 1_000_000_000) || (given > 0 && given < cash)) return 'The cash received is less than the cash due.'
+  if (channel !== 'counter') {
+    // The customer paid the app: nothing is taken at the counter.
+    if (cash !== 0 || upi !== 0 || card !== 0 || given !== 0) return `${CHANNEL_NAME[channel]} orders are paid to ${CHANNEL_NAME[channel]}, not at the counter.`
+  } else {
+    if (!whole(cash, 0, totals.total) || !whole(upi, 0, totals.total) || !whole(card, 0, totals.total) || cash + upi + card !== totals.total) return 'The payments do not add up to the bill total.'
+    if (!whole(given, 0, 1_000_000_000) || (given > 0 && given < cash)) return 'The cash received is less than the cash due.'
+  }
+  const orderRef = channel === 'counter' ? '' : str(input.orderRef, 40)
   const s = input.seller
   const cart = str(input.cart, 60), token = str(input.token, 12)
   if (!cart || !token) return 'The bill could not be read.'
   return {
     no, cart, branch, register, token, date, at: when.toISOString(), by: str(input.by, 120),
-    type, lines, gstMode, gstRate, rounded, totals, pay: { cash, upi, card }, given,
+    type, channel, orderRef, discountNote, lines, gstMode, gstRate, rounded, totals, pay: { cash, upi, card }, given,
     seller: {
       business: str(s.business, 80), gstin: str(s.gstin, 15), address: str(s.address, 200), phone: str(s.phone, 20),
       fssai: str(s.fssai, 14), sac: str(s.sac, 8), footer: str(s.footer, 120),

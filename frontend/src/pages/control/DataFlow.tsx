@@ -39,7 +39,7 @@ const STORES: { id: string; label: string; where: string; icon: LucideIcon; kind
   { id: 'bills', label: 'Bills', where: 'Cloudflare D1', icon: Database, kinds: ['bills'] },
   { id: 'files', label: 'Bill, receipt & audio files', where: 'Cloudflare R2', icon: HardDrive, kinds: ['uploads'] },
   { id: 'sarvam', label: 'Handwriting reader', where: 'Sarvam AI · 10 a day', icon: Brain, kinds: [] },
-  { id: 'kitchenData', label: 'Kitchen data', where: 'Cloudflare D1', icon: Database, kinds: ['indents', 'stockMoves', 'closingStock'] },
+  { id: 'kitchenData', label: 'Kitchen data', where: 'Cloudflare D1', icon: Database, kinds: ['indents', 'stockMoves', 'closingStock', 'posRecipes'] },
   { id: 'settings', label: 'Permissions, POS rules, switch, activity log', where: 'Cloudflare D1', icon: Database, kinds: [] },
   { id: 'auth', label: 'Logins & passwords', where: 'Supabase Auth', icon: KeyRound, kinds: [] },
 ]

@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { API_ON, getPosConfig, getPosSummary, putPosConfig, registerPosDevice, sendPosBills, type PosCancel, type PosDay } from '../lib/api'
+import { API_ON, getPosConfig, getPosGstr1, getPosItems, getPosSummary, putPosConfig, registerPosDevice, sendPosBills, type PosCancel, type PosDay, type PosGstr1, type PosItemSale } from '../lib/api'
 import {
-  billNo, cleanBill, cleanConfig, fyOf, indiaDate, menuFor, missingSetup, totalsFor,
-  type BillItem, type OrderType, type Payments, type PosBill, type PosConfig,
+  CHANNEL_NAME, billNo, cleanBill, cleanConfig, fyOf, indiaDate, menuFor, missingSetup, totalsFor,
+  type BillItem, type Channel, type OrderType, type Payments, type PosBill, type PosConfig,
 } from './posRules'
 
 // POS data on this device. Bills are saved in the browser's database (IndexedDB) first, then sent to the server.
@@ -157,7 +157,11 @@ export async function setUpDevice(branch: string): Promise<number> {
 
 /* ---------- Bills ---------- */
 
-export type Sale = { cart: string; branch: string; type: OrderType; lines: BillItem[]; pay: Payments; given: number; by: string; config: PosConfig }
+export type Sale = {
+  cart: string; branch: string; type: OrderType; lines: BillItem[]; pay: Payments; given: number; by: string; config: PosConfig
+  channel?: Channel; orderRef?: string
+  discount?: number; discountNote?: string // off the food, paise as priced
+}
 
 /** Save a sale. Returns only after it's on the disk, so it's safe to print. The same cart always gives the same bill. */
 export async function createBill(sale: Sale): Promise<LocalBill> {
@@ -165,8 +169,13 @@ export async function createBill(sale: Sale): Promise<LocalBill> {
   const missing = missingSetup(config, branch)
   if (missing.length) throw new Error('This outlet isn’t ready to bill: ' + missing.join(', ') + '.')
   if (state.clockWrong) throw new Error('This device’s date or time is wrong. Correct it, then try again.')
-  const sold = new Map(menuFor(config, branch).map((i) => [i.id, i.price]))
+  const channel = sale.channel ?? 'counter'
+  const sold = new Map(menuFor(config, branch, channel).map((i) => [i.id, i.price]))
   if (sale.lines.some((l) => sold.get(l.id) !== l.price)) throw new Error('The menu changed while this bill was open. Clear the bill and add the items again.')
+  const discount = sale.discount ?? 0
+  const food = sale.lines.reduce((s, l) => s + l.price * l.qty, 0)
+  if (discount && discount * 10_000 > food * (config.maxDiscount ?? 0)) throw new Error(`The discount is more than the ${(config.maxDiscount ?? 0) / 100}% allowed.`)
+  if (channel !== 'counter' && !sale.orderRef?.trim()) throw new Error(`Enter the ${CHANNEL_NAME[channel]} order number.`)
 
   const saved = await write(async (meta, bills) => {
     const already = (await ask(bills.index('cart').get(sale.cart))) as LocalBill | undefined
@@ -187,8 +196,9 @@ export async function createBill(sale: Sale): Promise<LocalBill> {
     const o = config.outlets[branch]
     const bill = cleanBill({
       no: billNo(branch, reg.register, date, seq), cart: sale.cart, branch, register: reg.register, token: `${reg.register}-${dayCount}`,
-      date, at, by: sale.by, type: sale.type, lines: sale.lines, gstMode: config.gstMode, gstRate: config.gstRate, rounded: config.roundOff,
-      totals: totalsFor(sale.lines, config.gstMode!, config.gstRate!, config.roundOff, sale.type === 'takeaway'), pay: sale.pay, given: sale.given,
+      date, at, by: sale.by, type: sale.type, channel, orderRef: sale.orderRef ?? '', discountNote: sale.discountNote ?? '',
+      lines: sale.lines, gstMode: config.gstMode, gstRate: config.gstRate, rounded: config.roundOff,
+      totals: totalsFor(sale.lines, config.gstMode!, config.gstRate!, config.roundOff, sale.type === 'takeaway', discount), pay: sale.pay, given: sale.given,
       seller: { business: config.business, gstin: config.gstin, address: o.address, phone: o.phone, fssai: o.fssai, sac: config.sac, footer: config.footer },
     } satisfies Record<keyof PosBill, unknown>)
     if (typeof bill === 'string') throw new Error(bill)
@@ -320,12 +330,56 @@ export async function salesTotals(from: string, to: string, outlet: string | nul
   for (const { bill, cancel } of await read<LocalBill[]>('bills', (s) => s.getAll())) {
     if (bill.date < from || bill.date > to || (outlet && bill.branch !== outlet)) continue
     const key = bill.branch + bill.date
-    const d = days.get(key) ?? { branch: bill.branch, date: bill.date, source: 'own', bills: 0, cancelled: 0, taxable: 0, container: 0, tax: 0, roundOff: 0, total: 0, cash: 0, upi: 0, card: 0 }
+    const d = days.get(key) ?? { branch: bill.branch, date: bill.date, source: 'own', bills: 0, cancelled: 0, taxable: 0, container: 0, discount: 0, tax: 0, roundOff: 0, total: 0, cash: 0, upi: 0, card: 0, swiggy: 0, zomato: 0, rapido: 0 }
     days.set(key, d)
     if (cancel) { d.cancelled++; continue }
     d.bills++
-    d.taxable += bill.totals.taxable; d.container = (d.container ?? 0) + (bill.totals.container ?? 0); d.tax += bill.totals.cgst + bill.totals.sgst; d.roundOff += bill.totals.roundOff; d.total += bill.totals.total
+    d.taxable += bill.totals.taxable; d.container = (d.container ?? 0) + (bill.totals.container ?? 0); d.discount = (d.discount ?? 0) + (bill.totals.discountExcl ?? 0)
+    d.tax += bill.totals.cgst + bill.totals.sgst; d.roundOff += bill.totals.roundOff; d.total += bill.totals.total
     d.cash += bill.pay.cash; d.upi += bill.pay.upi; d.card += bill.pay.card
+    const ch = bill.channel ?? 'counter'
+    if (ch !== 'counter') d[ch] = (d[ch] ?? 0) + bill.totals.total
   }
   return [...days.values()].sort((a, b) => b.date.localeCompare(a.date) || a.branch.localeCompare(b.branch))
+}
+
+/** Bills on this device in a period (demo: there is no server to ask). */
+async function localBills(from: string, to: string, outlet: string | null) {
+  return (await read<LocalBill[]>('bills', (s) => s.getAll())).filter(({ bill }) => bill.date >= from && bill.date <= to && (!outlet || bill.branch === outlet))
+}
+
+/** Each menu item's sales (phase 5). From the server; without one (demo), from the bills on this device. */
+export async function itemSales(from: string, to: string, outlet: string | null): Promise<PosItemSale[]> {
+  if (API_ON) return getPosItems(from, to)
+  const m = new Map<string, PosItemSale>()
+  for (const { bill, cancel } of await localBills(from, to, outlet)) {
+    if (cancel) continue
+    for (const l of bill.lines) {
+      const ch = bill.channel ?? 'counter', k = [bill.branch, ch, l.id, l.name].join('|')
+      const r = m.get(k) ?? { branch: bill.branch, channel: ch, id: l.id, name: l.name, qty: 0, value: 0 }
+      r.qty += l.qty; r.value += l.qty * l.price
+      m.set(k, r)
+    }
+  }
+  return [...m.values()]
+}
+
+/** GSTR-1 figures from the POS bills (phase 6). From the server; without one (demo), from the bills on this device. */
+export async function gstr1Figures(from: string, to: string, outlet: string | null): Promise<PosGstr1> {
+  if (API_ON) return getPosGstr1(from, to)
+  const rates = new Map<string, PosGstr1['rates'][number]>(), series = new Map<string, PosGstr1['series'][number]>()
+  for (const { bill, cancel } of await localBills(from, to, outlet)) {
+    const sk = bill.branch + '|' + bill.no.slice(0, 9)
+    const s = series.get(sk) ?? { branch: bill.branch, series: bill.no.slice(0, 9), first: bill.no, last: bill.no, issued: 0, cancelled: 0 }
+    s.issued++; if (cancel) s.cancelled++
+    if (bill.no < s.first) s.first = bill.no
+    if (bill.no > s.last) s.last = bill.no
+    series.set(sk, s)
+    const ch = bill.channel ?? 'counter', rk = bill.gstRate + '|' + ch
+    const r = rates.get(rk) ?? { rate: bill.gstRate, channel: ch, bills: 0, taxable: 0, tax: 0, total: 0 }
+    rates.set(rk, r)
+    if (cancel) continue
+    r.bills++; r.taxable += bill.totals.taxable; r.tax += bill.totals.cgst + bill.totals.sgst; r.total += bill.totals.total
+  }
+  return { rates: [...rates.values()], series: [...series.values()].sort((a, b) => a.series.localeCompare(b.series)) }
 }
