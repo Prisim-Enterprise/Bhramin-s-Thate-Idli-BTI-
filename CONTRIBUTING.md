@@ -12,25 +12,25 @@ Split by **area**, not by file, so you rarely edit the same files.
 
 | Person | Owns | Folder |
 |---|---|---|
-| **Person A** | Screens (frontend) | `frontend/` |
-| **Person B** | Server, database, file reading, Tally export (backend) | `backend/` |
+| **Person A** | Screens (frontend) | `software/frontend/` |
+| **Person B** | Server, database, file reading, Tally export (backend) | `software/backend/` |
 
 When the backend is not busy yet, split the frontend by section instead:
 
 | Area | Folder |
 |---|---|
-| Accounting reports, OCR bills, uploads | `frontend/src/pages/admin/reports/`, `OcrBills.tsx`, `components/BookUpload.tsx` |
-| Kitchen (indents, stock, purchase orders) | `frontend/src/pages/admin/Indents.tsx`, `Storage.tsx`, `PurchaseOrders.tsx` |
-| Setup, users, roles, Control Panel | `frontend/src/pages/control/`, `BranchesIntegrations.tsx` |
+| Accounting reports, OCR bills, uploads | `software/frontend/src/pages/admin/reports/`, `OcrBills.tsx`, `components/BookUpload.tsx` |
+| Kitchen (indents, stock, purchase orders) | `software/frontend/src/pages/admin/Indents.tsx`, `Storage.tsx`, `PurchaseOrders.tsx` |
+| Setup, users, roles, Control Panel (separate app) | `control-panel/frontend/src/pages/` |
 
 ### Shared files – tell the other person before editing
 
 These are used by every page, so two people changing them at once causes conflicts:
 
-- `frontend/src/data/mock.ts` – data and types
-- `frontend/src/App.tsx` – page routes
-- `frontend/src/components/Layout.tsx` – sidebar and menus
-- `frontend/src/components/ui.tsx` – shared buttons, cards, tables
+- `software/frontend/src/data/mock.ts` – data and types
+- `software/frontend/src/App.tsx` – page routes
+- `software/frontend/src/components/Layout.tsx` – sidebar and menus
+- `software/frontend/src/components/ui.tsx` – shared buttons, cards, tables
 
 Send a quick message ("editing Layout.tsx for the next hour") and merge those changes quickly.
 
@@ -44,7 +44,7 @@ Send a quick message ("editing Layout.tsx for the next hour") and merge those ch
 
 ```
 git clone https://github.com/Prisim-Enterprise/Bhramin-s-Thate-Idli-BTI-.git
-cd Bhramin-s-Thate-Idli-BTI-/frontend
+cd Bhramin-s-Thate-Idli-BTI-/software/frontend
 npm install
 npm run dev
 ```
@@ -56,10 +56,10 @@ npm run dev
 ## 3. The rules
 
 1. **`main` is the live site.** Whatever is on `main` is deployed to Vercel. Never push straight to `main`.
-2. **One task = one branch.** Name it after the task: `feature/statements-inbox`, `fix/sales-report-total`, `backend/login-api`.
+2. **One task = one branch.** Name it after the task: `feature/statements-inbox`, `fix/sales-report-total`, `software/backend/login-api`.
 3. **Keep branches small and short.** Merge within 1–2 days. Big, long branches cause painful conflicts.
 4. **Every change goes through a Pull Request (PR)** and the other person approves it.
-5. **Build before you push.** Run `npm run build` in `frontend/`. If it fails, fix it first.
+5. **Build before you push.** Run `npm run build` in `software/frontend/`. If it fails, fix it first.
 
 ---
 
@@ -148,12 +148,12 @@ Use **GitHub Issues** plus a **Project board** on the repo:
 | Real login screen (connect to backend login) | Ledger name mapping (Tally ledger list → app) |
 | Replace sample data in `mock.ts` with API calls, page by page | Matching: POS vs Swiggy/Zomato/Mobikwik vs bank |
 
-Agree on the **API shape first** (which URLs, what data they return) and write it down in `backend/README.md`, so frontend and backend can be built at the same time.
+Agree on the **API shape first** (which URLs, what data they return) and write it down in `software/backend/README.md`, so frontend and backend can be built at the same time.
 
 ---
 
 ## 8. One-time GitHub and Vercel settings (repo owner)
 
 - **Protect `main`:** *Settings → Branches → Add rule* for `main`: require a pull request and 1 approval before merging.
-- **Vercel:** project connected to this repo, Root Directory `frontend`, Production Branch `main`. Every PR then gets its own preview link.
+- **Vercel:** project connected to this repo, Root Directory `software/frontend`, Production Branch `main`. A second Vercel project for the Control Panel uses Root Directory `control-panel/frontend`. Every PR then gets its own preview link.
 - **Secrets:** never commit passwords, API keys or bank details. Use Vercel *Environment Variables* and a local `.env` file (already ignored by Git).

@@ -1,0 +1,14 @@
+{
+  "name": "bti-control-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8788",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "typescript": "5.6.3",
+    "wrangler": "4.155.0"
+  }
+}

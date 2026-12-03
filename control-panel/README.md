@@ -1,35 +1,56 @@
 # Prisim Control Panel
 
-All settings and access controls live here. It runs inside the frontend app at **`/control`**
-(locally http://localhost:5173/control, live https://bhramin-s-thate-idli-bti.vercel.app/control).
+Settings, money rules and access for the BTI app. A separate app with its own address, for Central Kitchen admins only.
+Other roles are refused, by the screens and by its API.
 
-- Admins only. Other roles are refused, even if they open the address directly.
-- Admins switch between it and the Centre Kitchen Dashboard from the sidebar or the account menu.
-- The screens are in `frontend/src/pages/control/`.
+| Folder | What it is |
+|---|---|
+| `frontend/` | React app (Vite). Its own Vercel project with Root Directory `control-panel/frontend`. Locally http://localhost:5174 |
+| `backend/` | Cloudflare Worker `bti-control-api`. Same D1 database (`bti-db`) as the BTI app API |
 
-## What's in it
+## How it connects to the BTI app (`software/`)
+
+- **Sign-in:** the same Supabase logins. Each app has its own address, so you sign in to each once.
+- **Shared code:** the frontend imports the app's sign-in, roles, UI and data from `software/frontend/src` as `@bti/...`.
+  The Worker imports the sign-in check, settings and audit log from `software/backend/src/core.ts`.
+- **Its own API (`bti-control-api`):** logins (list, add, change), the permission matrix, what each outlet may open,
+  turning the dashboards on or off, and the activity log.
+- **The app's API (`bti-api`):** everything the Control Panel only reads (sales, expenses, bills, POS, Sarvam usage).
+  The app API still reads permissions and the dashboards switch; it no longer changes them.
+- **Links between them:** in the Control Panel, a link to an app page (`/admin/...`) opens the app at `VITE_APP_URL`.
+  In the app, the admin's "Prisim Control Panel" button and old `/control/...` links open the Control Panel at `VITE_CONTROL_URL`.
+
+## Pages
 
 | Section | Pages |
 |---|---|
-| Setup | Control Overview, Restaurants & Branches, Branch Integrations |
-| Money | Sales, Expenses, Bill Reading (Sarvam usage and daily limit), Purchases & Vendors, Deductions, Salary |
-| Access & System | Users & Login, Role Permissions, Integrations & AI |
+| Setup | Control Overview, Whole App, Restaurants & Branches, Branch Integrations, Centre Kitchen |
+| Money | Sales, Expenses, Bill Reading, Purchases & Vendors, Deductions, Salary |
+| Access & System | Users & Login, Roles & Outlet Access, Activity, Data Flow, Integrations & AI |
 
-The Centre Kitchen Dashboard keeps only day-to-day work: Dashboard, Branch Dashboards, Accounting and Kitchen Manager.
+## Settings
 
-## If it becomes its own app later
+Frontend (`frontend/.env`, public values only; on Vercel as Environment Variables):
 
-Use the same Supabase project for sign-in, the same Cloudflare API, and a new Vercel project with Root Directory `control-panel`.
+| Name | Value |
+|---|---|
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | same as the BTI app |
+| `VITE_API_URL` | the BTI app API, `https://bti-api.bti-api.workers.dev` |
+| `VITE_CONTROL_API_URL` | this app's API, `https://bti-control-api.bti-api.workers.dev` |
+| `VITE_APP_URL` | the BTI app, `https://bhramin-s-thate-idli-bti.vercel.app` |
 
-## Access & tracking (added Oct 2026)
+The BTI app needs `VITE_CONTROL_URL` = this app's Vercel address (its links to the Control Panel are hidden until it is set).
 
-- **Users & Login** – real logins (Supabase). Create a login with a temporary password, set role and branch
-  ("all branches" or one branch only), turn a login off (blocked by the API at once), set a new password.
-  Needs the Worker secret `SUPABASE_SECRET_KEY` (`npx wrangler secret put SUPABASE_SECRET_KEY` in `backend/`).
-- **Role Permissions** – saved on the server (`settings` table) and enforced by the API for every save/delete/upload.
-- **Activity** – the API's audit log: who saved, deleted, uploaded, read a bill or changed a setting, per login.
-- **Data Flow** – diagram from each role or login → screens → where data is kept → the reports it feeds,
-  live connection status, and one strip per login.
+Backend: `backend/wrangler.toml` holds only public values. Add the Control Panel's Vercel address to `ALLOWED_ORIGINS`
+there and in `software/backend/wrangler.toml`. The one secret, for managing logins:
+`npx wrangler secret put SUPABASE_SECRET_KEY` (run it yourself in `backend/`; never put the key in a file).
 
-Reports (Profit & Loss, Expenses, Purchases, Food Cost, Deductions) are worked out from day entries
-(Imprest Book PDFs) and bills posted from the OCR Bill Inbox – see `frontend/src/data/analytics.ts`.
+## Run locally
+
+```
+cd control-panel/frontend
+npm install
+npm run dev        # http://localhost:5174 (the BTI app on 5173)
+```
+
+Its tests run with the app's: `npm run test:access` in `software/frontend` checks both APIs.

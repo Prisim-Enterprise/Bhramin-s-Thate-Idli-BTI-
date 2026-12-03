@@ -1,0 +1,18 @@
+# Prisim Control Panel API on Cloudflare Workers: logins, permissions, outlet access, the dashboards switch, activity.
+# Same D1 database as the BTI app API (software/backend). No secrets live here.
+# Needs the secret SUPABASE_SECRET_KEY for managing logins: npx wrangler secret put SUPABASE_SECRET_KEY
+name = "bti-control-api"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+
+[vars]
+SUPABASE_URL = "https://lkmibidtkzrmkohoprgd.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_VU8VNcKmFNm92gXSXD0KAg_DVRxlkNi"
+# Websites allowed to call this API (comma separated): the Control Panel site, and local development.
+# Add the Control Panel's Vercel address here once its project exists.
+ALLOWED_ORIGINS = "http://localhost:5174"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bti-db"
+database_id = "07121c41-e4d1-451e-a2d1-97c88cb614dd"
