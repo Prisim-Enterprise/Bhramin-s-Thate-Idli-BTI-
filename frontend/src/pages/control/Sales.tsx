@@ -70,7 +70,7 @@ export default function Sales() {
           <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div><dt className="text-xs text-slate-500">GST on bills</dt><dd className="font-medium">{config.gstMode === 'included' ? 'Included in prices' : config.gstMode === 'added' ? 'Added on top' : 'Not chosen yet (no bills)'}</dd></div>
             <div><dt className="text-xs text-slate-500">GST rate</dt><dd className="font-medium">{rate != null ? `${rate}% (CGST ${rate / 2}% + SGST ${rate / 2}%)` : '—'}</dd></div>
-            <div><dt className="text-xs text-slate-500">Round off</dt><dd className="font-medium">{config.roundOff ? 'To the nearest rupee' : 'Off'}</dd></div>
+            <div><dt className="text-xs text-slate-500">Round off</dt><dd className="font-medium">{config.roundOff ? 'Whole rupees: 50p or less down, above 50p up' : 'Off'}</dd></div>
             <div><dt className="text-xs text-slate-500">Menu</dt><dd className="font-medium">{config.menu.length} items</dd></div>
           </dl>
         ) : <p className="text-sm text-slate-500">The POS has not been set up yet. Open POS Setup to choose GST, round off and the menu.</p>}

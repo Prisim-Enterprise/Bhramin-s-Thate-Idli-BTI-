@@ -1,5 +1,5 @@
 import { CASH_LEDGER, cashBalanceBefore } from './cashBook'
-import { addLedger, addManualVoucher, customLedgersNow, groupOf, ledgerKey, type ManualVoucher } from './ledgerStore'
+import { addLedger, addManualVoucher, customLedgersNow, groupOf, ledgerKey, type ManualVoucher, type ReceiptFile } from './ledgerStore'
 import { defaultHead, type Head } from './mis'
 import { imprestLedger } from './books'
 import { branchName } from './mock'
@@ -22,6 +22,7 @@ export type CashRegLine = {
   head: string // the other ledger: what was paid for, or where the cash came from
   remark: string
   balance: number // cash in hand after this line
+  slip?: ReceiptFile // the slip (bill photo / PDF) kept with the line
   own: boolean // entered in this register (can be deleted here)
   kind: Head | null // for payments: the MIS head (salary, rent, current bill …)
 }
@@ -29,7 +30,7 @@ export type CashRegLine = {
 const r2 = (n: number) => Math.round(n * 100) / 100
 const isCash = (l: string) => ledgerKey(l) === ledgerKey(CASH_LEDGER)
 
-export function saveCashLine(x: { date: string; kind: 'payment' | 'receipt'; particulars: string; amount: number; branch: string; head: string; remark?: string; paidTo?: string; by: string }): string {
+export function saveCashLine(x: { date: string; kind: 'payment' | 'receipt'; particulars: string; amount: number; branch: string; head: string; remark?: string; paidTo?: string; slip?: ReceiptFile; by: string }): string {
   const head = x.head.trim(), particulars = x.particulars.trim()
   if (!particulars) throw new Error('Enter the particulars.')
   if (!(x.amount > 0)) throw new Error('Enter the amount.')
@@ -49,6 +50,7 @@ export function saveCashLine(x: { date: string; kind: 'payment' | 'receipt'; par
     narration: `${particulars}${x.remark?.trim() ? ` · ${x.remark.trim()}` : ''} (Central Kitchen cash, ${branchName(x.branch)})`,
     paidTo: pay ? x.paidTo?.trim() || undefined : undefined,
     cashReg: { particulars, remark: x.remark?.trim() || undefined },
+    receipt: x.slip,
     addedBy: x.by, addedAt: now,
   })
   if (!ok) throw new Error('Could not save. Check your connection and try again.')
@@ -70,7 +72,7 @@ export function cashRegister(vouchers: ManualVoucher[], from: string, to: string
     bal = r2(bal + cash)
     lines.push({
       id: v.id, date: v.date, particulars: v.cashReg?.particulars ?? (v.narration || head), payment: cash < 0 ? r2(-cash) : 0, receipt: cash > 0 ? r2(cash) : 0,
-      branch: v.branch, head, remark: v.cashReg?.remark ?? '', balance: bal, own: !!v.cashReg,
+      branch: v.branch, head, remark: v.cashReg?.remark ?? '', balance: bal, own: !!v.cashReg, slip: v.receipt,
       kind: cash < 0 && others[0] ? defaultHead({ ledger: others[0].ledger, type: 'expense' }) : null,
     })
   }

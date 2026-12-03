@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import worker, { type Env } from '../../backend/src/index'
-import { billNo, blankConfig, blankOutlet, cleanBill, cleanConfig, exclAmounts, fyOf, indiaDate, menuFor, missingSetup, toPaise, totalsFor, type PosBill, type PosConfig } from '../src/data/posRules'
+import { billNo, blankConfig, blankOutlet, cleanBill, cleanConfig, exclAmounts, fyOf, indiaDate, menuFor, missingSetup, toPaise, totalsFor, wholeRupees, type PosBill, type PosConfig } from '../src/data/posRules'
 import { receiptHtml } from '../src/lib/posPrint'
 import { moneyCheck } from '../src/data/posMoney'
 
@@ -75,7 +75,17 @@ test('GST: included in the price, or added on top', () => {
   const one = [{ price: 5000, qty: 1 }]
   assert.deepEqual(totalsFor(one, 'included', 500, true), { items: 5000, parcel: 0, taxable: 4762, container: 0, cgst: 119, sgst: 119, roundOff: 0, total: 5000 })
   assert.deepEqual(totalsFor(one, 'added', 500, false), { items: 5000, parcel: 0, taxable: 5000, container: 0, cgst: 125, sgst: 125, roundOff: 0, total: 5250 })
-  assert.deepEqual(totalsFor(one, 'added', 500, true), { items: 5000, parcel: 0, taxable: 5000, container: 0, cgst: 125, sgst: 125, roundOff: 50, total: 5300 })
+  // ₹52.50 exactly: 50 paise rounds down
+  assert.deepEqual(totalsFor(one, 'added', 500, true), { items: 5000, parcel: 0, taxable: 5000, container: 0, cgst: 125, sgst: 125, roundOff: -50, total: 5200 })
+})
+
+test('round off: 50 paise or less down, more than 50 paise up', () => {
+  assert.equal(wholeRupees(737), 700)
+  assert.equal(wholeRupees(750), 700)
+  assert.equal(wholeRupees(751), 800)
+  assert.equal(wholeRupees(799), 800)
+  assert.equal(wholeRupees(800), 800)
+  assert.equal(wholeRupees(1), 0)
 })
 
 test('Outlet sales default to 5% GST (2.5% CGST + 2.5% SGST), but how prices work must still be chosen', () => {
@@ -109,7 +119,7 @@ test('The receipt shows item amounts as excl, with CGST and SGST on their own li
       .replace(/<style>.*<\/style>/s, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
   }
   const incl = show('included')
-  assert.match(incl, /Item Item Amount \(excl\) Thatte Idli 2 × 50\.00 incl\. GST 95.24 Coffee 1 × 25\.50 incl\. GST 24.28 Item Amount \(excl\) 119\.52 CGST 2\.5% 2\.99 SGST 2\.5% 2\.99 Round off 0\.50 TOTAL ₹126\.00/)
+  assert.match(incl, /Item Item Amount \(excl\) Thatte Idli 2 × 50\.00 incl\. GST 95.24 Coffee 1 × 25\.50 incl\. GST 24.28 Item Amount \(excl\) 119\.52 CGST 2\.5% 2\.99 SGST 2\.5% 2\.99 Round off -0.50 TOTAL ₹125.00/)
   const added = show('added')
   assert.match(added, /Thatte Idli 2 × 50\.00 100\.00 Coffee 1 × 25\.50 25\.50 Item Amount \(excl\) 125\.50 CGST 2\.5% 3\.14 SGST 2\.5% 3\.14 Round off 0\.22 TOTAL ₹132\.00/)
 })

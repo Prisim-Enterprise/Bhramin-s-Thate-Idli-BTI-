@@ -153,7 +153,7 @@ export default function PosSetup() {
                   <Field label="SAC code (optional)"><input className={inputCls} maxLength={8} value={d.sac} onChange={(e) => edit({ sac: e.target.value })} /></Field>
                 </div>
                 {!!toPaise(d.gstRate) && <p className="text-sm text-slate-600">On the bill: CGST {toPaise(d.gstRate)! / 200}% + SGST {toPaise(d.gstRate)! / 200}%</p>}
-                <div className="flex items-center justify-between text-sm"><span>Round the bill to the nearest rupee</span><Toggle label="Round off" checked={d.roundOff} onChange={() => edit({ roundOff: !d.roundOff })} /></div>
+                <div className="flex items-center justify-between text-sm"><span>Round the bill to whole rupees (50p or less down, above 50p up)</span><Toggle label="Round off" checked={d.roundOff} onChange={() => edit({ roundOff: !d.roundOff })} /></div>
               </div>
             </Card>
             <Card title="Receipt">

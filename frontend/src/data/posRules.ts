@@ -93,6 +93,8 @@ export function billNo(branch: string, register: number, date: string, seq: numb
 
 /** Divide and round half up, using whole numbers only. */
 const roundDiv = (n: number, d: number) => Math.floor((2 * n + d) / (2 * d))
+/** Round off to whole rupees (amounts in paise): 50 paise or less goes down, more than 50 paise goes up. ₹7.37 → ₹7, ₹7.50 → ₹7, ₹7.51 → ₹8. */
+export const wholeRupees = (paise: number) => { const r = Math.floor(paise / 100); return (paise - r * 100 > 50 ? r + 1 : r) * 100 }
 
 /**
  * CGST and SGST are worked out as two equal halves of the rate, on food and parcel containers together
@@ -107,7 +109,7 @@ export function totalsFor(lines: Pick<BillItem, 'price' | 'qty' | 'container'>[]
   // The containers' share of the taxable value (prices with GST: in proportion; GST added: as priced).
   const container = !parcel ? 0 : gstMode === 'included' ? roundDiv(parcel * taxable, gross) : parcel
   const exact = taxable + 2 * half
-  const total = rounded ? roundDiv(exact, 100) * 100 : exact
+  const total = rounded ? wholeRupees(exact) : exact
   return { items, parcel, taxable, container, cgst: half, sgst: half, roundOff: total - exact, total }
 }
 
