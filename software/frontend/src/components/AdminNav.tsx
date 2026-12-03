@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import {
   Boxes, Briefcase, Calculator, ChefHat, ChevronDown, ChevronRight, Clock, ClipboardCheck, Contact, FileBarChart, Globe, LayoutDashboard,
   LayoutGrid, ListChecks, Wallet, Megaphone, PackageSearch, Receipt, Store, UtensilsCrossed, type LucideIcon,
-  PackageCheck, Settings2, Mic, ShoppingBag, Truck, CookingPot, FileSpreadsheet,
+  PackageCheck, Settings2, Mic, ShoppingBag, Truck, CookingPot,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { accountingOnly, type ModuleId } from '../data/mock'
@@ -30,7 +30,6 @@ export const adminSidebar = (): SideEntry[] => (cached ??= [
     { to: '/admin/pos', label: 'POS Billing', icon: Calculator, module: 'sales' },
     { to: '/admin/pos/setup', label: 'POS Setup', icon: Settings2, module: 'settings', central: true },
     { to: '/admin/pos/food-cost', label: 'POS Food Cost', icon: CookingPot, module: 'sales', anyOf: ['sales', 'indent'], central: true },
-    { to: '/admin/pos/gstr1', label: 'GSTR-1 (POS)', icon: FileSpreadsheet, module: 'accounts', central: true },
     { to: '/admin/live-orders', label: 'Live Orders', icon: Clock, module: 'sales' },
     { to: '/admin/online-orders', label: 'Online Orders', icon: Globe, module: 'sales' },
     { to: '/admin/store-actions', label: 'Menu & Store Actions', icon: Receipt, module: 'sales' },

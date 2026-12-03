@@ -5,9 +5,10 @@ import { AlertTriangle, Bell, BellRing, FileWarning, PackageX, Scale, Volume2, V
 import { playAlertSound, setSoundOn, soundOn } from '../lib/alertSound'
 import { useApp } from '../context/AppContext'
 import { accountingOnly, branchName } from '../data/mock'
-import { niceDate, useEntries } from '../data/entries'
+import { niceDate } from '../data/entries'
 import { LOW_SHARE, useStockAlerts, type StockAlert } from '../data/kitchen'
 import { partnerName, reconcileAlerts, usePartnerTerms, useSettlements, type ReconcileAlert } from '../data/settlements'
+import { useSalesEntries } from '../data/posDays'
 
 const store = (key: string) => ({
   read: (): string[] => { try { return JSON.parse(localStorage.getItem(key) ?? '[]') } catch { return [] } },
@@ -71,7 +72,7 @@ export default function StockAlerts() {
   const showStock = !accountingOnly(role) && (can('indent') || can('purchase') || can('ocr'))
   const showRecon = can('accounts')
   const stock = useStockAlerts().filter((a) => showStock && (!myBranch || a.branch === myBranch))
-  const entries = useEntries()
+  const entries = useSalesEntries().entries
   const settlements = useSettlements()
   const terms = usePartnerTerms()
   const recon = useMemo(() => showRecon ? reconcileAlerts(entries, settlements, terms).filter((a) => !myBranch || a.branch === myBranch) : [], [entries, settlements, terms, showRecon, myBranch])

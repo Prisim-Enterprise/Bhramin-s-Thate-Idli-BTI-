@@ -8,10 +8,11 @@ import {
 import { downloadCsv } from '../../components/report'
 import { useApp } from '../../context/AppContext'
 import { BRANCHES, branchName, inr } from '../../data/mock'
-import { billTotal, cashIn, niceDate, useEntries, type DayEntry } from '../../data/entries'
+import { billTotal, cashIn, niceDate, type DayEntry } from '../../data/entries'
 import { FOOD_COST_TARGET, profitLoss, purchases, useReportData } from '../../data/analytics'
 import { billSums } from '../../data/billStore'
 import { useCentreKitchen } from '../../data/kitchen'
+import { useSalesEntries } from '../../data/posDays'
 
 // Sales figures for a set of day entries. Online = Swiggy, Zomato and Rapido orders; offline = counter (cash, UPI, cards).
 function stats(list: DayEntry[]) {
@@ -42,7 +43,7 @@ export default function Overview() {
   // The Central Kitchen sees every outlet; an outlet login sees only itself. Each section needs its own permission.
   const { can, outlet: own } = useApp()
   const ck = useCentreKitchen()
-  const entries = useEntries()
+  const entries = useSalesEntries().entries
   const R = useReportData()
   const outlets = BRANCHES.filter((b) => b.id !== 'CK')
 

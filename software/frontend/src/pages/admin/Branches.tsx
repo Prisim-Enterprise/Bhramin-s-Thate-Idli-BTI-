@@ -66,7 +66,7 @@ export default function Branches() {
               </div>
               <p className="mt-1 flex items-center gap-1.5 font-medium text-slate-900">{x.id === CK && <ChefHat size={14} />}{x.name}</p>
               <p className="text-xs text-slate-500">
-                {x.id === CK ? (can('indent') ? `${ckWaiting.length} indent(s) waiting` : '') : !can('sales') ? '' : xp.sales.days ? `${inr(Math.round(xp.income))} · ${xp.sales.days} day(s)` : 'No Imprest Book yet'}
+                {x.id === CK ? (can('indent') ? `${ckWaiting.length} indent(s) waiting` : '') : !can('sales') ? '' : xp.sales.days ? `${inr(Math.round(xp.income))} · ${xp.sales.days} day(s)` : 'No sales yet (Imprest Book or POS)'}
               </p>
             </button>
           )
@@ -112,7 +112,7 @@ export default function Branches() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-            {can('sales') && <Stat label="Net sales" value={inr(Math.round(p.income))} hint={p.sales.days ? `${p.sales.days} day(s) · cash ${inr(Math.round(p.sales.cash))}` : 'Upload the Imprest Book'} />}
+            {can('sales') && <Stat label="Net sales" value={inr(Math.round(p.income))} hint={p.sales.days ? `${p.sales.days} day(s) · cash ${inr(Math.round(p.sales.cash))}` : 'No sales yet: POS bills or the Imprest Book'} />}
             {can('accounts') && <Stat label="Food cost" value={p.foodPct == null ? '—' : p.foodPct.toFixed(1) + '%'}
               tone={p.foodPct == null ? 'brand' : p.foodPct > FOOD_COST_TARGET ? 'red' : 'green'}
               hint={p.foodPct == null ? undefined : `${inr(Math.round(p.food))} of ingredients · target ${FOOD_COST_TARGET}%`} />}

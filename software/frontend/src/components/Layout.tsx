@@ -6,7 +6,7 @@ import AccountMenu from './AccountMenu'
 import StockAlerts from './StockAlerts'
 import { DashboardsOffBanner } from './DashboardsOff'
 import {
-  ScanLine, BookOpenCheck, ClipboardList, Warehouse, ShoppingCart, Store, IndianRupee, Receipt, PackagePlus, MinusCircle, Wallet, Scale, Calculator, Library, ChefHat, Menu, X, LogOut, CreditCard, FileCheck2, type LucideIcon, Truck, PanelLeftClose, PanelLeftOpen, Landmark, FolderOpen, Banknote, Package, ReceiptIndianRupee, CalendarClock } from 'lucide-react'
+  ScanLine, BookOpenCheck, ClipboardList, Warehouse, ShoppingCart, Store, IndianRupee, Receipt, PackagePlus, MinusCircle, Wallet, Scale, Calculator, Library, ChefHat, Menu, X, LogOut, CreditCard, FileCheck2, type LucideIcon, Truck, PanelLeftClose, PanelLeftOpen, Landmark, FolderOpen, Banknote, Package, ReceiptIndianRupee, CalendarClock, FileSpreadsheet } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { usePos, usePosSync } from '../data/posStore'
@@ -49,6 +49,7 @@ export const HUBS: Record<HubId, { label: string; icon: LucideIcon; to: string; 
       { to: '/admin/accounting/sales-entry', label: 'Sales Entry', icon: ReceiptIndianRupee, module: 'accounts', desc: 'Every sale (Imprest Book and POS): the calculation, the books entry, and the cash and Mobikwik checks' },
       { to: '/admin/accounting/ck-cash', label: 'CK Cash Book', icon: Banknote, module: 'accounts', central: true, desc: 'Central Kitchen cash, line by line, with the outlet each payment was for' },
       { to: '/admin/accounting/provisions', label: 'Provisions', icon: CalendarClock, module: 'accounts', desc: 'Month-end provision entries by hand: book the expense now, pay it later' },
+      { to: '/admin/pos/gstr1', label: 'GSTR-1 (POS)', icon: FileSpreadsheet, module: 'accounts', central: true, desc: 'POS bills for the GST return: B2C, Swiggy / Zomato orders, SAC summary, documents issued' },
       { to: '/admin/accounting/odc', label: 'ODC Entries', icon: ChefHat, module: 'accounts', desc: 'Outdoor catering sold and food from outside cooks, with or without 5% GST' },
       { to: '/admin/accounting/containers', label: 'Container Charges', icon: Package, module: 'accounts', desc: 'Parcel container charges: outlet vs Swiggy/Zomato, and the 5% GST' },
       { to: '/admin/accounting/mobikwik', label: 'Mobikwik', icon: CreditCard, module: 'sales', desc: 'Cash, UPI and card taken at the counter' },

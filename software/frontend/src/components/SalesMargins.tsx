@@ -5,14 +5,20 @@ import { Big, Summary, Tile, money } from './report'
 import { branchName, inr } from '../data/mock'
 import { niceDate } from '../data/entries'
 import { FOOD_COST_TARGET, byBranch, daily, profitLoss, type Data, type Scope } from '../data/analytics'
+import type { PosDay } from '../lib/api'
 
 // Food cost and gross margin, shown inside the Sales Report.
 // Food cost = ingredients bought ÷ food sold. Gross margin = food sold − ingredients (what's left for staff, rent and profit).
+// Food sold = Imprest Book day entries + this app's POS bills (the report data counts each POS outlet-day once).
+
+/** POS food sold for one outlet-day, without GST: before discounts, like the Imprest Book's sales figure. */
+export const posFood = (x: PosDay) => (x.taxable - (x.container ?? 0) + (x.discount ?? 0)) / 100
 
 const pct = (part: number, whole: number) => (whole ? (part / whole) * 100 : null)
 const fmtPct = (n: number | null) => (n == null ? '—' : n.toFixed(1) + '%')
-function verdict(fc: number | null): [string, 'green' | 'amber' | 'red' | 'slate'] {
+function verdict(fc: number | null, bought = 1): [string, 'green' | 'amber' | 'red' | 'slate'] {
   if (fc == null) return ['No sales', 'slate']
+  if (!bought) return ['No purchases yet', 'slate']
   if (fc <= FOOD_COST_TARGET) return ['Within target', 'green']
   if (fc <= 38) return ['Above target', 'amber']
   return ['Too costly', 'red']
@@ -23,18 +29,21 @@ export default function SalesMargins({ d, scope }: { d: Data; scope: Scope }) {
   const sold = p.sales.food
   const margin = sold - p.food
   const marginPct = pct(margin, sold)
-  const fc = p.foodPct
-  const [label, tone] = verdict(fc)
+  const fc = pct(p.food, sold)
+  const [label, tone] = verdict(fc, p.food)
   const outlets = scope.branch ? [] : byBranch(d, scope).filter((x) => x.p.sales.food || x.p.food)
     .map(({ b, p: q }) => ({ b, sold: q.sales.food, bought: q.food, fc: q.foodPct, margin: q.sales.food - q.food }))
     .sort((a, b) => b.margin - a.margin)
   const days = daily(d, scope).map((x) => ({ ...x, fc: pct(x.bought, x.food), margin: x.food - x.bought }))
+  const hasPos = d.entries.some((e) => e.posBills && (!scope.month || e.date.startsWith(scope.month)) && (!scope.branch || e.branch === scope.branch))
 
   return (
     <>
       <Summary points={[
         <>Food sold: <Big>{money(sold)}</Big> (without GST). Ingredients bought: <Big>{money(p.food)}</Big>.</>,
-        fc != null
+        fc != null && !p.food
+          ? <>No ingredient purchases are entered for this period yet, so food cost can't be worked out.</>
+          : fc != null
           ? <>Food cost is <Big>{fc.toFixed(1)}%</Big>, so <Big>₹{fc.toFixed(0)}</Big> of every ₹100 sold went on ingredients. Target is {FOOD_COST_TARGET}%: {fc <= FOOD_COST_TARGET ? <Big>within target ✓</Big> : <Big>{(fc - FOOD_COST_TARGET).toFixed(1)} points above</Big>}.</>
           : <>No food sales in this period, so food cost can't be worked out.</>,
         <>Gross margin is <Big>{money(margin)}</Big>{marginPct != null ? <> ({marginPct.toFixed(1)}% of food sold)</> : null}: what's left after ingredients to pay staff, rent and other costs.</>,
@@ -42,9 +51,9 @@ export default function SalesMargins({ d, scope }: { d: Data; scope: Scope }) {
       ].filter(Boolean)} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Tile label="Food sold" value={money(sold)} note={`${p.sales.days} day(s) · without GST`} />
+        <Tile label="Food sold" value={money(sold)} note={`${p.sales.days} outlet-day(s) · without GST${hasPos ? ' · incl. POS bills' : ''}`} />
         <Tile label="Ingredients bought" value={money(p.food)} note="Posted bills + branch cash" />
-        <Tile label="Food cost" value={fmtPct(fc)} note={<>Target {FOOD_COST_TARGET}% · <Badge tone={tone}>{label}</Badge></>} tone={fc == null ? 'slate' : fc <= FOOD_COST_TARGET ? 'green' : 'red'} />
+        <Tile label="Food cost" value={p.food ? fmtPct(fc) : '—'} note={<>Target {FOOD_COST_TARGET}% · <Badge tone={tone}>{label}</Badge></>} tone={fc == null ? 'slate' : fc <= FOOD_COST_TARGET ? 'green' : 'red'} />
         <Tile label="Gross margin" value={money(margin)} note={marginPct != null ? `${marginPct.toFixed(1)}% of food sold` : '—'} tone={margin >= 0 ? 'green' : 'red'} />
       </div>
 
@@ -57,7 +66,7 @@ export default function SalesMargins({ d, scope }: { d: Data; scope: Scope }) {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {outlets.map((o) => {
-                  const [l, t] = verdict(o.fc)
+                  const [l, t] = verdict(o.fc, o.bought)
                   return (
                     <tr key={o.b.id}>
                       <td className="px-4 py-2.5 font-medium">{o.b.name}</td>

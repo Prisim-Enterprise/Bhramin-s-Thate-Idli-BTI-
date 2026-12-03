@@ -6,7 +6,8 @@ import { Tile, downloadCsv, money } from '../../../components/report'
 import { Badge, Button, inputCls } from '../../../components/ui'
 import { useApp } from '../../../context/AppContext'
 import { useAuth } from '../../../context/AuthContext'
-import { fmtDateTime, niceDate, useEntries } from '../../../data/entries'
+import { fmtDateTime, niceDate } from '../../../data/entries'
+import { useSalesEntries } from '../../../data/posDays'
 import { BRANCHES, branchName, inr } from '../../../data/mock'
 import { keepFile, openReceipt, useManualVouchers } from '../../../data/ledgerStore'
 import { API_ON, importGoogleSheet } from '../../../lib/api'
@@ -264,7 +265,7 @@ function TermsPanel({ all, canEdit, by, onClose }: { all: PartnerTerms[]; canEdi
 
 // Weekly statements from Swiggy, Zomato, Rapido and Mobikwik: deductions approved, net receipts matched to the bank.
 export default function WeeklyStatement() {
-  const entries = useEntries()
+  const entries = useSalesEntries().entries
   const all = useSettlements()
   const { can } = useApp()
   const auth = useAuth()

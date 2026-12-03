@@ -58,7 +58,7 @@ export default function FoodCostReport() {
       <Summary points={[
         p.foodPct != null
           ? <>For every <Big>₹100</Big> of food sold, <Big>{per100(p.food, p.sales.food)}</Big> was spent on ingredients. The aim is ₹{FOOD_COST_TARGET} or less: {p.foodPct <= FOOD_COST_TARGET ? <Big>within target ✓</Big> : <Big>{(p.foodPct - FOOD_COST_TARGET).toFixed(1)} points above target</Big>}.</>
-          : <>Ingredients of <Big>{money(p.food)}</Big> were bought, but no food sales are recorded yet for this period. Upload the Imprest Books to work out the food cost.</>,
+          : <>Ingredients of <Big>{money(p.food)}</Big> were bought, but no food sales are recorded yet for this period. Food cost is worked out once POS bills or Imprest Books come in.</>,
         p.purchasesByLedger[0] && <>The biggest ingredient cost is <Big>{p.purchasesByLedger[0].k}</Big> ({money(p.purchasesByLedger[0].v)}{p.sales.food ? `, ${per100(p.purchasesByLedger[0].v, p.sales.food)} of every ₹100` : ''}).</>,
         p.foodPct != null && p.foodPct > FOOD_COST_TARGET ? <>To get back to target, ingredients would need to be about <Big>{money(p.food - (p.sales.food * FOOD_COST_TARGET) / 100)}</Big> less for the same sales.</> : null,
         over.length ? <><Big>{over.map((o) => o.b.name).join(', ')}</Big> {over.length > 1 ? 'are' : 'is'} above the ₹{FOOD_COST_TARGET} target.</> : branches.length > 1 ? <>All branches are within the ₹{FOOD_COST_TARGET} target.</> : null,

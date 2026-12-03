@@ -1,14 +1,60 @@
 import { IndianRupee } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Card } from '../../../components/ui'
+import { Card, Table } from '../../../components/ui'
 import { Big, EmptyReport, ReportHeader, ScopePicker, ShareBar, Summary, Tile, downloadCsv, money } from '../../../components/report'
-import SalesMargins from '../../../components/SalesMargins'
+import SalesMargins, { posFood } from '../../../components/SalesMargins'
+import { usePosDays } from '../../../data/posDays'
+import type { PosDay } from '../../../lib/api'
 import { monthName, useReportData } from '../../../data/analytics'
-import { AGGREGATOR_COMMISSION, AGGREGATOR_SHARE, BRANCHES, LAST_MONTH, PAYMENT_SPLIT, RECIPES, SALES_TREND, branchName } from '../../../data/mock'
+import { AGGREGATOR_COMMISSION, AGGREGATOR_SHARE, BRANCHES, LAST_MONTH, PAYMENT_SPLIT, RECIPES, SALES_TREND, branchName, inr } from '../../../data/mock'
 import { OUTLETS } from '../../../data/pnl'
 import { AddEntryButtons, EntrySales } from '../../../components/DayEntries'
 import { useEntries } from '../../../data/entries'
 import { useApp } from '../../../context/AppContext'
+
+/** Sales lines from POS Billing, beside the day entries. Amounts in the POS are paise. */
+function PosSales({ days }: { days: PosDay[] }) {
+  if (!days.length) return null
+  const r = (p: number) => inr(Math.round(p) / 100)
+  const apps = (x: PosDay) => (x.swiggy ?? 0) + (x.zomato ?? 0) + (x.rapido ?? 0)
+  const sum = (f: (x: PosDay) => number) => days.reduce((t, x) => t + f(x), 0)
+  const food = (x: PosDay) => posFood(x) * 100
+  return (
+    <Card title="From POS Billing" pad={false}>
+      <Table head={['Date', 'Branch', 'Bills', 'Food (excl)', 'Discount', 'Container', 'GST', 'Round off', 'Total billed', 'Cash', 'UPI & card', 'Swiggy / Zomato / Rapido']}>
+        {days.map((x) => (
+          <tr key={x.branch + x.date}>
+            <td>{new Date(x.date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+            <td className="font-medium text-slate-900">{branchName(x.branch)}</td>
+            <td className="tabular-nums">{x.bills}{x.cancelled ? <span className="text-xs text-slate-400"> (+{x.cancelled} cancelled)</span> : null}</td>
+            <td className="tabular-nums">{r(food(x))}</td>
+            <td className="tabular-nums">{r(x.discount ?? 0)}</td>
+            <td className="tabular-nums">{r(x.container ?? 0)}</td>
+            <td className="tabular-nums">{r(x.tax)}</td>
+            <td className="tabular-nums">{r(x.roundOff)}</td>
+            <td className="tabular-nums font-medium">{r(x.total)}</td>
+            <td className="tabular-nums">{r(x.cash)}</td>
+            <td className="tabular-nums">{r(x.upi + x.card)}</td>
+            <td className="tabular-nums">{r(apps(x))}</td>
+          </tr>
+        ))}
+        <tr className="bg-slate-50 font-semibold">
+          <td colSpan={2}>Total</td>
+          <td className="tabular-nums">{sum((x) => x.bills)}</td>
+          <td className="tabular-nums">{r(sum(food))}</td>
+          <td className="tabular-nums">{r(sum((x) => x.discount ?? 0))}</td>
+          <td className="tabular-nums">{r(sum((x) => x.container ?? 0))}</td>
+          <td className="tabular-nums">{r(sum((x) => x.tax))}</td>
+          <td className="tabular-nums">{r(sum((x) => x.roundOff))}</td>
+          <td className="tabular-nums">{r(sum((x) => x.total))}</td>
+          <td className="tabular-nums">{r(sum((x) => x.cash))}</td>
+          <td className="tabular-nums">{r(sum((x) => x.upi + x.card))}</td>
+          <td className="tabular-nums">{r(sum(apps))}</td>
+        </tr>
+      </Table>
+    </Card>
+  )
+}
 
 const DAYS_SO_FAR = 26
 const DAY_NAMES: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' }
@@ -17,6 +63,7 @@ export default function SalesReport() {
   const { can } = useApp()
   const entries = useEntries()
   const R = useReportData()
+  const posDays = usePosDays().filter((x) => (!R.scope.month || x.date.startsWith(R.scope.month)) && (!R.scope.branch || x.branch === R.scope.branch))
   const total = OUTLETS.reduce((s, b) => s + b.sales, 0)
   const last = OUTLETS.reduce((s, b) => s + (LAST_MONTH[b.id]?.sales ?? 0), 0)
   const change = ((total - last) / last) * 100
@@ -39,11 +86,15 @@ export default function SalesReport() {
 
   if (!total) {
     return (
-      entries.length ? (
+      entries.length || posDays.length ? (
         <div className="mx-auto max-w-7xl">
           <ReportHeader title="Sales Report" period={`${R.label} · ${R.branch ? branchName(R.branch) : 'all branches'} · sales, food cost and gross margin`}
             actions={<><ScopePicker months={R.months} month={R.month} setMonth={R.setMonth} branch={R.branch} setBranch={R.setBranch} monthName={monthName} branches={BRANCHES} /><AddEntryButtons disabled={!can('accounts', 'create')} /></>} />
           <SalesMargins d={R.d} scope={R.scope} />
+          {posDays.length > 0 && <>
+            <h2 className="mb-3 mt-6 text-sm font-semibold text-slate-800">Sales from POS Billing</h2>
+            <PosSales days={posDays} />
+          </>}
           <h2 className="mb-3 mt-6 text-sm font-semibold text-slate-800">Sales from the Imprest Books</h2>
           <EntrySales month={R.scope.month} branch={R.scope.branch} />
         </div>

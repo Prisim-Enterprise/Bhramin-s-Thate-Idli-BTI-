@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react'
 import { OWN_OUTLET, BRANCHES, type Bill } from './mock'
-import { cashIn, inMonth, useEntries, type DayEntry, type PayoutType } from './entries'
+import { billTotal, cashIn, inMonth, type DayEntry, type PayoutType } from './entries'
 import { groupOf, ledgerKey, reportOf, sides, useCustomLedgers, useManualVouchers, type CustomLedger, type ManualVoucher } from './ledgerStore'
 import { imprestLedger } from './books'
 import { billSums, lineBase, useBills } from './billStore'
+import { useSalesEntries } from './posDays'
 
 // Every report works its numbers out here, from what has actually been saved:
 //  - day entries (typed in, or read from Imprest Book PDFs)
 //  - bills posted from the OCR Bill Inbox, and other vouchers in Account Books
+//  - POS bills: each outlet-day read straight from the POS as a sales line (posDays.ts). The POS Journals posted
+//    for those days are skipped here, so POS sales count once.
 // Nothing is typed into a report by hand, so the reports always agree with Account Books.
 
 export const FOOD_COST_TARGET = 32 // ingredients should cost ₹32 or less of every ₹100 of food sold
@@ -24,7 +27,9 @@ export type MoneyLine = {
   billId?: string
 }
 
-export type Data = { entries: DayEntry[]; manual: ManualVoucher[]; custom: CustomLedger[]; bills: Bill[] }
+export type Data = { entries: DayEntry[]; manual: ManualVoucher[]; custom: CustomLedger[]; bills: Bill[]; posIds?: Set<string> }
+/** A POS Journal whose day is already counted from the POS itself. */
+const posCounted = (d: Data, m: ManualVoucher) => !!m.pos && !!d.posIds?.has(m.id)
 export type Scope = { month?: string; branch?: string } // month = yyyy-mm; branch id. Empty = all.
 
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -61,7 +66,7 @@ export function moneyLines(d: Data, s: Scope = {}): MoneyLine[] {
   const same = spelling(d)
   const okBranch = (b: string) => !s.branch || b === s.branch
   const entries = inMonth(d.entries, s.month).filter((e) => okBranch(e.branch))
-  const manual = d.manual.filter((m) => (!s.month || m.date.startsWith(s.month)) && okBranch(m.branch))
+  const manual = d.manual.filter((m) => (!s.month || m.date.startsWith(s.month)) && okBranch(m.branch) && !posCounted(d, m))
   const billOf = new Map(d.bills.map((b) => [b.id, b]))
   return [
     ...entries.flatMap((e) => e.payouts.filter((p) => p.amount).map((p, i) => ({
@@ -87,7 +92,7 @@ export function moneyLines(d: Data, s: Scope = {}): MoneyLine[] {
 /** Sales side of the day entries. */
 function salesOf(entries: DayEntry[]) {
   return {
-    days: entries.length,
+    days: new Set(entries.filter((e) => billTotal(e) || e.sales).map((e) => e.branch + '|' + e.date)).size, // outlet-days with sales
     food: sum(entries, (e) => e.sales), // excludes GST
     gst: sum(entries, (e) => e.cgst + e.sgst),
     container: sum(entries, (e) => e.container),
@@ -111,7 +116,7 @@ export function voucherIncome(d: Data, s: Scope, kind: 'sales' | 'other' | 'all'
   const want = (g: string) => (kind !== 'other' && (g === 'sales' || g === 'directInc')) || (kind !== 'sales' && g === 'indirectInc')
   const out: { ledger: string; v: number }[] = []
   for (const m of d.manual) {
-    if (m.cancelled || (s.month && !m.date.startsWith(s.month)) || (s.branch && m.branch !== s.branch)) continue
+    if (m.cancelled || posCounted(d, m) || (s.month && !m.date.startsWith(s.month)) || (s.branch && m.branch !== s.branch)) continue
     for (const l of allLines(m)) {
       if (want(groupOf(l.ledger, d.custom)) && (l.cr || l.dr)) out.push({ ledger: same(l.ledger), v: r2(l.cr - l.dr) })
     }
@@ -251,13 +256,13 @@ export function monthsWithData(d: Data): string[] {
 
 /** Saved data plus a month/branch picker, for a report page. */
 export function useReportData() {
-  const entries = useEntries()
+  const { entries, posIds } = useSalesEntries()
   // A cancelled voucher stays in the registers but counts nowhere.
   const manualAll = useManualVouchers()
   const manual = useMemo(() => manualAll.filter((m) => !m.cancelled), [manualAll])
   const custom = useCustomLedgers()
   const bills = useBills()
-  const d = useMemo<Data>(() => ({ entries, manual, custom, bills }), [entries, manual, custom, bills])
+  const d = useMemo<Data>(() => ({ entries, manual, custom, bills, posIds }), [entries, manual, custom, bills, posIds])
   const months = useMemo(() => monthsWithData(d), [d])
   const [picked, setMonth] = useState<string | null>(null)
   const [branch, setBranch] = useState(OWN_OUTLET ?? '')

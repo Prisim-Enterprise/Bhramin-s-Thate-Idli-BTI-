@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { LayoutGrid, Search, TrendingUp } from 'lucide-react'
 import { BRANCHES, branchName, inr } from '../../../data/mock'
-import { niceDate, useEntries } from '../../../data/entries'
+import { niceDate } from '../../../data/entries'
 import { downloadCsv } from '../../../components/report'
 import { APPS, AppMark, NeedsConnection, OpsHeader, selCls, type AppId } from './shared'
+import { useSalesEntries } from '../../../data/posDays'
 
 const PERIODS = [
   { id: 'all', label: 'All days', days: 0 },
@@ -15,7 +16,7 @@ const PERIODS = [
 // Online orders. The order-by-order list needs the apps connected; the day totals per app
 // already come from the Imprest Books (Swiggy, Zomato, Rapido lines).
 export default function OnlineOrders() {
-  const entries = useEntries()
+  const entries = useSalesEntries().entries
   const [app, setApp] = useState<'all' | AppId>('all')
   const [period, setPeriod] = useState('all')
   const [outlet, setOutlet] = useState('')

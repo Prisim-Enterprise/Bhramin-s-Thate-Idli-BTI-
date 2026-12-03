@@ -3,14 +3,14 @@ import { controlUrl } from '../../../config'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Badge } from '../../../components/ui'
 import { BRANCHES, BRANCH_INTEGRATIONS, inr, type IntegrationId } from '../../../data/mock'
-import { useEntries } from '../../../data/entries'
 import { useApp } from '../../../context/AppContext'
 import { APPS, AppMark, NeedsConnection, type AppId } from './shared'
+import { useSalesEntries } from '../../../data/posDays'
 
 // Each ordering app, and for each outlet: is it connected, its store ID, and what it sold through the app.
 export default function StoreActions() {
   const { role } = useApp()
-  const entries = useEntries()
+  const entries = useSalesEntries().entries
   const [open, setOpen] = useState<AppId | null>(null)
   const app = APPS.find((a) => a.id === open)
   const outlets = BRANCHES.filter((b) => b.id !== 'CK')

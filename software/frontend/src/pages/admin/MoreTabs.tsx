@@ -6,8 +6,8 @@ import { useApp } from '../../context/AppContext'
 import { BRANCHES, BRANCH_INFO, inr } from '../../data/mock'
 import { menuFor } from '../../data/posRules'
 import { usePos } from '../../data/posStore'
-import { useEntries } from '../../data/entries'
 import { NeedsConnection, OpsHeader } from './ops/shared'
+import { useSalesEntries } from '../../data/posDays'
 
 function Empty({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
   return (
@@ -70,7 +70,7 @@ export function MarketingPage() {
 /** Management: every outlet with its details and how it is reporting. */
 export function ManagementPage() {
   const { role } = useApp()
-  const entries = useEntries()
+  const entries = useSalesEntries().entries
   return (
     <div className="mx-auto max-w-7xl">
       <OpsHeader title="Management · Outlets">

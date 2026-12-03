@@ -73,7 +73,7 @@ export default function ProfitLoss() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <ReportHeader title="Profit & Loss" period={`${R.label} · ${R.branch ? branchName(R.branch) : 'all branches'} · from ${p.sales.days} Imprest Book day(s) and posted bills`}
+      <ReportHeader title="Profit & Loss" period={`${R.label} · ${R.branch ? branchName(R.branch) : 'all branches'} · from ${p.sales.days} day(s) of sales (POS bills and Imprest Books) and posted bills`}
         actions={<>{picker}{upload}</>} onCsv={csv} />
 
       <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 print:hidden" role="tablist">

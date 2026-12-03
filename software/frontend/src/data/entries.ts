@@ -11,7 +11,7 @@ export type DayEntry = {
   id: string
   branch: string // branch id, e.g. B1
   date: string // yyyy-mm-dd
-  source: 'manual' | 'pdf'
+  source: 'manual' | 'pdf' | 'pos' // pos: a POS outlet-day, made for the reports only (never saved)
   fileName?: string
   opening: number // cash in hand at the start of the day
   // Sales side of the daily journal
@@ -32,6 +32,7 @@ export type DayEntry = {
   addedBy?: string // email of the person who first saved it
   addedAt?: string
   editedBy?: string // email of the person who last changed it
+  posBills?: number // reports only: POS bills counted in this line (see posDays.ts withPos)
 }
 
 export const PAYOUT_TYPES: Record<PayoutType, string> = { expense: 'Expense', purchase: 'Purchase', salary: 'Salary' }

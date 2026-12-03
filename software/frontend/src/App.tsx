@@ -159,7 +159,7 @@ function Portal({ routes }: { routes: R[] }) {
         {routes.map((r) => (
           <Route key={r.path} path={r.path} element={
             // An accounting-only login is sent back to Accounting from any other page.
-            accountingOnly(role) && !(r.path === 'accounting' || r.path.startsWith('accounting/')) ? <Navigate to={ACCOUNTING_HOME} replace /> :
+            accountingOnly(role) && !(r.path === 'accounting' || r.path.startsWith('accounting/') || HUBS.accounting.items.some((i) => i.to === '/admin/' + r.path)) ? <Navigate to={ACCOUNTING_HOME} replace /> :
             r.central && outlet ? <NoAccess module="this page (Central Kitchen only)" /> :
             <Guard module={r.module} anyOf={r.anyOf}>
               {hubFor(r.path) && <BackLink hub={hubFor(r.path)!} />}
