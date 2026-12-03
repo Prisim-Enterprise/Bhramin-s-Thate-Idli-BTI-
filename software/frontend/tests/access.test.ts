@@ -212,3 +212,18 @@ test('the app API only reads settings: changes to logins, permissions and the sw
     assert.equal(r.status, 403, who)
   }
 })
+
+test('Slips and voice messages: cashiers and managers can store their files; only bill readers use Sarvam', async () => {
+  reset()
+  const stored: string[] = []
+  ;(env as unknown as { FILES: unknown }).FILES = { put: async (key: string) => { stored.push(key) } }
+  for (const who of ['cashier@B1', 'manager@B1', 'accountant@CK', 'kitchen@CK']) {
+    const r = await call(who, 'POST', '/api/files', 'slip')
+    assert.equal(r.status, 200, who + ' stores a file')
+    assert.match(r.body.key, /^bills\//)
+  }
+  assert.equal(stored.length, 4)
+  assert.equal((await call('auditor@CK', 'POST', '/api/files', 'slip')).status, 403, 'the auditor only views')
+  assert.equal((await call('cashier@B1', 'POST', '/api/read-bill', 'bill')).status, 403, 'Sarvam stays with bill readers')
+  assert.equal((await call('manager@B1', 'POST', '/api/read-bill', 'bill')).status, 403)
+})

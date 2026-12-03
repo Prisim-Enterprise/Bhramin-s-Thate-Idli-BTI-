@@ -193,7 +193,11 @@ export function settlementChangeRefused(existing: Record<string, unknown> | null
   return null
 }
 // Uploading files (bills, receipts) and reading handwritten bills.
-export const FILE_RULE: [ModuleId, Action[]][] = [['ocr', ['create']], ['accounts', ['create']]]
+// Storing a file (bill photo, petty-expense slip, voice message, uploaded report): anyone who may make a record that
+// carries one. Cashiers and managers attach slips to petty expenses and record voice messages, so they store files too.
+export const FILE_RULE: [ModuleId, Action[]][] = [['ocr', ['create']], ['accounts', ['create']], ['expenses', ['create', 'edit']], ['sales', ['create', 'edit']]]
+// Reading a bill with Sarvam (10 handwritten a day for the whole company): bill readers and accounts only.
+export const READ_BILL_RULE: [ModuleId, Action[]][] = [['ocr', ['create']], ['accounts', ['create']]]
 
 export function allowed(rights: Rights, rule: [ModuleId, Action[]][]): boolean {
   return rule.some(([m, acts]) => acts.some((a) => rights[m]?.includes(a)))

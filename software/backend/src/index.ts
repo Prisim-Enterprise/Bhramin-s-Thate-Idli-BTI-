@@ -1,5 +1,5 @@
 import { readBillWithSarvam, readStatementWithSarvam } from './sarvam'
-import { FILE_RULE, KIND_RULES, OUTLET_READS_SHARED, OUTLET_WRITES_SHARED, allowed, canRead, outletOf, settlementChangeRefused } from './permissions'
+import { FILE_RULE, KIND_RULES, READ_BILL_RULE, OUTLET_READS_SHARED, OUTLET_WRITES_SHARED, allowed, canRead, outletOf, settlementChangeRefused } from './permissions'
 import { posRoute } from './pos'
 import { UserError, listLogins } from './users'
 import {
@@ -200,7 +200,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
 
   // POST /api/read-bill  (body = bill image/PDF, X-File-Name, X-Pages = pages in it)  ->  bill read by Sarvam
   if (parts[1] === 'read-bill' && req.method === 'POST') {
-    if (!allowed(await rightsOf(env, user), FILE_RULE)) return json({ error: `Your role (${user.role}) can only view.` }, 403)
+    if (!allowed(await rightsOf(env, user), READ_BILL_RULE)) return json({ error: `Your role (${user.role}) can only view.` }, 403)
     if (!env.SARVAM_API_KEY) return json({ error: 'Bill reading is not set up (no Sarvam key on the server).' }, 503)
     const pages = Math.max(1, Number(req.headers.get('X-Pages') ?? 1) || 1)
     const used = await readsToday(env)
