@@ -65,7 +65,7 @@ export default function OdcEntries() {
   const [picked, setMonth] = useState<string | null>(null)
   const month = picked ?? (all[0]?.date.slice(0, 7) || months[0]) // the latest month with an entry
   const [branch, setBranch] = useState('')
-  const [kind, setKind] = useState<'' | OdcInfo['kind']>('')
+  const kind: '' | OdcInfo['kind'] = '' // ODC is catering only now; older outsourced-food entries still list below
   const list = all.filter((v) => (!month || v.date.startsWith(month)) && (!branch || v.branch === branch) && (!kind || v.odc!.kind === kind))
   const tot = (k: OdcInfo['kind'], f2: 'base' | 'gst') => r2(list.filter((v) => v.odc!.kind === k).reduce((t, v) => t + odcFigures(v)[f2], 0))
 
@@ -94,12 +94,8 @@ export default function OdcEntries() {
     ['Date', 'Outlet', 'Type', 'Party', 'Items', 'Persons', 'Amount (before GST)', 'GST', 'GST %', 'Total', 'Paid / received via', 'Ref no.', 'Voucher'],
     ...list.map((v) => { const o = v.odc!, x = odcFigures(v); return [v.date, branchName(v.branch), KIND[o.kind].short, o.party, o.items, o.persons ?? '', x.base, x.gst, o.withGst ? ODC_GST : 0, x.total, o.via === 'bank' ? o.bank ?? 'bank' : o.via, v.refNo ?? '', v.type] }),
   ])
-  const sel = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700'
   const picker = <>
     <ScopePicker months={months} month={month} setMonth={setMonth} branch={branch} setBranch={setBranch} monthName={monthName} branches={OUTLETS} />
-    <select aria-label="Type" className={sel} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-      <option value="">Catering + outsourced</option><option value="catering">Catering only</option><option value="outsourced">Outsourced only</option>
-    </select>
     {canEdit && !f && <Button icon={Plus} onClick={() => { setF(blank(kind || 'catering', branch || 'B1')); setMsg(null); setReadNote(null) }}>New ODC entry</Button>}
     {canEdit && !f && (
       <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border-2 border-[#7a2228] bg-white px-4 py-2 text-sm font-semibold text-[#7a2228] hover:bg-[#fbf3e4]">
@@ -127,17 +123,7 @@ export default function OdcEntries() {
             </label>
           </div>
           {readNote && <p data-testid="odc-read" className={`mb-4 rounded-lg px-3 py-2 text-sm ${readNote.ok ? 'bg-sky-50 text-sky-800' : 'bg-rose-50 text-rose-700'}`}>{readNote.text}</p>}
-          <div className="mb-4 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="ODC type">
-            {(Object.keys(KIND) as OdcInfo['kind'][]).map((k) => {
-              const K = KIND[k], on = f.kind === k
-              return (
-                <button key={k} type="button" role="radio" aria-checked={on} onClick={() => set({ kind: k })}
-                  className={`flex items-center gap-3 rounded-xl border-2 px-4 py-3 text-left text-sm ${on ? 'border-[#7a2228] bg-[#7a2228]/5 font-semibold text-[#7a2228]' : 'border-slate-200 text-slate-700 hover:border-slate-300'}`}>
-                  <K.icon size={18} /><span>{K.label}<span className="block text-xs font-normal text-slate-500">{k === 'catering' ? 'Money we earn: posted as a Sales voucher' : 'Money we spend: posted as a Purchase voucher'}</span></span>
-                </button>
-              )
-            })}
-          </div>
+          {f.kind === 'outsourced' && <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">An older outsourced-food entry (posted as a Purchase voucher). New ODC entries are catering only.</p>}
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">Date</span><input aria-label="Date" type="date" className={inputCls} value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
@@ -192,8 +178,10 @@ export default function OdcEntries() {
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile label="Catering sales (before GST)" value={money(tot('catering', 'base'))} note={`${ODC_SALES} · Cr`} tone="green" />
         <Tile label="Output GST on catering" value={money(tot('catering', 'gst'))} note="Cr Output CGST 2.5% + SGST 2.5%" />
-        <Tile label="Outsourced food (before GST)" value={money(tot('outsourced', 'base'))} note={`${ODC_FOOD} · Dr`} tone="amber" />
-        <Tile label="GST on outsourced food" value={money(tot('outsourced', 'gst'))} note="Dr Input GST" />
+        {tot('outsourced', 'base') > 0 && <>
+          <Tile label="Outsourced food (older entries)" value={money(tot('outsourced', 'base'))} note={`${ODC_FOOD} · Dr`} tone="amber" />
+          <Tile label="GST on outsourced food" value={money(tot('outsourced', 'gst'))} note="Dr Input GST" />
+        </>}
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white">
