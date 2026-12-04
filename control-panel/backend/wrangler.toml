@@ -10,7 +10,7 @@ SUPABASE_URL = "https://lkmibidtkzrmkohoprgd.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_VU8VNcKmFNm92gXSXD0KAg_DVRxlkNi"
 # Websites allowed to call this API (comma separated): the Control Panel site, and local development.
 # Add the Control Panel's Vercel address here once its project exists.
-ALLOWED_ORIGINS = "http://localhost:5174"
+ALLOWED_ORIGINS = "https://bhramin-s-thate-idli-bti-frontend.vercel.app,https://bhramin-s-thate-idli-bti.vercel.app,http://localhost:5174"
 
 [[d1_databases]]
 binding = "DB"
