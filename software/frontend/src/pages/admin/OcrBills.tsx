@@ -325,6 +325,9 @@ export default function OcrBills() {
   const flow = sel.script === 'manual' ? MANUAL_STEPS : STEPS
   const step = sel.script === 'manual' ? (posted ? 2 : 1) : sel.status === 'processing' ? 1 : posted ? 3 : 2
 
+  const pos = filtered.findIndex((b) => b.id === sel.id)
+  const go = (d: number) => { const b = filtered[pos + d]; if (b) { setSelId(b.id); setMessage(null) } }
+
   const doPost = () => {
     const err = postBill(sel, by, custom)
     setMessage(err ? { tone: 'error', text: err } : { tone: 'ok', text: `Posted ${sel.id} to Account Books as a Purchase voucher.` })
@@ -347,48 +350,42 @@ export default function OcrBills() {
         ]}
       />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
-        <Card pad={false}>
-          <ul className="max-h-[680px] divide-y divide-slate-100 overflow-y-auto">
-            {filtered.map((b) => (
-              <li key={b.id}>
-                <button onClick={() => { setSelId(b.id); setMessage(null) }} className={`w-full px-4 py-3 text-left ${b.id === sel.id ? 'bg-brand-50' : 'hover:bg-slate-50'}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-slate-900">{b.id}</span>
-                    <Badge tone={isPosted(b) ? 'green' : b.status === 'processing' ? 'blue' : 'amber'}>
-                      {isPosted(b) ? 'posted' : b.status === 'processing' ? 'reading' : 'to check'}
-                    </Badge>
-                  </div>
-                  <p className="mt-0.5 truncate text-sm text-slate-600">{b.vendor || <span className="font-medium text-amber-600">N/A</span>}</p>
-                  <p className="text-xs text-slate-400">{branchName(b.branch)} · {inr(billSums(b).total)}</p>
-                  <p className="text-xs text-slate-400">Uploaded by {b.uploadedBy}{b.uploadedAt && <> · {fmtDateTime(b.uploadedAt)}</>}</p>
-                </button>
+      {/* Which bill: a picker bar instead of a list column, so the bill and its reading get the full width side by side. */}
+      <Card>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" disabled={pos <= 0} onClick={() => go(-1)} aria-label="Previous bill">‹ Prev</Button>
+          <select aria-label="Bill" className={inputCls + ' !w-auto min-w-[260px] max-w-full flex-1 sm:flex-none'} value={sel.id}
+            onChange={(e) => { setSelId(e.target.value); setMessage(null) }}>
+            {(filtered.some((b) => b.id === sel.id) ? filtered : [sel, ...filtered]).map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.id} · {b.vendor || 'N/A'} · {inr(billSums(b).total)} · {isPosted(b) ? 'posted' : b.status === 'processing' ? 'reading' : 'to check'}
+              </option>
+            ))}
+          </select>
+          <Button size="sm" variant="secondary" disabled={pos < 0 || pos >= filtered.length - 1} onClick={() => go(1)} aria-label="Next bill">Next ›</Button>
+          <span className="text-xs text-slate-500">{pos >= 0 ? `${pos + 1} of ${filtered.length}` : ''}</span>
+          <Badge tone={posted ? 'green' : sel.status === 'processing' ? 'blue' : 'amber'}>{posted ? 'posted' : sel.status === 'processing' ? 'reading' : 'to check'}</Badge>
+          <ol className="ml-auto flex flex-wrap items-center gap-1.5 text-xs">
+            {flow.map((s, i) => (
+              <li key={s} className="flex items-center gap-1.5">
+                <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${i <= step ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                  {i < step && <CheckCircle2 size={12} />} {s}
+                </span>
+                {i < flow.length - 1 && <ArrowRight size={12} className="text-slate-300" />}
               </li>
             ))}
-            {!filtered.length && <li className="p-4 text-sm text-slate-500">Nothing here.</li>}
-          </ul>
-        </Card>
+          </ol>
+        </div>
+      </Card>
 
-        <div className="min-w-0 space-y-4">
-          <Card>
-            <ol className="flex flex-wrap items-center gap-2 text-xs">
-              {flow.map((s, i) => (
-                <li key={s} className="flex items-center gap-2">
-                  <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium ${i <= step ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
-                    {i < step && <CheckCircle2 size={12} />} {s}
-                  </span>
-                  {i < flow.length - 1 && <ArrowRight size={14} className="text-slate-300" />}
-                </li>
-              ))}
-            </ol>
-          </Card>
-
-          <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(320px,38%)_minmax(0,1fr)]">
-            <Card title="Bill file" actions={previewUrl && (
+      <div className="mt-4">
+        <div className="min-w-0">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+            <div className="lg:sticky lg:top-20"><Card title="Bill file" actions={previewUrl && (
               <Button size="sm" variant="secondary" icon={RotateCw} onClick={() => setRotation((m) => ({ ...m, [sel.id]: ((m[sel.id] ?? 0) + 90) % 360 }))}>Rotate</Button>
             )}>
               {previewUrl ? (
-                <div className="max-h-[80vh] overflow-auto rounded-lg border border-slate-200 bg-slate-50">
+                <div className="max-h-[calc(100vh-12rem)] overflow-auto rounded-lg border border-slate-200 bg-slate-50">
                   <img src={previewUrl} alt={`Bill ${sel.id}`} onClick={() => sel.file && openReceipt(sel.file)}
                     style={{ transform: `rotate(${rotation[sel.id] ?? 0}deg)` }}
                     className={`w-full cursor-zoom-in transition-transform ${(rotation[sel.id] ?? 0) % 180 ? 'my-[20%] scale-[0.75]' : ''}`} />
@@ -414,7 +411,7 @@ export default function OcrBills() {
                 </label>
               )}
               <span className="mt-3 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">{BILL_SCRIPTS[sel.script].short}</span>
-            </Card>
+            </Card></div>
 
             <Card title={`Bill details · ${sel.id}`}>
               {sel.status === 'processing' && steps[sel.id] ? (
@@ -447,7 +444,7 @@ export default function OcrBills() {
                     <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Its voucher was deleted in Account Books, so this bill is open again. Post it once more if needed.</p>
                   )}
 
-                  <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="mb-4 grid gap-3 sm:grid-cols-2">
                     <label className="text-xs text-slate-500">Vendor
                       <input list="bill-vendors" className={inputCls + ' mt-1' + naCls} placeholder="N/A" value={sel.vendor} disabled={locked}
                         onChange={(e) => {
