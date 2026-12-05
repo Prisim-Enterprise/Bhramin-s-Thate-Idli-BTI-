@@ -11,10 +11,10 @@ import { useSalesEntries } from '../../../data/posDays'
 import { BRANCHES, branchName, inr } from '../../../data/mock'
 import { keepFile, openReceipt, useManualVouchers } from '../../../data/ledgerStore'
 import { API_ON, importGoogleSheet } from '../../../lib/api'
-import { useBankLines } from '../../../data/banking'
+import { useMatchPartnerPayouts } from '../../../data/payoutMatch'
 import { readStatementFile, type StatementRead } from '../../../lib/readStatement'
 import {
-  DEDUCTION_KINDS, PARTNERS, TOLERANCE, addDays, partnerName, payoutCredit, saveSettlement, saveTerms, settlementId, settlementLines, statementRow, stlVoucherId,
+  DEDUCTION_KINDS, PARTNERS, TOLERANCE, addDays, partnerName, saveSettlement, saveTerms, settlementId, settlementLines, statementRow, stlVoucherId,
   FROM_START, effectiveOf, termsFor, usePartnerTerms, useSettlements, versionsOf, weekEndOf, weekRows, weekStart,
   type PartnerId, type PartnerTerms,
   type Deduction, type DeductionKind, type Settlement, type StatementRow,
@@ -273,22 +273,10 @@ export default function WeeklyStatement() {
   const canEdit = can('accounts', 'create') || can('accounts', 'edit')
   const canApprove = can('accounts', 'approve')
   const terms = usePartnerTerms()
-  const bankLines = useBankLines()
   const [showTerms, setShowTerms] = useState(false)
 
-  // Payouts in the bank: a credit from the partner for the net receipts (or with the statement's UTR) fills "received" by itself.
-  useEffect(() => {
-    if (!canEdit) return
-    const taken = new Set(all.map((s) => s.bankLineId).filter(Boolean) as string[])
-    for (const s of all) {
-      if (s.received != null || s.bankLineId) continue
-      const net = statementRow(s.partner, s.branch, s.date, entries, s, terms).net
-      const l = payoutCredit(s, net, bankLines, taken)
-      if (!l) continue
-      taken.add(l.id)
-      saveSettlement({ ...s, received: l.deposit, receivedOn: l.date, utr: s.utr ?? (l.ref || undefined), bankLineId: l.id, receivedFrom: l.ledger, updatedBy: by, updatedAt: new Date().toISOString() }, by)
-    }
-  }, [bankLines.length, all.length, canEdit]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Payouts in the bank fill "received" by themselves (also on the partner pages and in Bank Reconciliation).
+  useMatchPartnerPayouts()
 
   // Start on the latest week that has partner sales.
   const latest = useMemo(() => entries.filter((e) => e.swiggy || e.zomato || e.rapido || e.mobikwik).map((e) => e.date).sort().pop(), [entries])

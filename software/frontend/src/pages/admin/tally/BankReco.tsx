@@ -13,6 +13,7 @@ import { ledgerKey } from '../../../data/ledgerStore'
 import { readBankStatement } from '../../../lib/readBankStatement'
 import { useCompany } from '../../../data/company'
 import { partnerLedger, useSettlements } from '../../../data/settlements'
+import { useMatchPartnerPayouts } from '../../../data/payoutMatch'
 import { T, amt, bal, tDate, useScreenKeys } from './ui'
 import type { Books } from './useBooks'
 import type { VoucherPrefill } from './VoucherForm'
@@ -24,6 +25,7 @@ export function BankReco({ books, ledger, asOn: asOn0, by, canEdit, onNewVoucher
 }) {
   const recos = useBankRecos()
   const settlements = useSettlements()
+  useMatchPartnerPayouts() // Swiggy / Zomato payouts in this statement mark their week received
   const mkPayouts = useMkPayouts()
   const allLines = useBankLines()
   const openItems = useBankOpening()

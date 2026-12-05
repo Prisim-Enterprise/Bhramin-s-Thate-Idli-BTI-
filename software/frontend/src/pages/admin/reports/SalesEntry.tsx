@@ -44,7 +44,8 @@ const amt = (v: Voucher, re: RegExp, side: 'dr' | 'cr') => r2(v.postings.filter(
 function posFig(v: Voucher): { f: Fig; cash: number } {
   const f: Fig = {
     sales: amt(v, /^Sales - /, 'cr'), container: amt(v, /^Container Charges$/, 'cr'), cgst: amt(v, /^Output CGST/, 'cr'), sgst: amt(v, /^Output SGST/, 'cr'),
-    discount: 0, roundOff: amt(v, /^Round Off$/, 'cr'), mobikwik: amt(v, /^Mobikwik - /, 'dr'), swiggy: 0, zomato: 0, rapido: 0,
+    discount: amt(v, /^Discount Allowed$/, 'dr'), roundOff: amt(v, /^Round Off$/, 'cr'), mobikwik: amt(v, /^Mobikwik - /, 'dr'),
+    swiggy: amt(v, /^Swiggy - /, 'dr'), zomato: amt(v, /^Zomato - /, 'dr'), rapido: amt(v, /^Rapido$/, 'dr'),
   }
   return { f, cash: amt(v, / - Imprest$/, 'dr') }
 }
@@ -100,7 +101,7 @@ export default function SalesEntry() {
       const { f, cash } = posFig(v)
       const [dr, cr] = tot(v)
       const bills = books.manual.find((x) => 'm:' + x.id === v.id)?.pos?.bills
-      out.push({ id: v.id, date: v.date, branch: v.branch, source: 'POS', e: f, bill: r2(f.sales + f.container + f.cgst + f.sgst + f.roundOff), cash, post: v, dr, cr, bills, problems: [] })
+      out.push({ id: v.id, date: v.date, branch: v.branch, source: 'POS', e: f, bill: r2(f.sales + f.container + f.cgst + f.sgst - f.discount + f.roundOff), cash, post: v, dr, cr, bills, problems: [] })
     }
     // ODC catering sold (outsourced food is a purchase: left out).
     for (const v of books.vouchers) {

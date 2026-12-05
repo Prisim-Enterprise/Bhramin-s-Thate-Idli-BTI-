@@ -7,6 +7,7 @@ import { monthName, useReportData } from '../../../data/analytics'
 import { niceDate } from '../../../data/entries'
 import { BRANCHES, OWN_OUTLET, branchName, inr } from '../../../data/mock'
 import { useBankLines } from '../../../data/banking'
+import { useMatchPartnerPayouts } from '../../../data/payoutMatch'
 import {
   DEDUCTION_KINDS, PARTNERS, PAYER, TOLERANCE, addDays, partnerName, statementRow, usePartnerTerms, useSettlements, weekStart,
   type PartnerId, type StatementRow,
@@ -27,6 +28,7 @@ const STATUS: Record<StatementRow['status'], { text: string; tone: 'green' | 'am
 export default function PartnerPayouts({ partner }: { partner: Exclude<PartnerId, 'mobikwik'> }) {
   const R = useReportData()
   const all = useSettlements(), terms = usePartnerTerms(), lines = useBankLines()
+  useMatchPartnerPayouts()
   const P = partnerName(partner), field = PARTNERS.find((p) => p.id === partner)!.field
   const mine = useMemo(() => all.filter((s) => s.partner === partner), [all, partner])
   const credits = useMemo(() => lines.filter((l) => !l.ignored && l.deposit > 0 && PAYER[partner].test(`${l.narration} ${l.ref}`)), [lines, partner])
