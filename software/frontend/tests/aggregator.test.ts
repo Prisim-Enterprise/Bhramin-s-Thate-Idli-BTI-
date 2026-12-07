@@ -127,7 +127,10 @@ test('configuration history: each week uses the terms in force then', () => {
   const all = partnerTermsNow()
   assert.equal(termsFor(all, 'zomato', 'B8', '2026-08-17')!.commissionPct, 17)
   assert.equal(termsFor(all, 'zomato', 'B8', '2026-09-14')!.commissionPct, 18)
-  assert.equal(termsFor(all, 'zomato', 'B8', '2025-12-29'), null)
+  // Before any terms were entered, the default rate applies: Zomato 17%, Swiggy 24%; a partner without one has none.
+  assert.equal(termsFor(all, 'zomato', 'B8', '2025-12-29')!.commissionPct, 17)
+  assert.equal(termsFor(all, 'swiggy', 'B8', '2025-12-29')!.commissionPct, 24)
+  assert.equal(termsFor(all, 'rapido', 'B8', '2025-12-29'), null)
 })
 
 const line = (id: string, date: string, deposit: number, narration: string, ref = ''): BankLine => ({ id, ledger: 'HDFC Bank', date, narration, ref, deposit, withdrawal: 0, balance: null, importedBy: 't', importedAt: '' })

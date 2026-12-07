@@ -54,7 +54,7 @@ export function defaultHead(l: Pick<MoneyLine, 'ledger' | 'type'>): Head {
   if (/interest|bank charge|finance charge|loan processing|processing fee/.test(n)) return 'finance'
   if (/\brent\b/.test(n)) return 'rent'
   if (/bonus|incentive|ex.?gratia/.test(n)) return 'bonus'
-  if (/remunerat|honorar|partner.?s? (salary|drawings)|director.?s? (salary|fee)/.test(n)) return 'remuneration'
+  if (/remunerat|honorar|partner.?s? (salary|drawings)|director.?s? (salary|fee)|payment to (the )?directors?/.test(n)) return 'remuneration'
   // Staff food and welfare are running costs, not pay.
   if (/lunch|meal|food|tea|snack|welfare/.test(n)) return 'variable'
   if (l.type === 'salary' || /salar|wages|staff|\bpf\b|\besi\b/.test(n)) return 'salary'

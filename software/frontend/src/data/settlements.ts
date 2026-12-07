@@ -187,10 +187,16 @@ export function deleteTermsVersion(id: string) { terms.set(terms.get().filter((x
 /** Versions for one partner and outlet, newest first. */
 export const versionsOf = (all: PartnerTerms[], partner: string, branch: string) =>
   all.filter((t) => t.partner === partner && t.branch === branch).sort((a, b) => effectiveOf(b).localeCompare(effectiveOf(a)))
-/** The terms in force for an outlet on a date: its own version, otherwise the partner's terms for all outlets. */
+/** Agreed commission when nothing is entered in Partner terms: Swiggy 24%, Zomato 17% (each + 18% GST). */
+export const DEFAULT_COMMISSION: Partial<Record<PartnerId, number>> = { swiggy: 24, zomato: 17 }
+const defaultTerms = (partner: string): PartnerTerms | null => {
+  const pct = DEFAULT_COMMISSION[partner as PartnerId]
+  return pct == null ? null : { id: `${partner}:*@default`, partner: partner as PartnerId, branch: '*', effectiveFrom: FROM_START, commissionMode: 'pct', commissionPct: pct, adsMode: null, adsValue: null, note: 'Default rate', by: 'default', at: '' }
+}
+/** The terms in force for an outlet on a date: its own version, otherwise the partner's terms for all outlets, otherwise the default rate. */
 export function termsFor(all: PartnerTerms[], partner: string, branch: string, onDate = '9999-12-31'): PartnerTerms | null {
   const live = (b: string) => versionsOf(all, partner, b).find((t) => effectiveOf(t) <= onDate) ?? null
-  return live(branch) ?? live('*')
+  return live(branch) ?? live('*') ?? defaultTerms(partner)
 }
 
 /* ---------- Posting an approved statement to the books ---------- */

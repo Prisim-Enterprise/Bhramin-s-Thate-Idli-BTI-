@@ -1,5 +1,6 @@
 import { CASH_LEDGER } from './cashBook'
 import { addLedger, addManualVoucher, customLedgersNow, deleteManualVoucher, groupOf, ledgerKey, manualVouchersNow, updateManualVoucher, type ManualVoucher } from './ledgerStore'
+import { NATURE, defaultHead, type Nature } from './mis'
 
 // Provision entries: an expense that belongs to this month but is paid later (salary for the month, the current bill,
 // rent, interest on loans, audit fee …). Entered by hand, the way an accountant does it:
@@ -7,11 +8,19 @@ import { addLedger, addManualVoucher, customLedgersNow, deleteManualVoucher, gro
 //   Paid later: Payment · Dr Provision for <expense>   · Cr <bank or cash>             (no second expense: it was booked once)
 // So the expense shows in the month it belongs to, and the provision stays open on the balance sheet until it is paid.
 
-export const provisionLedger = (head: string) => `Provision for ${head.trim()}`
+/** Where the unpaid amount waits: interest goes to Interest Payable, everything else to "Provision for <head>". */
+export const provisionLedger = (head: string) => /\binterest\b/i.test(head) ? 'Interest Payable' : `Provision for ${head.trim()}`
 
-/** Heads usually provided for at month end. */
-export const PROVISION_HEADS = ['Salary', 'Bonus', 'Rent - Outlet', 'Rent - Kitchen', 'Rent - Staff Room', 'Electricity', 'Water Charges', 'Remuneration',
-  'Interest on Unsecured Loans', 'Audit Fees', 'Professional Charges', 'Repairs & Maintenance', 'Gas Expenses']
+/** Heads usually provided for at month end, in the three groups of the accounts format (as the MIS reads them). */
+export const PROVISION_GROUPS: { nature: Nature; label: string; heads: string[] }[] = [
+  { nature: 'cogs', label: 'Direct expenses (cost of goods sold)', heads: ['Salary', 'Bonus', 'Electricity', 'Water Charges', 'Rent - Outlet', 'Rent - Kitchen', 'Rent - Staff Room'] },
+  { nature: 'finance', label: 'Finance cost', heads: ['Interest on Unsecured Loans', 'Interest on Loans', 'Bank Charges'] },
+  { nature: 'indirect', label: 'Indirect expenses', heads: ['SG&A Expenses', 'Payment to Directors', 'Remuneration', 'Audit Fees', 'Professional Charges', 'Repairs & Maintenance', 'Gas Expenses'] },
+]
+export const PROVISION_HEADS = PROVISION_GROUPS.flatMap((g) => g.heads)
+/** Which group a head falls in: the same rule the MIS uses for every expense. */
+export const provisionNature = (head: string): Nature => NATURE[defaultHead({ ledger: head.trim(), type: 'expense' })].nature
+export const natureLabel = (n: Nature) => PROVISION_GROUPS.find((g) => g.nature === n)!.label
 
 const r2 = (n: number) => Math.round(n * 100) / 100
 const newId = (p: string) => `${p}-${Date.now().toString(36) + Math.random().toString(36).slice(2, 6)}`
