@@ -13,6 +13,7 @@ import { readMobikwikFile } from '../../../lib/readMobikwik'
 import { recordUpload } from '../../../data/uploads'
 import { matchPayouts, savePayouts, useMkPayouts, type MkPayout } from '../../../data/mobikwikPayouts'
 import { bankLinesNow, useBankLines } from '../../../data/banking'
+import { usePosDays } from '../../../data/posDays'
 
 const r2 = (n: number) => Math.round(n * 100) / 100
 
@@ -22,6 +23,7 @@ function SplitCells({ d, editable, by }: { d: PayDay; editable: boolean; by: str
   const [card, setCard] = useState(d.card != null ? String(d.card) : '')
   const save = (u: string, c: string) => {
     if (u === '' && c === '') return
+    if (!d.split && d.pos && Math.abs(+u - d.pos.upi) <= 0.005 && Math.abs(+c - d.pos.card) <= 0.005) return // the POS figures, untouched
     saveSplit({ branch: d.branch, date: d.date, upi: r2(+u || 0), card: r2(+c || 0), report: d.split?.report, payments: d.split?.payments, file: d.split?.file, addedBy: by, addedAt: new Date().toISOString() })
   }
   if (!editable) return <><td className="tabular-nums">{d.upi != null ? inr(d.upi) : <span className="text-amber-600">N/A</span>}</td><td className="tabular-nums">{d.card != null ? inr(d.card) : <span className="text-amber-600">N/A</span>}</td></>
@@ -109,20 +111,26 @@ export default function MobikwikPayments() {
   const { can } = useApp()
   const auth = useAuth()
   const all = usePaySplits()
+  const posDays = usePosDays()
+  // The UPI / card split the cashiers pressed on the POS bills (paise -> rupees).
+  const posSplits = useMemo(() => posDays.map((x) => ({ branch: x.branch, date: x.date, upi: x.upi / 100, card: x.card / 100 })), [posDays])
   const editable = can('accounts', 'edit') || can('sales', 'edit')
   const [onlyOpen, setOnlyOpen] = useState(false)
 
-  const days = useMemo(() => payDays(inMonth(R.d.entries, R.scope.month).filter((e) => !R.branch || e.branch === R.branch), all), [R.d.entries, R.scope.month, R.branch, all])
-  const rows = days.filter((d) => !onlyOpen || (d.mobikwik > 0 && !d.split))
+  const days = useMemo(() => payDays(inMonth(R.d.entries, R.scope.month).filter((e) => !R.branch || e.branch === R.branch), all, posSplits), [R.d.entries, R.scope.month, R.branch, all, posSplits])
+  const rows = days.filter((d) => !onlyOpen || (d.mobikwik > 0 && !d.split && !d.pos))
   const sum = (f: (d: PayDay) => number) => days.reduce((s, d) => s + f(d), 0)
   const cash = sum((d) => d.cash), mk = sum((d) => d.mobikwik), total = sum((d) => d.total)
   const upi = sum((d) => d.upi ?? 0), card = sum((d) => d.card ?? 0)
-  const unsplit = days.filter((d) => d.mobikwik > 0 && !d.split)
-  const off = days.filter((d) => d.split && Math.abs((d.upi ?? 0) + (d.card ?? 0) - d.mobikwik) > 1)
+  const unsplit = days.filter((d) => d.mobikwik > 0 && !d.split && !d.pos)
+  // The Mobikwik report (or a typed split) and the POS bills disagree on UPI vs card.
+  const posOff = (d: PayDay) => !!(d.split && d.pos && Math.abs(d.split.upi - d.pos.upi) > 1)
+  const fromPos = days.filter((d) => d.pos && !d.split).length
+  const off = days.filter((d) => (d.split && Math.abs((d.upi ?? 0) + (d.card ?? 0) - d.mobikwik) > 1) || posOff(d))
   const pct = (v: number) => (total ? Math.round((v / total) * 100) + '%' : '—')
 
   const csv = () => downloadCsv(`BTI-Mobikwik-Payments-${R.month || 'all'}.csv`, [
-    ['Date', 'Outlet', 'Cash', 'UPI', 'Card', 'Mobikwik (Imprest Book)', 'Mobikwik report', 'Total collected'],
+    ['Date', 'Outlet', 'Cash', 'UPI', 'Card', 'Mobikwik (Imprest Book / POS)', 'Mobikwik report', 'Total collected'],
     ...days.map((d) => [d.date, branchName(d.branch), d.cash, d.upi ?? 'N/A', d.card ?? 'N/A', d.mobikwik, d.report ?? '', d.total]),
   ])
   // Mobikwik's Transactions Report: payments added up per outlet and day, UPI / card split filled in, and each day's
@@ -190,7 +198,7 @@ export default function MobikwikPayments() {
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile label="Total collected at the counter" value={money(total)} note={`${days.length} outlet-days`} />
         <Tile label="Cash" value={money(cash)} note={`${pct(cash)} of the total`} />
-        <Tile label="UPI" value={unsplit.length && !upi ? 'N/A' : money(upi)} note={unsplit.length ? `${unsplit.length} day(s) not split yet` : `${pct(upi)} of the total`} tone={unsplit.length ? 'amber' : 'slate'} />
+        <Tile label="UPI" value={unsplit.length && !upi ? 'N/A' : money(upi)} note={unsplit.length ? `${unsplit.length} day(s) not split yet` : `${pct(upi)} of the total${fromPos ? ` · ${fromPos} day(s) from the POS` : ''}`} tone={unsplit.length ? 'amber' : 'slate'} />
         <Tile label="Credit / debit card" value={unsplit.length && !card ? 'N/A' : money(card)} note={`Mobikwik total ${money(mk)}`} tone={unsplit.length ? 'amber' : 'slate'} />
       </div>
 
@@ -213,13 +221,13 @@ export default function MobikwikPayments() {
 
       <div className="rounded-xl border border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-          <p className="text-sm text-slate-600">Cash and the Mobikwik total come from the Imprest Book. {editable ? 'Upload the Mobikwik report to fill in UPI and card, or type the UPI figure; card fills in as the rest.' : ''}</p>
+          <p className="text-sm text-slate-600">Cash and the Mobikwik total come from the Imprest Book or the POS. POS days take UPI and card from the bills until the Mobikwik report comes. {editable ? 'Upload the Mobikwik report to fill in UPI and card, or type the UPI figure; card fills in as the rest.' : ''}</p>
           <label className="inline-flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} /> Only days not split ({unsplit.length})</label>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>{['Date', 'Outlet', 'Cash', 'UPI', 'Card', 'Mobikwik (Imprest Book)', 'Mobikwik report', 'Total', ''].map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}</tr>
+              <tr>{['Date', 'Outlet', 'Cash', 'UPI', 'Card', 'Mobikwik (Imprest Book / POS)', 'Mobikwik report', 'Total', ''].map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-slate-100 [&_td]:px-4 [&_td]:py-2">
               {rows.map((d) => {
@@ -233,7 +241,7 @@ export default function MobikwikPayments() {
                     <td className="tabular-nums">{inr(d.mobikwik)}</td>
                     <td className="tabular-nums">{d.report != null ? <>{inr(d.report)}{d.split?.payments ? <span className="block text-xs text-slate-400">{d.split.payments} payments</span> : null}</> : <span className="text-slate-400">—</span>}</td>
                     <td className="font-semibold tabular-nums">{inr(d.total)}</td>
-                    <td>{d.report != null && Math.abs(d.report - d.mobikwik) > 1 ? <Badge tone="red">report {d.report > d.mobikwik ? '+' : '−'}{inr(Math.abs(r2(d.report - d.mobikwik)))} vs book</Badge> : d.mobikwik <= 0 ? null : bad ? <Badge tone="red">UPI + card ≠ Mobikwik</Badge> : d.report != null ? <Badge tone="green">matches report</Badge> : d.split ? <Badge tone="green">split</Badge> : <Badge tone="amber">not split</Badge>}</td>
+                    <td>{d.report != null && Math.abs(d.report - d.mobikwik) > 1 ? <Badge tone="red">report {d.report > d.mobikwik ? '+' : '−'}{inr(Math.abs(r2(d.report - d.mobikwik)))} vs book</Badge> : d.mobikwik <= 0 ? null : bad ? <Badge tone="red">UPI + card ≠ Mobikwik</Badge> : posOff(d) ? <span title="Check whether the cashier pressed UPI or Card on the right bills"><Badge tone="red">{`POS: UPI ${inr(d.pos!.upi)} · card ${inr(d.pos!.card)}`}</Badge></span> : d.report != null ? <Badge tone="green">matches report</Badge> : d.split ? <Badge tone="green">split</Badge> : d.pos ? <Badge tone="blue">from POS</Badge> : <Badge tone="amber">not split</Badge>}</td>
                   </tr>
                 )
               })}

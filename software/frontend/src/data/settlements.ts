@@ -31,15 +31,29 @@ export function saveSplits(list: Omit<PaySplit, 'id'>[]) {
 }
 export const paySplitsNow = () => splits.get()
 
-export type PayDay = { date: string; branch: string; cash: number; mobikwik: number; upi: number | null; card: number | null; total: number; split: PaySplit | null; report: number | null }
+// pos: the UPI / card split the cashier pressed on the POS bills, when those bills make up the whole Mobikwik figure.
+export type PayDay = { date: string; branch: string; cash: number; mobikwik: number; upi: number | null; card: number | null; total: number; split: PaySplit | null; report: number | null; pos: { upi: number; card: number } | null }
+/** One outlet-day's UPI and card from the POS bills, in rupees. */
+export type PosSplit = { branch: string; date: string; upi: number; card: number }
 
-/** How each day's money came in at the counter: cash, UPI, card. */
-export function payDays(entries: DayEntry[], all: PaySplit[]): PayDay[] {
+/**
+ * How each day's money came in at the counter: cash, UPI, card.
+ * The split comes from the Mobikwik report (or typed in); until then a POS day takes it from the POS bills,
+ * as long as they are the whole of the day's Mobikwik figure (a POS + Petpooja day also has Imprest Book money).
+ */
+export function payDays(entries: DayEntry[], all: PaySplit[], posSplits: PosSplit[] = []): PayDay[] {
   const byId = new Map(all.map((s) => [s.id, s]))
+  const posBy = new Map(posSplits.map((p) => [splitId(p.branch, p.date), p]))
   return entries.map((e) => {
     const s = byId.get(splitId(e.branch, e.date)) ?? null
+    const p = posBy.get(splitId(e.branch, e.date))
+    const pos = p && e.mobikwik > 0 && Math.abs(p.upi + p.card - e.mobikwik) <= 1 ? { upi: r2(p.upi), card: r2(p.card) } : null
     const cash = r2(cashIn(e))
-    return { date: e.date, branch: e.branch, cash, mobikwik: e.mobikwik, upi: s ? s.upi : null, card: s ? s.card : null, total: r2(cash + e.mobikwik), split: s, report: s?.report ?? null }
+    return {
+      date: e.date, branch: e.branch, cash, mobikwik: e.mobikwik,
+      upi: s ? s.upi : pos ? pos.upi : null, card: s ? s.card : pos ? pos.card : null,
+      total: r2(cash + e.mobikwik), split: s, report: s?.report ?? null, pos,
+    }
   }).sort((a, b) => b.date.localeCompare(a.date) || a.branch.localeCompare(b.branch))
 }
 
