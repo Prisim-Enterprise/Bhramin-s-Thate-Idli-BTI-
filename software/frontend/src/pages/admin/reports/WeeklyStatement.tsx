@@ -234,7 +234,7 @@ function TermsPanel({ all, canEdit, by, onClose }: { all: PartnerTerms[]; canEdi
                 <tr key={partner + branch} className="border-t border-slate-100">
                   <td className="py-1.5 pr-2 font-medium">{branch === '*' ? partnerName(partner) : ''}</td>
                   <td className="pr-2 text-slate-600">{branch === '*' ? 'All outlets' : branchName(branch)}</td>
-                  <td className="pr-2"><input type="number" step="0.01" min="0" aria-label={`Commission % ${label}`} className={inputCls + ' !w-24 !py-1 text-right'} disabled={!canEdit} placeholder={branch === '*' && DEFAULT_COMMISSION[partner] != null ? `${DEFAULT_COMMISSION[partner]} (default)` : '—'}
+                  <td className="pr-2"><input type="number" step="0.01" min="0" aria-label={`Commission % ${label}`} className={inputCls + ' !w-32 !py-1 text-right'} disabled={!canEdit} placeholder={branch === '*' && DEFAULT_COMMISSION[partner] != null ? `${DEFAULT_COMMISSION[partner]} (default)` : '—'}
                     title={branch === '*' && DEFAULT_COMMISSION[partner] != null ? `Left empty, ${DEFAULT_COMMISSION[partner]}% is used` : undefined}
                     defaultValue={t?.commissionPct ?? ''} onBlur={(e) => { if (num(e.target.value) !== (t?.commissionPct ?? null)) put(partner, branch, { commissionPct: num(e.target.value) }) }} /></td>
                   <td className="pr-2">
