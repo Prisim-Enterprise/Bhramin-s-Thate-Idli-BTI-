@@ -28,6 +28,21 @@ export function deleteBill(b: Bill) {
   bills.set(bills.get().filter((x) => x.id !== b.id))
 }
 
+/**
+ * Bills split from one PDF are usually from the same day or two: a page whose date could not be read (or was only
+ * guessed) takes the date most of the other pages have, marked for checking. Returns the bills that changed.
+ */
+export function siblingDates(pages: Bill[]): Bill[] {
+  const counts = new Map<string, number>()
+  for (const b of pages) if (b.date && !b.dateCheck) counts.set(b.date, (counts.get(b.date) ?? 0) + 1)
+  const best = [...counts].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0]
+  if (!best) return []
+  return pages.filter((b) => !b.date || b.dateCheck).map((b) => ({
+    ...b, date: best,
+    dateCheck: `The date ${b.dateCheck ? 'was not read clearly' : 'could not be read'}; it was taken from the other bills in this PDF. Check it against the bill.`,
+  }))
+}
+
 export function nextBillId(): string {
   // An outlet can't see the others' bills, so each has its own series (BL-B1-1001); otherwise two could use one number.
   const prefix = OWN_OUTLET ? `BL-${OWN_OUTLET}-` : 'BL-'
@@ -96,6 +111,7 @@ export function postBill(b: Bill, by: string, custom: CustomLedger[]): string | 
   if (!party) return 'Type the vendor name first.'
   if (!b.lines.length) return 'Add at least one item.'
   if (!b.date) return 'Enter the bill date.'
+  if (b.dateCheck) return 'Check the bill date: it was filled in by the app. Change it, or click “It’s right” under it.'
   const empty = b.lines.findIndex((l) => !l.item.trim())
   if (empty >= 0) return `Line ${empty + 1} has no item name. Type it, or remove the line.`
   const noAmount = b.lines.findIndex((l) => lineBase(l) <= 0)

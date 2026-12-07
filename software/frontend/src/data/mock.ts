@@ -130,6 +130,7 @@ export type Bill = {
   cgst?: number; sgst?: number; igst?: number // tax as printed on the bill; worked out from the lines if not set
   billTotal?: number // total printed on the bill
   readNote?: string // what the reader found, shown when reviewing
+  dateCheck?: string // the date was not read clearly and was filled in by the app: why, until someone sets it
   voucherId?: string // the purchase voucher in Account Books, once posted
 }
 export const BILLS: Bill[] = []

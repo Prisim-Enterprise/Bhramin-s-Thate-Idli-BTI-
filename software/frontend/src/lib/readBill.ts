@@ -280,7 +280,7 @@ export function parseBillLines(raw: string[], ours = false): BillRead {
 /* ---------- Choosing how to read a bill ---------- */
 
 export type ReadMethod = 'pdf-text' | 'sarvam' | 'none'
-export type ReadOutcome = BillRead & { method: ReadMethod; confidence: number; note: string; originals?: (string | null)[]; unsure?: boolean[]; rawLines?: string[] }
+export type ReadOutcome = BillRead & { method: ReadMethod; confidence: number; note: string; originals?: (string | null)[]; unsure?: boolean[]; rawLines?: string[]; dateCheck?: string }
 export type BillScriptId = 'en-hand' | 'kn-hand' | 'en-typed' | 'manual'
 
 const empty: BillRead = { textFound: false, lines: [], skipped: [] }
@@ -402,17 +402,25 @@ export function fromSarvam(b: import('./api').SarvamBill): ReadOutcome {
   }
   // Dates: accept "21/8/2026", "Aug 20, 2026", "21-Aug-26"; anything more than a year away is likely misread.
   let date = b.date ? findDate(b.date) ?? findDate(b.date.replace(/^([A-Za-z]{3})\w*\s+(\d{1,2}),?\s+(\d{4})$/, '$2 $1 $3')) : undefined
+  // More than a year away is likely misread (a handwritten 2 read as 1, 8 as 3). The same day and month in this year or
+  // last year, whichever is not in the future, is offered instead, marked for checking.
   const dateOff = date && Math.abs(Date.parse(date) - Date.now()) > 366 * 86_400_000
-  if (dateOff) date = undefined
+  let dateCheck: string | undefined
+  if (date && dateOff) {
+    const md = date.slice(4), thisYear = new Date().getFullYear()
+    const fix = [thisYear, thisYear - 1].map((yy) => yy + md).find((d) => !isNaN(Date.parse(d)) && Date.parse(d) <= Date.now() + 7 * 86_400_000)
+    date = fix
+    dateCheck = `Sarvam read the date as “${b.date}”${fix ? `; the year was taken as ${fix.slice(0, 4)}` : ''}. Check it against the bill.`
+  }
   const doubts = unsure.filter(Boolean).length
   return {
     textFound: true, method: 'sarvam', confidence: doubts ? 80 : 95,
-    vendor, date, invoiceNo: b.bill_no?.trim() || undefined,
+    vendor, date, dateCheck, invoiceNo: b.bill_no?.trim() || undefined,
     lines, originals, unsure,
     cgst: b.cgst || undefined, sgst: b.sgst || undefined, total: b.total ?? undefined,
     skipped: [],
     note: 'Read by Sarvam. Check every line before posting.'
       + (doubts ? ` ${doubts} line${doubts === 1 ? '' : 's'} marked “check” (amount and qty × rate didn't agree).` : '')
-      + (dateOff ? ` The date on the bill (“${b.date}”) looks wrong, so please enter it.` : ''),
+      + (dateOff ? ` The date on the bill (“${b.date}”) looks wrong: check it.` : ''),
   }
 }

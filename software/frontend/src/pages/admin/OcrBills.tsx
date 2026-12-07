@@ -9,7 +9,7 @@ import { KNOWN_LEDGERS, fmtDateTime } from '../../data/entries'
 import { OWN_OUTLET, BILL_SCRIPTS, BRANCHES, ROLES, branchName, inr, type Bill, type BillLine, type BillScript } from '../../data/mock'
 import { keepFile, openReceipt, useCustomLedgers, useManualVouchers } from '../../data/ledgerStore'
 import { API_ON, dataUrlToBlob, fileBlob, readUsage, type Usage } from '../../lib/api'
-import { billPostings, billSums, billTds, deleteBill, getBills, lineBase, lineGst, nextBillId, postBill, saveBill, unpostBill, useBills } from '../../data/billStore'
+import { billPostings, billSums, billTds, deleteBill, getBills, siblingDates, lineBase, lineGst, nextBillId, postBill, saveBill, unpostBill, useBills } from '../../data/billStore'
 import { ledgerFor, parseBillLines, readBillFile, type ReadOutcome } from '../../lib/readBill'
 import { knownVendors, lastItemsOf, matchVendor, pastItems } from '../../data/vendorMemory'
 import { pdfPageLines } from '../../lib/readImprestPdf'
@@ -63,7 +63,7 @@ function fromRead(base: Bill, r: ReadOutcome, again = false): Bill {
       (r.skipped.length ? ` ${r.skipped.length} line${r.skipped.length === 1 ? '' : 's'} could not be read: “${r.skipped.slice(0, 3).join('”, “')}”.` : '')
     : ''
   return {
-    ...base, vendor, date: r.date || (again ? base.date : ''), invoiceNo: r.invoiceNo || (again ? base.invoiceNo : undefined), lines,
+    ...base, vendor, date: r.date || (again ? base.date : ''), dateCheck: r.date ? r.dateCheck : undefined, invoiceNo: r.invoiceNo || (again ? base.invoiceNo : undefined), lines,
     cgst: r.cgst, sgst: r.sgst, igst: r.igst || undefined, billTotal: r.total, readNote: r.note + found,
     status: 'extracted', confidence: r.method === 'none' ? 0 : r.confidence,
   }
@@ -214,11 +214,18 @@ export default function OcrBills() {
       }
       setMessage({ tone: 'ok', text: `Split into ${pages.length} bills (one per page). Reading them one by one…` })
       for (let i = 0; i < pages.length; i++) await readInto(pages[i].bill, pages[i].file, texts?.[i])
+      fillDatesFromSiblings(pages.map((x) => x.bill.id))
       setMessage({ tone: 'ok', text: `Done: ${pages.length} bills read. Check each one in “Needs review”, then post it.` })
     } catch (e) {
       setMessage({ tone: 'error', text: `Could not split this PDF: ${e instanceof Error ? e.message : String(e)}` })
     }
   }
+
+  /**
+   * Bills split from one PDF are usually from the same day or two: a page whose date could not be read (or only
+   * guessed) takes the date most of the other pages have, marked for checking.
+   */
+  const fillDatesFromSiblings = (ids: string[]) => { for (const b of siblingDates(latestBills().filter((x) => ids.includes(x.id)))) saveBill(b) }
 
   /** A blank bill to type in from a paper bill (no reading, doesn't count toward the daily limit). */
   const newManualBill = () => {
@@ -460,7 +467,7 @@ export default function OcrBills() {
                       </select>
                     </label>
                     <label className="text-xs text-slate-500">Invoice no.<input className={inputCls + ' mt-1' + naCls} placeholder="N/A" value={sel.invoiceNo ?? ''} disabled={locked} onChange={(e) => update({ invoiceNo: e.target.value })} /></label>
-                    <label className="text-xs text-slate-500">Bill date{!sel.date && <span className="ml-1 font-medium text-amber-600">N/A, not read</span>}<input type="date" className={inputCls + ' mt-1'} value={sel.date} disabled={locked} onChange={(e) => update({ date: e.target.value })} /></label>
+                    <label className="text-xs text-slate-500">Bill date{!sel.date && <span className="ml-1 font-medium text-amber-600">N/A, not read</span>}{sel.date && sel.dateCheck && <span className="ml-1 font-medium text-amber-600">check this</span>}<input type="date" aria-label="Bill date" className={inputCls + ' mt-1' + (sel.dateCheck ? ' !border-amber-400 !bg-amber-50' : '')} value={sel.date} disabled={locked} onChange={(e) => update({ date: e.target.value, dateCheck: undefined })} />{sel.dateCheck && !locked && <span data-testid="date-check" className="mt-1 block text-[11px] text-amber-700">{sel.dateCheck} <button type="button" className="font-medium underline" onClick={() => update({ dateCheck: undefined })}>It's right</button></span>}</label>
                     <label className="text-xs text-slate-500">How it's paid
                       <select aria-label="How it's paid" className={inputCls + ' mt-1'} value={sel.type} disabled={locked} onChange={(e) => update({ type: e.target.value as Bill['type'] })}>
                         <option value="credit">On credit (owed to vendor)</option>
