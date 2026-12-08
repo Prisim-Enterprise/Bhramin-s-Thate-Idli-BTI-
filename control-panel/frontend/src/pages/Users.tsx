@@ -78,6 +78,13 @@ export default function Users() {
   }
 
   const active = users?.filter((u) => u.active).length ?? 0
+  // What still stops "Create login", in the order the boxes appear, so the page can say it instead of a silent grey button.
+  const missing = [
+    !nu.email.trim() ? 'enter the email' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nu.email.trim()) ? 'check the email (it looks incomplete)' : null,
+    !nu.branch ? 'pick where this person works ("Works in")' : null,
+    nu.password.length < 8 ? `make the password at least 8 characters (${8 - nu.password.length} more)` : null,
+  ].filter((m): m is string => !!m)
+  const need = (bad: boolean) => (bad ? ' !border-amber-400 !bg-amber-50' : '')
   return (
     <>
       <PageHeader
@@ -95,25 +102,26 @@ export default function Users() {
         <Card title="New login" className="mb-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <Field label="Full name"><input autoFocus className={inputCls} value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} /></Field>
-            <Field label="Email (used to sign in)"><input type="email" className={inputCls} value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} /></Field>
+            <Field label="Email (used to sign in)"><input type="email" className={inputCls + need(!nu.email.trim())} value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} /></Field>
             <Field label="Role">
               <select aria-label="New login role" className={inputCls} value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value as RoleId })}>
                 {rolesAt(nu.branch).map((r) => <option key={r.id} value={r.id}>{r.id === 'admin' ? 'Admin (main account)' : r.name}</option>)}
               </select>
             </Field>
             <Field label="Works in">
-              <select aria-label="New login branch" className={inputCls} value={nu.branch}
+              <select aria-label="New login branch" className={inputCls + need(!nu.branch)} value={nu.branch}
                 onChange={(e) => setNu({ ...nu, branch: e.target.value, role: outletOf(e.target.value) && nu.role === 'admin' ? 'manager' : nu.role })}>
                 <option value="" disabled>Pick one…</option>
                 {BRANCHES.map((b) => <option key={b.id} value={b.id}>{b.id === 'CK' ? `${b.name} (every outlet)` : `${b.name} only`}</option>)}
               </select>
             </Field>
-            <Field label="Temporary password"><input className={inputCls + ' font-mono'} value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} /></Field>
+            <Field label="Temporary password (8+ characters)"><input className={inputCls + ' font-mono' + need(nu.password.length < 8)} value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} /></Field>
           </div>
           <p className="mt-2 text-xs text-slate-500">{ROLES.find((r) => r.id === nu.role)?.desc}. {!nu.branch ? 'Pick where this person works.' : outletOf(nu.branch) ? `${branchName(nu.branch)} only, limited by its outlet access.` : 'Works across every outlet.'}</p>
-          <div className="mt-3 flex gap-2">
-            <Button disabled={busy === 'add' || !nu.email || !nu.branch || nu.password.length < 8} onClick={() => void add()}>{busy === 'add' ? 'Creating…' : 'Create login'}</Button>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button disabled={busy === 'add' || missing.length > 0} title={missing.length ? `To create the login: ${missing.join('; ')}` : undefined} onClick={() => void add()}>{busy === 'add' ? 'Creating…' : 'Create login'}</Button>
             <Button variant="ghost" onClick={() => setAdding(false)}>Cancel</Button>
+            {missing.length > 0 && <p className="text-sm text-amber-700" role="status" data-testid="login-missing">To create the login: {missing.join('; ')}.</p>}
           </div>
         </Card>
       )}
