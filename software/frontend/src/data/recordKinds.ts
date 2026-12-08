@@ -29,6 +29,7 @@ export const RECORD_KINDS: Record<string, RecordKind> = {
   payrollRules: { one: 'deduction rule', many: 'Deduction rules', where: 'Cloudflare D1', page: '/control/deductions' },
   employees: { one: 'staff member', many: 'Staff', where: 'Cloudflare D1', page: '/control/salary' },
   payrolls: { one: 'monthly payroll', many: 'Monthly payrolls', where: 'Cloudflare D1', page: '/control/salary' },
+  purchaseOrders: { one: 'purchase order', many: 'Purchase orders', where: 'Cloudflare D1', page: '/admin/kitchen/purchase-orders' },
   // Not documents, but logged by the Worker
   posBill: { one: 'POS bill', many: 'POS bills', where: 'Cloudflare D1 (pos_bills)', page: '/admin/pos' },
   posDevice: { one: 'billing device', many: 'Billing devices', where: 'Cloudflare D1', page: '/admin/pos/setup' },

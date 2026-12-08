@@ -118,3 +118,53 @@ test('POS: a cashier rings up a cash bill and it is listed on the device', async
   await expect(page.locator('main table').last()).toContainText('145')
   expect(errors).toEqual([])
 })
+
+test('Purchase order: raised, approved within the limits, sent, received and billed', async ({ page }) => {
+  const errors = watchErrors(page)
+  await signIn(page, 'Admin')
+  await page.goto('/admin/kitchen/purchase-orders')
+  await page.getByRole('button', { name: 'New PO' }).click()
+  await page.getByLabel('Vendor', { exact: true }).fill('Sri Traders')
+  await page.getByLabel('Item', { exact: true }).fill('Raw Rice')
+  await page.getByLabel('Quantity', { exact: true }).fill('10')
+  await page.getByLabel('Rate', { exact: true }).fill('50')
+  await page.getByRole('button', { name: '3%' }).click() // default basket expense: 3% of ₹500
+  await expect(page.getByTestId('po-total')).toHaveText('₹515')
+  await expect(page.getByTestId('po-needs')).toContainText('a Manager')
+
+  // The Control Panel rule "PO must be linked to an indent" is on by default.
+  await page.getByRole('button', { name: 'Send for approval' }).click()
+  await expect(page.getByRole('status')).toContainText('Link this PO to an indent')
+  await page.evaluate(async () => {
+    const c = await import('/src/data/controlData.ts')
+    c.saveSetting({ id: 'purchase-rules', rules: { managerLimit: 10000, accountantLimit: 50000, basketPct: 3, requireIndent: false } }, 'test')
+  })
+  await page.getByRole('button', { name: 'Send for approval' }).click()
+  await page.getByRole('button', { name: 'Approve' }).click()
+  await page.getByRole('button', { name: 'Send to vendor' }).click()
+  await page.getByRole('button', { name: 'Mark goods received' }).click()
+  await page.getByRole('button', { name: 'Make bill' }).click()
+  await expect(page.getByRole('status')).toContainText('made in the OCR Bill Inbox')
+
+  // Still there after a reload, with its history, and the bill is in the inbox.
+  await page.reload()
+  await expect(page.locator('main')).toContainText('Bill made')
+  await expect(page.getByTestId('po-history')).toContainText('Approved')
+  await page.getByRole('link', { name: /Open bill/ }).click()
+  await expect(page.locator('main')).toContainText('Made from PO-1001')
+
+  // A ₹20,000 PO is beyond a manager's limit: the approval list says who must approve it, and the Kitchen Manager gets no Approve button.
+  await page.goto('/admin/kitchen/purchase-orders')
+  await page.getByRole('button', { name: 'New PO' }).click()
+  await page.getByLabel('Vendor', { exact: true }).fill('Big Supplier')
+  await page.getByLabel('Item', { exact: true }).fill('Ghee')
+  await page.getByLabel('Quantity', { exact: true }).fill('40')
+  await page.getByLabel('Rate', { exact: true }).fill('500')
+  await page.getByRole('button', { name: 'Send for approval' }).click()
+  await signIn(page, 'Kitchen Manager')
+  await page.goto('/admin/inventory/po-approval')
+  const row = page.getByRole('row', { name: /PO-1002/ })
+  await expect(row).toContainText('an Accountant or Admin')
+  await expect(row.getByRole('button', { name: 'Approve' })).toHaveCount(0)
+  expect(errors).toEqual([])
+})

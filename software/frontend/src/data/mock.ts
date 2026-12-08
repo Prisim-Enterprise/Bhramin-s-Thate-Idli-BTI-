@@ -132,6 +132,7 @@ export type Bill = {
   readNote?: string // what the reader found, shown when reviewing
   dateCheck?: string // the date was not read clearly and was filled in by the app: why, until someone sets it
   voucherId?: string // the purchase voucher in Account Books, once posted
+  po?: string // the purchase order this bill was made from
 }
 export const BILLS: Bill[] = []
 

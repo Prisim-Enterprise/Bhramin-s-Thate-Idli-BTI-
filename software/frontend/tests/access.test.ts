@@ -156,6 +156,37 @@ test('Control Panel records: only admins change them; staff pay is kept from cas
   assert.deepEqual(await ids('manager@B1', 'outletInfo'), ['B1'])
 })
 
+test('Purchase orders: approval follows the amount limits, steps go in order, approved figures are locked', async () => {
+  reset()
+  const put = async (who: string, id: string, doc: Record<string, unknown>) => (await call(who, 'PUT', '/api/docs/purchaseOrders/' + id, doc))
+  const po = (status: string, rate: number, extra: Record<string, unknown> = {}) => ({ branch: 'CK', vendor: 'Sri Traders', basket: 0, lines: [{ item: 'Rice', qty: 10, rate }], status, ...extra })
+  // Limits from the Control Panel: manager up to 10,000, accountant up to 50,000.
+  assert.equal((await call('admin@CK', 'PUT', '/api/docs/controlSettings/purchase-rules', { rules: { managerLimit: 10000, accountantLimit: 50000 } })).status, 200)
+
+  assert.equal((await put('kitchen@CK', 'PO-1', po('draft', 500))).status, 200, 'the kitchen raises a draft')
+  assert.equal((await put('kitchen@CK', 'PO-1', po('pending', 500))).status, 200)
+  assert.equal((await put('kitchen@CK', 'PO-1', po('approved', 500))).status, 409, 'the kitchen cannot approve')
+  assert.equal((await put('manager@CK', 'PO-1', po('approved', 500))).status, 200, 'a manager approves ₹5,000')
+
+  assert.equal((await put('kitchen@CK', 'PO-2', po('pending', 2000))).status, 200)
+  assert.equal((await put('manager@CK', 'PO-2', po('approved', 2000))).status, 409, 'a manager cannot approve ₹20,000')
+  assert.equal((await put('accountant@CK', 'PO-2', po('approved', 2000))).status, 200)
+
+  assert.equal((await put('kitchen@CK', 'PO-3', po('pending', 6000))).status, 200)
+  assert.equal((await put('accountant@CK', 'PO-3', po('approved', 6000))).status, 409, 'an accountant cannot approve ₹60,000')
+  assert.equal((await put('admin@B1', 'PO-3', po('approved', 6000))).status, 403, 'an outlet login cannot touch a Central Kitchen PO')
+  assert.equal((await put('admin@CK', 'PO-3', po('approved', 6000))).status, 200)
+
+  assert.equal((await put('kitchen@CK', 'PO-1', po('sent', 900))).status, 409, 'approved figures are locked')
+  assert.equal((await put('kitchen@CK', 'PO-1', po('billed', 500))).status, 409, 'steps cannot be skipped')
+  assert.equal((await put('kitchen@CK', 'PO-1', po('sent', 500))).status, 200)
+  assert.equal((await put('kitchen@CK', 'PO-1', po('received', 500))).status, 200)
+  assert.equal((await put('kitchen@CK', 'PO-1', po('billed', 500))).status, 200)
+  assert.equal((await put('admin@CK', 'PO-1', po('draft', 500))).status, 409, 'a billed PO stays billed')
+  assert.equal((await put('admin@CK', 'PO-4', po('approved', 100))).status, 200, 'an admin may raise and approve at once')
+  assert.equal((await call('admin@CK', 'DELETE', '/api/docs/purchaseOrders/PO-4')).status, 409, 'only drafts can be deleted')
+})
+
 test('Outlet access hides or makes view-only, for that outlet alone, on the server', async () => {
   reset()
   const save = async (who: string, branch: string) => (await call(who, 'PUT', '/api/docs/indents/x' + branch, { branch })).status

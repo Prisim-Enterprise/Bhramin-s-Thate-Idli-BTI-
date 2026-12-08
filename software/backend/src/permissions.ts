@@ -128,6 +128,7 @@ export const READ_RULES: Record<string, ModuleId[]> = {
   payrollRules: ['salary', 'deductions', 'accounts'],
   employees: ['salary', 'deductions', 'accounts'],
   payrolls: ['salary', 'deductions', 'accounts'],
+  purchaseOrders: ['purchase', 'indent', 'accounts'],
 }
 
 // Records without an outlet are the company's own (its bank statements, reconciliations) and stay with the
@@ -184,6 +185,49 @@ export const KIND_RULES: Record<string, { write: [ModuleId, Action[]][]; remove:
   payrollRules: { write: [['deductions', ['edit']]], remove: [['deductions', ['edit', 'delete']]] },
   employees: { write: [['salary', ['create', 'edit']]], remove: [['salary', ['delete', 'edit']]] },
   payrolls: { write: [['salary', ['approve']]], remove: [['salary', ['approve']]] },
+  // Purchase orders (kept under the location that raised them). Approving one also has to pass poChangeRefused.
+  purchaseOrders: { write: [['purchase', ['create', 'edit', 'approve']]], remove: [['purchase', ['delete', 'edit']]] },
+}
+
+export type PoRules = { managerLimit: number; accountantLimit: number }
+export const DEFAULT_PO_RULES: PoRules = { managerLimit: 10000, accountantLimit: 50000 }
+const poTotal = (d: Record<string, unknown> | null) => {
+  const lines = Array.isArray(d?.lines) ? (d!.lines as { qty?: number; rate?: number }[]) : []
+  return Math.round((lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.rate) || 0), 0) + (Number(d?.basket) || 0)) * 100) / 100
+}
+/** May this role approve a purchase order of this amount? (Same rule as the dashboard's mayApprove.) */
+export function poMayApprove(role: string, total: number, rules: PoRules): boolean {
+  if (role === 'admin') return true
+  if (role === 'accountant') return total <= rules.accountantLimit
+  if (role === 'manager') return total <= rules.managerLimit
+  return false
+}
+const PO_NEXT: Record<string, string[]> = {
+  draft: ['draft', 'pending', 'approved', 'cancelled'],
+  pending: ['pending', 'draft', 'approved', 'cancelled'],
+  approved: ['approved', 'sent', 'draft', 'cancelled'],
+  sent: ['sent', 'received', 'cancelled'],
+  received: ['received', 'billed'],
+  billed: ['billed'],
+  cancelled: ['cancelled'],
+}
+/**
+ * A purchase order may move only one step along its path. Approving it (or reopening an approved one) needs a role
+ * whose limit covers the amount. Once approved, its vendor, items and amounts are locked. Returns the reason, or null.
+ * role: the login's role as it works (an Admin tied to an outlet works as its Manager).
+ */
+export function poChangeRefused(existing: Record<string, unknown> | null, incoming: Record<string, unknown>, role: string, rules: PoRules): string | null {
+  const from = (existing?.status as string) ?? 'draft'
+  const to = incoming.status as string
+  if (!PO_NEXT[to]) return 'Unknown purchase order status.'
+  if (!PO_NEXT[from]?.includes(to)) return `A purchase order can't go from ${from} to ${to}.`
+  const MONEY = ['vendor', 'lines', 'basket', 'branch']
+  const same = MONEY.every((k) => JSON.stringify(existing?.[k] ?? null) === JSON.stringify(incoming[k] ?? null))
+  const locked = !['draft', 'pending'].includes(from)
+  if (locked && to !== 'draft' && !same) return 'This purchase order is approved: its vendor, items and amounts are locked. Reopen it first.'
+  if (to === 'approved' && from !== 'approved' && !poMayApprove(role, poTotal(incoming), rules)) return 'Your role cannot approve a purchase order of this amount.'
+  if (to === 'draft' && locked && !poMayApprove(role, poTotal(existing), rules)) return 'Only someone who could approve it can reopen an approved purchase order.'
+  return null
 }
 
 /**

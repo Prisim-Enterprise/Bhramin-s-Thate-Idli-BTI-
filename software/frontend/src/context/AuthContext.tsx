@@ -20,6 +20,8 @@ const AuthContext = createContext<Auth | null>(null)
 
 // The role lives in the user's app_metadata, which only an admin can change in Supabase.
 // Users without a role get Auditor (view only).
+/** How often an open screen checks whether its login's role or place was changed in the Control Panel. */
+const ROLE_CHECK_MS = 60_000
 const roleFrom = (r: unknown): RoleId => (ROLES.some((x) => x.id === r) ? (r as RoleId) : 'auditor')
 
 /** A saved matrix with any newer modules filled in from the defaults. */
@@ -91,8 +93,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loadPermissions()
     const onFocus = () => { if (document.visibilityState === 'visible') { void syncAll(); loadPermissions() } }
     document.addEventListener('visibilitychange', onFocus)
-    return () => document.removeEventListener('visibilitychange', onFocus)
-  }, [ready, identity, setPermissions, setOutletAccess])
+    // A role or place changed in the Control Panel reaches an open screen within about a minute, without signing out:
+    // ask the server who this is, and when it differs, renew the sign-in so the token carries the new role too.
+    const watch = setInterval(() => {
+      if (!API_ON || document.visibilityState !== 'visible') return
+      getMe().then((m) => {
+        if (m.id !== userId || (roleFrom(m.role) === role && (outletOf(m.branch) ?? null) === (outlet ?? null))) return
+        setMe(m)
+        void supabase?.auth.refreshSession().catch(() => { /* the server's answer is used meanwhile */ })
+      }).catch(() => { /* offline: keep what we have */ })
+    }, ROLE_CHECK_MS)
+    return () => { document.removeEventListener('visibilitychange', onFocus); clearInterval(watch) }
+  }, [ready, identity, setPermissions, setOutletAccess]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const signIn = async (email: string, password: string) => {
     if (!supabase) return null

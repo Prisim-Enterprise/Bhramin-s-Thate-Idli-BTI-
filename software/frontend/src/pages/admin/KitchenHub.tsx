@@ -1,5 +1,5 @@
 import { money } from '../../components/report'
-import { PURCHASE_ORDERS } from '../../data/mock'
+import { isOpen, poTotal, usePurchaseOrders } from '../../data/purchaseOrders'
 import { useCentreKitchen } from '../../data/kitchen'
 import Hub, { type HubStat } from './Hub'
 
@@ -8,8 +8,8 @@ export default function KitchenHub() {
   const ck = useCentreKitchen()
   const waiting = ck.indents.filter((i) => i.status === 'open' || i.status === 'part').length
   const stockValue = ck.stock.reduce((t, s) => t + s.value, 0)
-  const openPOs = PURCHASE_ORDERS.filter((p) => p.status !== 'billed')
-  const openValue = openPOs.reduce((s, p) => s + p.lines.reduce((t, l) => t + l.qty * l.rate, 0) + p.basket, 0)
+  const openPOs = usePurchaseOrders().filter(isOpen)
+  const openValue = openPOs.reduce((s, p) => s + poTotal(p), 0)
   const today = new Date().toLocaleDateString('en-CA')
   const outToday = ck.flows.filter((f) => f.kind === 'out' && f.date === today)
 

@@ -1,7 +1,12 @@
 import { Link } from 'react-router-dom'
 import { ClipboardCheck, ScanLine } from 'lucide-react'
-import { Badge } from '../../../components/ui'
-import { BRANCHES, PURCHASE_ORDERS, branchName, inr } from '../../../data/mock'
+import { useState } from 'react'
+import { BRANCHES, branchName, inr } from '../../../data/mock'
+import { Button } from '../../../components/ui'
+import { useApp } from '../../../context/AppContext'
+import { useAuth } from '../../../context/AuthContext'
+import { useSetting } from '../../../data/controlData'
+import { APPROVER_WORDS, approverFor, mayApprove, poTotal, savePurchaseOrder, step, usePurchaseOrders } from '../../../data/purchaseOrders'
 import { niceDate } from '../../../data/entries'
 import { billSums, useBills } from '../../../data/billStore'
 import { useManualVouchers } from '../../../data/ledgerStore'
@@ -20,22 +25,44 @@ const empty = (icon: typeof ScanLine, title: string, text: React.ReactNode) => {
 
 // Purchase orders raised by the kitchen that still need someone to approve or send them.
 export function PoApproval() {
-  const waiting = PURCHASE_ORDERS.filter((p) => p.status === 'draft' || p.status === 'sent')
+  const { role } = useApp()
+  const auth = useAuth()
+  const rules = useSetting('purchase-rules').rules
+  const pos = usePurchaseOrders()
+  const [msg, setMsg] = useState<string | null>(null)
+  const waiting = pos.filter((p) => p.status === 'pending').sort((a, b) => a.date.localeCompare(b.date))
+  const approve = (id: string) => {
+    const p = pos.find((x) => x.id === id)
+    if (p) setMsg(savePurchaseOrder(step(p, 'approved', auth.email ?? 'Demo user')) ? `${p.id} approved.` : 'Could not save. Check your connection and try again.')
+  }
   return (
     <div className="mx-auto max-w-7xl">
       <OpsHeader title="Purchase Order Approval" />
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <p className="-mt-2 mb-4 text-sm text-slate-500">
+        Up to {inr(rules.managerLimit)} a Manager can approve, up to {inr(rules.accountantLimit)} an Accountant, above that an Admin (limits set in Control Panel → Purchases &amp; Vendors).
+      </p>
+      {msg && <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{msg}</p>}
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         {waiting.length ? (
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr><th className="px-5 py-2.5 font-medium">PO</th><th className="font-medium">Vendor</th><th className="font-medium">Date</th><th className="font-medium">Items</th><th className="px-5 text-right font-medium">Amount</th><th className="px-5 font-medium">Status</th></tr></thead>
+          <table className="w-full min-w-[720px] text-sm">
+            <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr><th className="px-5 py-2.5 font-medium">PO</th><th className="font-medium">For</th><th className="font-medium">Vendor</th><th className="font-medium">Date</th><th className="font-medium">Items</th><th className="px-5 text-right font-medium">Amount</th><th className="px-5 font-medium">Approved by</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
-              {waiting.map((p) => (
-                <tr key={p.id}><td className="px-5 py-3 font-medium">{p.id}</td><td>{p.vendor}</td><td>{niceDate(p.date)}</td><td>{p.lines.length}</td>
-                  <td className="px-5 text-right tabular-nums">{inr(p.lines.reduce((s, l) => s + l.qty * l.rate, 0) + p.basket)}</td><td className="px-5"><Badge>{p.status}</Badge></td></tr>
-              ))}
+              {waiting.map((p) => {
+                const t = poTotal(p)
+                return (
+                  <tr key={p.id}>
+                    <td className="px-5 py-3 font-medium"><Link className="text-[#7a2228] hover:underline" to="/admin/kitchen/purchase-orders">{p.id}</Link></td>
+                    <td>{branchName(p.branch)}</td><td>{p.vendor}</td><td>{niceDate(p.date)}</td><td>{p.lines.length}</td>
+                    <td className="px-5 text-right tabular-nums">{inr(t)}</td>
+                    <td className="px-5">{mayApprove(role, t, rules)
+                      ? <Button size="sm" onClick={() => approve(p.id)}>Approve</Button>
+                      : <span className="text-xs text-amber-700">{APPROVER_WORDS[approverFor(t, rules)]}</span>}</td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
-        ) : empty(ClipboardCheck, 'No purchase orders waiting', <>Orders raised in <Link className="text-[#7a2228] underline" to="/admin/kitchen/purchase-orders">Kitchen Manager → Purchase Orders</Link> show here until they are approved and sent.</>)}
+        ) : empty(ClipboardCheck, 'No purchase orders waiting', <>Orders raised in <Link className="text-[#7a2228] underline" to="/admin/kitchen/purchase-orders">Kitchen Manager → Purchase Orders</Link> show here once they are sent for approval.</>)}
       </div>
     </div>
   )

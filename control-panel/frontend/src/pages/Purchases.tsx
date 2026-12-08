@@ -59,7 +59,7 @@ export default function Purchases() {
               <input type="checkbox" className="accent-brand-600" disabled={!edit} checked={rules.requireIndent} onChange={() => setRules({ ...rules, requireIndent: !rules.requireIndent })} />
               PO must be linked to an indent
             </label>
-            <p className="text-xs text-slate-500">Anything above the accountant limit needs Admin approval.{saved.updatedAt && ` Last changed by ${saved.updatedBy || 'an admin'}, ${saved.updatedAt.slice(0, 10)}.`}</p>
+            <p className="text-xs text-slate-500">Anything above the accountant limit needs Admin approval. These limits apply to every purchase order in the app (Kitchen → Purchase Orders) and are checked by the server.{saved.updatedAt && ` Last changed by ${saved.updatedBy || 'an admin'}, ${saved.updatedAt.slice(0, 10)}.`}</p>
           </div>
         </Card>
 

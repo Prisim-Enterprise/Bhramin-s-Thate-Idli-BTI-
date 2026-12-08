@@ -1,5 +1,5 @@
 import { readBillWithSarvam, readStatementWithSarvam } from './sarvam'
-import { FILE_RULE, KIND_RULES, READ_BILL_RULE, OUTLET_READS_SHARED, OUTLET_WRITES_SHARED, allowed, canRead, outletOf, settlementChangeRefused } from './permissions'
+import { DEFAULT_PO_RULES, FILE_RULE, KIND_RULES, READ_BILL_RULE, OUTLET_READS_SHARED, OUTLET_WRITES_SHARED, allowed, canRead, outletOf, poChangeRefused, settlementChangeRefused, type PoRules } from './permissions'
 import { posRoute } from './pos'
 import { UserError, listLogins } from './users'
 import {
@@ -149,6 +149,13 @@ async function handle(req: Request, env: Env): Promise<Response> {
         const refused = settlementChangeRefused(await dataOf(kind, id), doc, allowed(rights, [['accounts', ['approve']]]))
         if (refused) return json({ error: refused }, 409)
       }
+      if (kind === 'purchaseOrders') {
+        const saved = (await dataOf('controlSettings', 'purchase-rules'))?.rules as Partial<PoRules> | undefined
+        const rules = { ...DEFAULT_PO_RULES, ...(saved ?? {}) }
+        const role = user.role === 'admin' && only ? 'manager' : user.role // an Admin tied to an outlet works as its Manager
+        const refused = poChangeRefused(await dataOf(kind, id), doc, role, rules)
+        if (refused) return json({ error: refused }, 409)
+      }
       if (kind === 'bankMatches') {
         const before = await dataOf(kind, id)
         if ((await finalisedWeek(doc.settlementId)) || (before && (await finalisedWeek(before.settlementId)))) return json({ error: 'That week is finalised. Reopen it before changing its bank matches.' }, 409)
@@ -169,6 +176,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
       // Shared ledgers can be added by an outlet, but deleting one would affect every outlet.
       if (only && existing && existing.branch !== only) return json({ error: 'Your login can only change records of your own branch.' }, 403)
       if (kind === 'settlements' && (await dataOf(kind, id))?.finalised) return json({ error: 'That week is finalised and cannot be deleted.' }, 409)
+      if (kind === 'purchaseOrders' && ((await dataOf(kind, id))?.status ?? 'draft') !== 'draft') return json({ error: 'Only a draft purchase order can be deleted. Cancel it instead.' }, 409)
       if (kind === 'bankMatches' && (await finalisedWeek((await dataOf(kind, id))?.settlementId))) return json({ error: 'That week is finalised. Reopen it before changing its bank matches.' }, 409)
       await env.DB.prepare('DELETE FROM docs WHERE kind = ? AND id = ?').bind(kind, id).run()
       await audit(env, user.email, 'delete', kind, id)
