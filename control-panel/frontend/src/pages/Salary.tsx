@@ -6,7 +6,7 @@ import { useApp } from '@bti/context/AppContext'
 import { useAuth } from '@bti/context/AuthContext'
 import { ALL_BRANCHES, ROLES, branchName, inr, type RoleId } from '@bti/data/mock'
 import {
-  deletePayroll, newStaffId, payOf, savePayroll, saveStaff, useDeductionRules, usePayrolls, useStaff,
+  approvePayroll, deletePayroll, draftPayLines, markPayrollPaid, newStaffId, payOf, saveStaff, useDeductionRules, usePayrolls, useStaff,
   type PayLine, type Staff,
 } from '@bti/data/controlData'
 
@@ -31,10 +31,7 @@ export default function Salary() {
   const say = (ok: boolean, text: string) => setMsg({ ok, text: ok ? text : 'Could not save. Check your connection and try again.' })
 
   const saved = payrolls.find((p) => p.id === month)
-  const draft: PayLine[] = staff.filter((s) => s.active && s.basic + s.hra + s.allow > 0).map((s) => {
-    const p = payOf(s, rules)
-    return { staff: s.id, name: s.name, branch: s.branch, gross: p.gross, pf: p.pf, esi: p.esi, pt: p.pt, tds: p.tds, meal: p.meal, advance: p.advance, net: p.net }
-  })
+  const draft: PayLine[] = draftPayLines(staff, rules)
   const lines = saved?.lines ?? draft
   const status = saved?.status ?? 'draft'
   const sum = (k: keyof Omit<PayLine, 'staff' | 'name' | 'branch'>) => lines.reduce((s, l) => s + l[k], 0)
@@ -42,17 +39,12 @@ export default function Salary() {
 
   const approve = () => {
     if (!draft.length) return setMsg({ ok: false, text: 'Add staff with a salary first.' })
-    say(savePayroll({ id: month, date: month + '-01', status: 'approved', lines: draft, rules, approvedBy: by, approvedAt: new Date().toISOString() }), `Payroll for ${month} approved.`)
+    say(approvePayroll(month, staff, rules, by), `Payroll for ${month} approved.`)
   }
   const markPaid = () => {
     if (!saved) return
-    const ok = savePayroll({ ...saved, status: 'paid', paidBy: by, paidAt: new Date().toISOString() })
-    // The advances recovered in this payroll are now cleared from each person.
-    for (const l of saved.lines) {
-      const s = staff.find((x) => x.id === l.staff)
-      if (s && l.advance > 0) saveStaff({ ...s, advance: Math.max(0, s.advance - l.advance) }, by)
-    }
-    say(ok, `Payroll for ${month} marked paid. Recovered advances are cleared.`)
+    // Also clears the advances recovered in this payroll from each person.
+    say(markPayrollPaid(saved, staff, by), `Payroll for ${month} marked paid. Recovered advances are cleared.`)
   }
   const reopen = () => {
     if (!saved || saved.status !== 'approved') return

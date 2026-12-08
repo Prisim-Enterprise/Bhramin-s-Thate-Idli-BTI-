@@ -115,6 +115,30 @@ export const usePayrolls = payrollStore.use
 export const savePayroll = (p: Payroll) => payrollStore.set([...payrollStore.get().filter((x) => x.id !== p.id), p])
 export const deletePayroll = (id: string) => payrollStore.set(payrollStore.get().filter((x) => x.id !== id))
 
+/** This month's pay lines from the staff list, before approval. */
+export function draftPayLines(staff: Staff[], r: DeductionRules): PayLine[] {
+  return staff.filter((s) => s.active && s.basic + s.hra + s.allow > 0).map((s) => {
+    const p = payOf(s, r)
+    return { staff: s.id, name: s.name, branch: s.branch, gross: p.gross, pf: p.pf, esi: p.esi, pt: p.pt, tds: p.tds, meal: p.meal, advance: p.advance, net: p.net }
+  })
+}
+/** Approve a month: the figures are kept as approved from now on. Used by the app and the Control Panel. */
+export function approvePayroll(month: string, staff: Staff[], r: DeductionRules, by: string): boolean {
+  const lines = draftPayLines(staff, r)
+  if (!lines.length) return false
+  return savePayroll({ id: month, date: month + '-01', status: 'approved', lines, rules: r, approvedBy: by, approvedAt: nowIso() })
+}
+/** Mark an approved month paid and clear the advances it recovered from each person. */
+export function markPayrollPaid(p: Payroll, staff: Staff[], by: string): boolean {
+  if (p.status !== 'approved') return false
+  const ok = savePayroll({ ...p, status: 'paid', paidBy: by, paidAt: nowIso() })
+  if (ok) for (const l of p.lines) {
+    const s = staff.find((x) => x.id === l.staff)
+    if (s && l.advance > 0) saveStaff({ ...s, advance: Math.max(0, s.advance - l.advance) }, by)
+  }
+  return ok
+}
+
 /** One person's pay for a month under the rules. */
 export function payOf(s: Pick<Staff, 'basic' | 'hra' | 'allow' | 'advance'>, r: DeductionRules, days = 26) {
   const gross = s.basic + s.hra + s.allow

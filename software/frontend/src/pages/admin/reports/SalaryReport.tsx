@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { CheckCircle2, PlayCircle, Wallet } from 'lucide-react'
-import { Badge, Button, Card } from '../../../components/ui'
+import { Badge, Button, Card, inputCls } from '../../../components/ui'
 import { Big, EmptyReport, ReportHeader, Summary, Tile, downloadCsv, money } from '../../../components/report'
 import { useApp } from '../../../context/AppContext'
-import { BRANCH_COSTS, ROLES, branchName } from '../../../data/mock'
-import { payOf, useStaff } from '../../../data/controlData'
+import { useAuth } from '../../../context/AuthContext'
+import { ROLES, branchName } from '../../../data/mock'
+import { approvePayroll, draftPayLines, markPayrollPaid, usePayrolls, useStaff } from '../../../data/controlData'
 import { EntriesOnly, EntryPayouts, usePayoutRows } from '../../../components/DayEntries'
 
 const STAGE = {
@@ -13,55 +14,84 @@ const STAGE = {
   paid: ['Paid', 'green'],
 } as const
 
+const thisMonth = () => new Date().toISOString().slice(0, 7)
+const monthLabel = (m: string) => new Date(m + '-01T00:00:00').toLocaleString('en-IN', { month: 'long', year: 'numeric' })
+
+// Approval is the same saved payroll as Control Panel -> Salary (one record per month).
+// Until a month is approved the figures follow the staff list; once approved they stay as approved.
 export default function SalaryReport() {
-  const hasEntries = usePayoutRows('salary').length > 0
   const { deductions, can } = useApp()
-  const [stage, setStage] = useState<keyof typeof STAGE>('draft')
-  const staff = useStaff().filter((e) => e.active && e.basic > 0).map((e) => ({ e, p: payOf(e, deductions) }))
+  const auth = useAuth()
+  const [month, setMonth] = useState(thisMonth())
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const payouts = usePayoutRows('salary', month)
+  const hasEntries = payouts.length > 0
+  const people = useStaff()
+  const saved = usePayrolls().find((p) => p.id === month)
+  const stage: keyof typeof STAGE = saved?.status ?? 'draft'
+  const lines = saved?.lines ?? draftPayLines(people, deductions)
+  const staff = lines.map((l) => ({
+    e: { id: l.staff, name: l.name, branch: l.branch, role: people.find((x) => x.id === l.staff)?.role },
+    p: { gross: l.gross, deductions: l.gross - l.net, net: l.net },
+  }))
   const gross = staff.reduce((s, x) => s + x.p.gross, 0)
   const cut = staff.reduce((s, x) => s + x.p.deductions, 0)
   const net = gross - cut
   const top = [...staff].sort((a, b) => b.p.gross - a.p.gross)[0]
-  const crewWages = Object.values(BRANCH_COSTS).reduce((s, c) => s + c.salaries, 0)
+  // Crew wages = salary paid out of outlet cash (day entries and vouchers), listed above the summary.
+  const crewWages = payouts.reduce((s, r) => s + r.amount, 0)
 
   // Group payroll by where people work.
   const byPlace = Object.entries(staff.reduce<Record<string, number>>((m, x) => ({ ...m, [x.e.branch]: (m[x.e.branch] ?? 0) + x.p.gross }), {}))
     .sort((a, b) => b[1] - a[1])
 
-  const csv = () => downloadCsv('BTI-Salary-Report-Oct-2026.csv', [
+  const approve = () => {
+    const ok = approvePayroll(month, people, deductions, auth.email ?? '')
+    setMsg(ok ? { ok: true, text: `Salaries for ${monthLabel(month)} approved.` } : { ok: false, text: 'Could not save. Check your connection and try again.' })
+  }
+  const markPaid = () => {
+    const ok = !!saved && markPayrollPaid(saved, people, auth.email ?? '')
+    setMsg(ok ? { ok: true, text: `Salaries for ${monthLabel(month)} marked paid. Recovered advances are cleared.` } : { ok: false, text: 'Could not save. Check your connection and try again.' })
+  }
+  const picker = <input type="month" aria-label="Salary month" className={inputCls + ' !w-auto'} value={month} onChange={(e) => setMonth(e.target.value || thisMonth())} />
+
+  const csv = () => downloadCsv(`BTI-Salary-Report-${month}.csv`, [
     ['Name', 'Job', 'Works at', 'Salary', 'Cut', 'Take-home'],
-    ...staff.map(({ e, p }) => [e.name, ROLES.find((r) => r.id === e.role)!.name, branchName(e.branch), p.gross, p.deductions, p.net]),
+    ...staff.map(({ e, p }) => [e.name, ROLES.find((r) => r.id === e.role)?.name ?? '', branchName(e.branch), p.gross, p.deductions, p.net]),
     ['Total', '', '', gross, cut, net],
   ])
 
   const [stageLabel, stageTone] = STAGE[stage]
 
   if (!staff.length) {
-    if (hasEntries) return <EntriesOnly title="Salary Report"><EntryPayouts type="salary" /></EntriesOnly>
-    return <EmptyReport title="Salary Report" period="October 2026" icon={Wallet}
-      text="Salaries show up here once staff and their monthly pay are added." />
+    if (hasEntries) return <EntriesOnly title="Salary Report"><div className="mb-3">{picker}</div><EntryPayouts type="salary" month={month} /></EntriesOnly>
+    return <EmptyReport title="Salary Report" period={monthLabel(month)} icon={Wallet} actions={picker}
+      text="Salaries show up here once staff and their monthly pay are added (Control Panel → Salary)." />
   }
 
   return (
     <div className="mx-auto max-w-7xl">
       <ReportHeader
         title="Salary Report"
-        period="October 2026 · staff on monthly payroll"
+        period={`${monthLabel(month)} · staff on monthly payroll`}
         onCsv={csv}
-        actions={can('salary', 'approve') && (
-          stage === 'draft' ? <Button icon={PlayCircle} onClick={() => setStage('approved')}>Approve salaries</Button>
-            : stage === 'approved' ? <Button icon={CheckCircle2} onClick={() => setStage('paid')}>Mark as paid</Button>
+        actions={<>{picker}{can('salary', 'approve') && (
+          stage === 'draft' ? <Button icon={PlayCircle} onClick={approve}>Approve salaries</Button>
+            : stage === 'approved' ? <Button icon={CheckCircle2} onClick={markPaid}>Mark as paid</Button>
               : null
-        )}
+        )}</>}
       />
-      <div className="mb-4"><EntryPayouts type="salary" /></div>
+      {msg && <p className={`mb-4 rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`} role="status">{msg.text}</p>}
+      <div className="mb-4"><EntryPayouts type="salary" month={month} /></div>
 
       <Summary points={[
-        <>This month's salary for <Big>{staff.length} staff</Big> on payroll is <Big>{money(gross)}</Big>.</>,
+        <>Salary for <Big>{staff.length} staff</Big> on payroll is <Big>{money(gross)}</Big>.</>,
         <>After deductions (PF, ESI, tax and advances), staff will get <Big>{money(net)}</Big> in their bank accounts.</>,
         <><Big>{money(cut, false)}</Big> is cut from salaries. See the Deductions Report for what each cut means.</>,
-        <>Status: <Big>{stageLabel.toLowerCase()}</Big>.</>,
-        <>Kitchen and service crew at the outlets are paid separately through outlet wages: <Big>{money(crewWages)}</Big> this month (shown in the Expenses Report).</>,
+        <>Status: <Big>{stageLabel.toLowerCase()}</Big>{saved?.paidBy ? `, marked by ${saved.paidBy}` : saved?.approvedBy ? `, approved by ${saved.approvedBy}` : ''}. The same approval shows in Control Panel → Salary.</>,
+        crewWages > 0
+          ? <>Kitchen and service crew at the outlets were also paid <Big>{money(crewWages)}</Big> from outlet cash (day entries and vouchers, listed above).</>
+          : <>No crew wages paid from outlet cash have been entered yet.</>,
       ]} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -116,7 +146,7 @@ export default function SalaryReport() {
             </ul>
           </Card>
           <Card title="Highest salary">
-            <p className="text-sm"><b>{top.e.name}</b> ({ROLES.find((r) => r.id === top.e.role)?.name}, {branchName(top.e.branch)})</p>
+            <p className="text-sm"><b>{top.e.name}</b> ({ROLES.find((r) => r.id === top.e.role)?.name ?? 'Staff'}, {branchName(top.e.branch)})</p>
             <p className="mt-1 text-sm text-slate-600">{money(top.p.gross, false)} salary · {money(top.p.net, false)} take-home</p>
           </Card>
         </div>
