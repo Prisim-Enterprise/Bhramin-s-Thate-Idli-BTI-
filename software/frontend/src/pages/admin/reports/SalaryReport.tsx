@@ -3,7 +3,8 @@ import { CheckCircle2, PlayCircle, Wallet } from 'lucide-react'
 import { Badge, Button, Card } from '../../../components/ui'
 import { Big, EmptyReport, ReportHeader, Summary, Tile, downloadCsv, money } from '../../../components/report'
 import { useApp } from '../../../context/AppContext'
-import { BRANCH_COSTS, EMPLOYEES, ROLES, branchName, computePay } from '../../../data/mock'
+import { BRANCH_COSTS, ROLES, branchName } from '../../../data/mock'
+import { payOf, useStaff } from '../../../data/controlData'
 import { EntriesOnly, EntryPayouts, usePayoutRows } from '../../../components/DayEntries'
 
 const STAGE = {
@@ -16,7 +17,7 @@ export default function SalaryReport() {
   const hasEntries = usePayoutRows('salary').length > 0
   const { deductions, can } = useApp()
   const [stage, setStage] = useState<keyof typeof STAGE>('draft')
-  const staff = EMPLOYEES.filter((e) => e.basic > 0).map((e) => ({ e, p: computePay(e, deductions) }))
+  const staff = useStaff().filter((e) => e.active && e.basic > 0).map((e) => ({ e, p: payOf(e, deductions) }))
   const gross = staff.reduce((s, x) => s + x.p.gross, 0)
   const cut = staff.reduce((s, x) => s + x.p.deductions, 0)
   const net = gross - cut

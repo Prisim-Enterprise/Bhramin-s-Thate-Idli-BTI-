@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { actionsFor, effectiveRole, type OutletAccess } from '../data/access'
-import { ALL_BRANCHES, DEFAULT_DEDUCTIONS, DEFAULT_PERMISSIONS, setBranchScope, type Action, type DeductionRules, type ModuleId, type PermissionMatrix, type RoleId } from '../data/mock'
+import { saveDeductionRules, saveOutletInfo, useDeductionRules, useOutletInfo } from '../data/controlData'
+import { DEFAULT_PERMISSIONS, setBranchScope, type Action, type DeductionRules, type ModuleId, type PermissionMatrix, type RoleId } from '../data/mock'
 
 type Ctx = {
   role: RoleId
@@ -48,23 +49,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Set before any screen is drawn, so every list and picker shows only this login's locations.
   setBranchScope(outlet)
   const [permissions, setPermissions] = useState<PermissionMatrix>(() => load('prisim.permissions', DEFAULT_PERMISSIONS))
-  const [ocrEnabled, setOcrEnabled] = useState<Record<string, boolean>>(() =>
-    // Merge with defaults so newly added branches get their default OCR setting.
-    ({ ...Object.fromEntries(ALL_BRANCHES.map((b) => [b.id, b.ocr])), ...load<Record<string, boolean>>('prisim.ocr', {}) }),
-  )
-
-  const [deductions, setDeductions] = useState<DeductionRules>(() => load('prisim.deductions', DEFAULT_DEDUCTIONS))
+  // Bill reading per location and the payroll deduction rules live in the database (Control Panel), shared by every login.
+  const outlets = useOutletInfo()
+  const ocrEnabled = Object.fromEntries(Object.values(outlets).map((o) => [o.id, o.ocr]))
+  const deductions = useDeductionRules()
+  const setDeductions = (d: DeductionRules) => { saveDeductionRules(d, '') }
 
   useEffect(() => save('prisim.role', givenRole), [givenRole])
   useEffect(() => save('prisim.outlet', outlet), [outlet])
   useEffect(() => save('prisim.outletAccess', outletAccess), [outletAccess])
-  useEffect(() => save('prisim.deductions', deductions), [deductions])
   useEffect(() => save('prisim.permissions', permissions), [permissions])
-  useEffect(() => save('prisim.ocr', ocrEnabled), [ocrEnabled])
 
   const can = (module: ModuleId, action: Action = 'view') =>
     actionsFor(permissions, outletAccess, role, outlet, module).includes(action)
-  const toggleOcr = (id: string) => setOcrEnabled((s) => ({ ...s, [id]: !s[id] }))
+  const toggleOcr = (id: string) => { const o = outlets[id]; if (o) saveOutletInfo({ ...o, ocr: !o.ocr }, '') }
 
   return (
     <AppContext.Provider value={{ role, setRole, outlet, setOutlet, outletAccess, setOutletAccess, permissions, setPermissions, can, ocrEnabled, toggleOcr, deductions, setDeductions }}>

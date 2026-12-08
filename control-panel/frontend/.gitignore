@@ -2,3 +2,7 @@ node_modules
 dist
 *.tsbuildinfo
 .env
+
+# Playwright screen-test output
+e2e-results
+playwright-report

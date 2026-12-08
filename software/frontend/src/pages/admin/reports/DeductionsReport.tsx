@@ -4,7 +4,8 @@ import { Card, Table } from '../../../components/ui'
 import { Big, EmptyReport, Explain, ReportHeader, ScopePicker, Summary, Tile, downloadCsv, money, per100 } from '../../../components/report'
 import { AddEntryButtons } from '../../../components/DayEntries'
 import { useApp } from '../../../context/AppContext'
-import { BRANCHES, EMPLOYEES, branchName, computePay, inr } from '../../../data/mock'
+import { BRANCHES, branchName, inr } from '../../../data/mock'
+import { payOf, useStaff } from '../../../data/controlData'
 import { inMonth, niceDate } from '../../../data/entries'
 import { monthName, profitLoss, useReportData } from '../../../data/analytics'
 
@@ -62,7 +63,7 @@ export default function DeductionsReport() {
   const R = useReportData()
   const picker = <ScopePicker months={R.months} month={R.month} setMonth={R.setMonth} branch={R.branch} setBranch={R.setBranch} monthName={monthName} branches={BRANCHES} />
   const upload = <AddEntryButtons disabled={!can('accounts', 'create')} />
-  const staff = EMPLOYEES.filter((e) => e.basic > 0).map((e) => ({ e, p: computePay(e, r) }))
+  const staff = useStaff().filter((e) => e.active && e.basic > 0).map((e) => ({ e, p: payOf(e, r) }))
   const t = (k: 'pf' | 'esi' | 'pt' | 'tds' | 'meal' | 'advance') => staff.reduce((s, x) => s + x.p[k], 0)
   const total = staff.reduce((s, x) => s + x.p.deductions, 0)
   const esiCount = staff.filter((x) => x.p.esi > 0).length

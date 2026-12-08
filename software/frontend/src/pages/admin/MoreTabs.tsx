@@ -3,7 +3,8 @@ import { controlUrl } from '../../config'
 import { Gift, Megaphone, MessageCircle, Phone, Search, Star, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react'
 import { Badge } from '../../components/ui'
 import { useApp } from '../../context/AppContext'
-import { BRANCHES, BRANCH_INFO, inr } from '../../data/mock'
+import { BRANCHES, inr } from '../../data/mock'
+import { useOutletInfo } from '../../data/controlData'
 import { menuFor } from '../../data/posRules'
 import { usePos } from '../../data/posStore'
 import { NeedsConnection, OpsHeader } from './ops/shared'
@@ -71,6 +72,7 @@ export function MarketingPage() {
 export function ManagementPage() {
   const { role } = useApp()
   const entries = useSalesEntries().entries
+  const outletInfo = useOutletInfo()
   return (
     <div className="mx-auto max-w-7xl">
       <OpsHeader title="Management · Outlets">
@@ -81,12 +83,12 @@ export function ManagementPage() {
           <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr><th className="px-5 py-2.5 font-medium">Outlet</th><th className="font-medium">Manager</th><th className="font-medium">Phone</th><th className="font-medium">Hours</th><th className="font-medium">Last Imprest Book</th><th className="px-5 font-medium">POS</th></tr></thead>
           <tbody className="divide-y divide-slate-100">
             {BRANCHES.map((b) => {
-              const info = BRANCH_INFO[b.id]
+              const info = outletInfo[b.id]
               const last = entries.filter((e) => e.branch === b.id).map((e) => e.date).sort().pop()
               return (
                 <tr key={b.id}>
                   <td className="px-5 py-3"><span className="font-medium text-slate-900">{b.name}</span><span className="block text-xs text-slate-500">{info?.address || b.city}</span></td>
-                  <td>{b.manager || '—'}</td>
+                  <td>{info?.manager || b.manager || '—'}</td>
                   <td>{info?.phone ? <span className="inline-flex items-center gap-1"><Phone size={13} />{info.phone}</span> : '—'}</td>
                   <td>{info?.hours || '—'}</td>
                   <td>{last ? new Date(last + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : <span className="text-slate-400">none yet</span>}</td>

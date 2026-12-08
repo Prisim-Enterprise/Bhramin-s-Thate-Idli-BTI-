@@ -1,8 +1,11 @@
-import SampleNotice from '@bti/components/SampleNotice'
-import { RotateCcw } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { RotateCcw, Save } from 'lucide-react'
 import { Button, Card, PageHeader, Table, inputCls } from '@bti/components/ui'
 import { useApp } from '@bti/context/AppContext'
-import { ADVANCES, DEFAULT_DEDUCTIONS, EMPLOYEES, inr, type DeductionRules } from '@bti/data/mock'
+import { useAuth } from '@bti/context/AuthContext'
+import { DEFAULT_DEDUCTIONS, branchName, inr, type DeductionRules } from '@bti/data/mock'
+import { saveDeductionRules, useDeductionRules, useStaff } from '@bti/data/controlData'
 
 const FIELDS: { key: keyof DeductionRules; label: string; hint: string; unit: string }[] = [
   { key: 'pfPct', label: 'Provident Fund (employee)', hint: 'Percent of basic salary', unit: '%' },
@@ -14,18 +17,35 @@ const FIELDS: { key: keyof DeductionRules; label: string; hint: string; unit: st
   { key: 'mealPerDay', label: 'Staff meal recovery', hint: 'Per working day; 0 if meals are free', unit: '₹' },
 ]
 
+// Deduction rules saved in the database (payrollRules); used by Salary here and by the app's salary reports.
 export default function Deductions() {
-  const { deductions, setDeductions, can } = useApp()
+  const { can } = useApp()
+  const auth = useAuth()
   const edit = can('deductions', 'edit')
+  const saved = useDeductionRules()
+  const staff = useStaff()
+  const [rules, setRules] = useState<DeductionRules>(saved)
+  const [msg, setMsg] = useState<string | null>(null)
+  useEffect(() => setRules(saved), [saved])
+  const dirty = JSON.stringify(rules) !== JSON.stringify(saved)
+  const advances = staff.filter((s) => s.active && s.advance > 0)
+
+  const save = (r: DeductionRules) => {
+    if (Object.values(r).some((v) => !Number.isFinite(v) || v < 0)) return setMsg('Every rule must be a number, 0 or more.')
+    setMsg(saveDeductionRules(r, auth.email ?? '') ? 'Deduction rules saved for everyone.' : 'Could not save. Check your connection and try again.')
+  }
 
   return (
     <>
-      <SampleNotice links={[{ to: '/admin/accounting/deductions', label: 'Deductions Report' }]} />
       <PageHeader
         title="Deductions"
-        subtitle="Statutory and other deductions applied when salary is processed"
-        actions={edit && <Button variant="secondary" icon={RotateCcw} onClick={() => setDeductions(DEFAULT_DEDUCTIONS)}>Reset to defaults</Button>}
+        subtitle="Statutory and other deductions applied when salary is processed. Saved for every admin."
+        actions={edit && <>
+          <Button variant="secondary" icon={RotateCcw} onClick={() => { setRules(DEFAULT_DEDUCTIONS) }}>Defaults</Button>
+          <Button icon={Save} disabled={!dirty} onClick={() => save(rules)}>{dirty ? 'Save rules' : 'Saved'}</Button>
+        </>}
       />
+      {msg && <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{msg}</p>}
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Card title="Deduction rules">
@@ -38,8 +58,8 @@ export default function Deductions() {
                 </div>
                 <div className="flex items-center gap-1.5">
                   {f.unit === '₹' && <span className="text-sm text-slate-400">₹</span>}
-                  <input type="number" step="0.01" className={inputCls + ' !w-28 text-right'} disabled={!edit}
-                    value={deductions[f.key]} onChange={(e) => setDeductions({ ...deductions, [f.key]: +e.target.value })} />
+                  <input type="number" step="0.01" min="0" aria-label={f.label} className={inputCls + ' !w-28 text-right'} disabled={!edit}
+                    value={rules[f.key]} onChange={(e) => setRules({ ...rules, [f.key]: +e.target.value })} />
                   {f.unit === '%' && <span className="text-sm text-slate-400">%</span>}
                 </div>
               </div>
@@ -47,14 +67,12 @@ export default function Deductions() {
           </div>
         </Card>
 
-        <Card title="Salary advances to recover this month" pad={false}>
-          <Table head={['Employee', 'Advance', 'Recover this month']}>
-            {Object.entries(ADVANCES).map(([id, amt]) => {
-              const e = EMPLOYEES.find((x) => x.id === id)!
-              return <tr key={id}><td>{e.name}</td><td>{inr(amt)}</td><td>{inr(amt)}</td></tr>
-            })}
+        <Card title="Salary advances to recover" pad={false}>
+          <Table head={['Employee', 'Branch', 'Advance to recover']}>
+            {advances.map((s) => <tr key={s.id}><td>{s.name}</td><td>{branchName(s.branch)}</td><td className="tabular-nums">{inr(s.advance)}</td></tr>)}
+            {!advances.length && <tr><td colSpan={3} className="!py-6 text-center text-slate-500">No advances to recover.</td></tr>}
           </Table>
-          <p className="p-4 text-xs text-slate-500">Changes here are used immediately on the Salary page.</p>
+          <p className="p-4 text-xs text-slate-500">Advances are entered on each person under <Link to="/control/salary" className="font-medium text-[#7a2228] hover:underline">Salary</Link>, recovered in the next payroll, and cleared when that payroll is marked paid.</p>
         </Card>
       </div>
     </>

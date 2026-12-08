@@ -24,6 +24,11 @@ export const RECORD_KINDS: Record<string, RecordKind> = {
   partnerTerms: { one: 'partner terms', many: 'Partner commission terms', where: 'Cloudflare D1', page: '/admin/accounting/aggregator' },
   aggregatorOutlets: { one: 'aggregator outlet ID', many: 'Aggregator outlet IDs', where: 'Cloudflare D1', page: '/admin/accounting/aggregator' },
   posRecipes: { one: 'POS recipe', many: 'POS recipes (food cost)', where: 'Cloudflare D1', page: '/admin/pos/food-cost' },
+  outletInfo: { one: 'outlet detail', many: 'Outlet details and switches', where: 'Cloudflare D1', page: '/control/branches' },
+  controlSettings: { one: 'Control Panel setting', many: 'Control Panel settings', where: 'Cloudflare D1', page: '/control/restaurants' },
+  payrollRules: { one: 'deduction rule', many: 'Deduction rules', where: 'Cloudflare D1', page: '/control/deductions' },
+  employees: { one: 'staff member', many: 'Staff', where: 'Cloudflare D1', page: '/control/salary' },
+  payrolls: { one: 'monthly payroll', many: 'Monthly payrolls', where: 'Cloudflare D1', page: '/control/salary' },
   // Not documents, but logged by the Worker
   posBill: { one: 'POS bill', many: 'POS bills', where: 'Cloudflare D1 (pos_bills)', page: '/admin/pos' },
   posDevice: { one: 'billing device', many: 'Billing devices', where: 'Cloudflare D1', page: '/admin/pos/setup' },

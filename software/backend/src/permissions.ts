@@ -122,6 +122,12 @@ export const READ_RULES: Record<string, ModuleId[]> = {
   bankMatches: ['accounts'],
   aggregatorOutlets: ['accounts'],
   posRecipes: ['sales', 'indent', 'purchase', 'accounts', 'settings'],
+  // Control Panel data. Outlet details and switches are read across the app (bill reading, online orders, the outlet list).
+  outletInfo: ['dashboard', 'settings', 'sales', 'ocr', 'accounts', 'purchase', 'indent', 'expenses'],
+  controlSettings: ['dashboard', 'settings', 'purchase', 'accounts'],
+  payrollRules: ['salary', 'deductions', 'accounts'],
+  employees: ['salary', 'deductions', 'accounts'],
+  payrolls: ['salary', 'deductions', 'accounts'],
 }
 
 // Records without an outlet are the company's own (its bank statements, reconciliations) and stay with the
@@ -171,6 +177,13 @@ export const KIND_RULES: Record<string, { write: [ModuleId, Action[]][]; remove:
   aggregatorOutlets: { write: [['accounts', ['create', 'edit']]], remove: [['settings', ['edit']]] },
   // POS recipes: what goes into one plate of each menu item, for food cost and stock use (Central Kitchen admins and kitchen).
   posRecipes: { write: [['settings', ['edit']], ['indent', ['edit']]], remove: [['settings', ['edit']], ['indent', ['delete', 'edit']]] },
+  // Control Panel: each location's details and switches, and company-wide settings (restaurants, purchase rules, connections).
+  outletInfo: { write: [['settings', ['edit']]], remove: [['settings', ['edit', 'delete']]] },
+  controlSettings: { write: [['settings', ['edit']]], remove: [['settings', ['edit', 'delete']]] },
+  // Payroll: deduction rules, the staff list (kept under each person's branch) and each month's approved payroll.
+  payrollRules: { write: [['deductions', ['edit']]], remove: [['deductions', ['edit', 'delete']]] },
+  employees: { write: [['salary', ['create', 'edit']]], remove: [['salary', ['delete', 'edit']]] },
+  payrolls: { write: [['salary', ['approve']]], remove: [['salary', ['approve']]] },
 }
 
 /**

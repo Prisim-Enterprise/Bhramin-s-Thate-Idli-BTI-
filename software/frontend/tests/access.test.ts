@@ -131,6 +131,31 @@ test('An outlet changes only its own records', async () => {
   assert.equal((await call('admin@CK', 'DELETE', '/api/docs/ledgers/Rent')).status, 200)
 })
 
+test('Control Panel records: only admins change them; staff pay is kept from cashiers and other outlets', async () => {
+  reset()
+  const put = async (who: string, path: string, doc: unknown) => (await call(who, 'PUT', '/api/docs/' + path, doc)).status
+  // Outlet details and company settings: admins only. Deduction rules: whoever has Deductions: edit.
+  assert.equal(await put('admin@CK', 'outletInfo/B1', { branch: 'B1', phone: '080' }), 200)
+  assert.equal(await put('admin@CK', 'controlSettings/purchase-rules', { rules: {} }), 200)
+  assert.equal(await put('admin@CK', 'payrollRules/deductions', { pfPct: 12 }), 200)
+  assert.equal(await put('manager@B1', 'outletInfo/B1', { branch: 'B1' }), 403)
+  assert.equal(await put('cashier@B1', 'controlSettings/connections', { list: [] }), 403)
+  assert.equal(await put('accountant@CK', 'payrollRules/deductions', { pfPct: 12 }), 200, 'the Accountant role has Deductions: edit')
+  assert.equal(await put('manager@B1', 'payrollRules/deductions', { pfPct: 0 }), 403)
+  // Staff and payroll.
+  assert.equal(await put('admin@CK', 'employees/EMP-1', { branch: 'B1', basic: 14000 }), 200)
+  assert.equal(await put('admin@CK', 'employees/EMP-2', { branch: 'B2', basic: 15000 }), 200)
+  assert.equal(await put('admin@CK', 'payrolls/2026-11', { status: 'approved' }), 200)
+  assert.equal(await put('cashier@B1', 'employees/EMP-3', { branch: 'B1', basic: 99999 }), 403)
+  assert.equal(await put('manager@B1', 'payrolls/2026-11', { status: 'paid' }), 403)
+  assert.deepEqual(await ids('cashier@B1', 'employees'), [], 'a cashier never sees salaries')
+  assert.deepEqual(await ids('manager@B1', 'employees'), ['EMP-1'], 'a manager sees only the staff of their own outlet')
+  assert.deepEqual(await ids('admin@CK', 'employees'), ['EMP-1', 'EMP-2'])
+  // An outlet reads its own details (bill reading switch, store IDs), not another outlet's.
+  assert.equal(await put('admin@CK', 'outletInfo/B2', { branch: 'B2' }), 200)
+  assert.deepEqual(await ids('manager@B1', 'outletInfo'), ['B1'])
+})
+
 test('Outlet access hides or makes view-only, for that outlet alone, on the server', async () => {
   reset()
   const save = async (who: string, branch: string) => (await call(who, 'PUT', '/api/docs/indents/x' + branch, { branch })).status

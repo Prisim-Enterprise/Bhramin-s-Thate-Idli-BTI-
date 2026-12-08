@@ -1,0 +1,5 @@
+{
+  // The screen tests' own settings: without the app's "*" path alias, which would send @playwright/test to the wrong file.
+  "compilerOptions": { "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "strict": true, "skipLibCheck": true, "noEmit": true },
+  "include": ["./**/*.ts", "../playwright.config.ts"]
+}

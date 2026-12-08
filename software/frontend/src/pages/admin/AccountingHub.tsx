@@ -1,7 +1,8 @@
 import { money, per100 } from '../../components/report'
 import { AddEntryButtons, EntriesList, useEntryTotals } from '../../components/DayEntries'
 import { useApp } from '../../context/AppContext'
-import { BILLS, EMPLOYEES, RECIPES, VENDOR_SPEND, computePay } from '../../data/mock'
+import { BILLS, RECIPES, VENDOR_SPEND } from '../../data/mock'
+import { payOf, useStaff } from '../../data/controlData'
 import { OUTLETS, buildPnl } from '../../data/pnl'
 import Hub, { type HubStat } from './Hub'
 import { FOOD_COST_TARGET, profitLoss, purchases, useReportData } from '../../data/analytics'
@@ -13,7 +14,7 @@ import { useBills } from '../../data/billStore'
 export default function AccountingHub() {
   const { can, deductions } = useApp()
   const p = buildPnl(OUTLETS.map((b) => b.id), 'this')
-  const pay = EMPLOYEES.filter((e) => e.basic > 0).map((e) => computePay(e, deductions))
+  const pay = useStaff().filter((e) => e.active && e.basic > 0).map((e) => payOf(e, deductions))
   const owed = VENDOR_SPEND.reduce((s, v) => s + v.bought - v.paid, 0)
   const foodSold = RECIPES.reduce((s, r) => s + r.price * r.sold, 0)
   const foodCost = RECIPES.reduce((s, r) => s + r.cost * r.sold, 0)
