@@ -1,2 +1,6 @@
 node_modules
 dist
+
+# Playwright screen-test output
+e2e-results
+playwright-report

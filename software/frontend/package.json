@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test:recon": "node scripts/test-recon.mjs",
     "test:access": "node scripts/test-access.mjs",
-    "test:pos": "node scripts/test-pos.mjs"
+    "test:pos": "node scripts/test-pos.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.45.4",
@@ -22,6 +23,7 @@
     "recharts": "2.13.3"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "^4.1.11",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
