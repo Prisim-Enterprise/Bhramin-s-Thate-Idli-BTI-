@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Suspense, lazy, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import Layout, { HUBS, type HubId } from './components/Layout'
@@ -55,6 +55,8 @@ import PosFoodCost from './pages/admin/pos/PosFoodCost'
 import PosGstr1 from './pages/admin/pos/PosGstr1'
 import { CrmPage, ManagementPage, MarketingPage, MenuPage } from './pages/admin/MoreTabs'
 
+// The hotels/plans/billing screen is still a prototype: on in local development only, left out of the live build.
+const PlatformApp = import.meta.env.DEV ? lazy(() => import('./pages/platform/PlatformApp')) : null
 
 function Guard({ module, anyOf, children }: { module: ModuleId; anyOf?: ModuleId[]; children: ReactNode }) {
   const { can } = useApp()
@@ -75,8 +77,9 @@ function DayEntryKeyed() {
 const adminRoutes: R[] = [
   { path: '', module: 'dashboard', el: <Overview /> },
   { path: 'branches', module: 'dashboard', el: <Branches /> },
-  { path: 'accounting', module: 'dashboard', el: <AccountingHub /> },
-  { path: 'kitchen', module: 'dashboard', el: <KitchenHub /> },
+  // A hub opens for whoever can open at least one of its tiles, as in the side menu.
+  { path: 'accounting', module: 'accounts', anyOf: HUBS.accounting.items.map((i) => i.module), el: <AccountingHub /> },
+  { path: 'kitchen', module: 'indent', anyOf: HUBS.kitchen.items.map((i) => i.module), el: <KitchenHub /> },
   { path: 'accounting/bills', module: 'ocr', el: <OcrBills /> },
   { path: 'accounting/entry', module: 'accounts', el: <DayEntry /> },
   { path: 'accounting/entry/:id', module: 'accounts', el: <DayEntryKeyed /> },
@@ -118,11 +121,12 @@ const adminRoutes: R[] = [
   { path: 'petty-expenses', module: 'expenses', el: <PettyExpenses /> },
   { path: 'misk', module: 'expenses', anyOf: ['expenses', 'sales'], el: <Misk /> },
   { path: 'menu', module: 'sales', el: <MenuPage /> },
-  { path: 'inventory/items', module: 'dashboard', el: <InventoryItems /> },
-  { path: 'inventory/stock', module: 'dashboard', el: <StockSummary /> },
-  { path: 'inventory/closing', module: 'dashboard', el: <ClosingStock /> },
+  // Same rules as the side menu (AdminNav): stock is for kitchen and purchase logins, not cashiers.
+  { path: 'inventory/items', module: 'indent', anyOf: ['indent', 'purchase'], el: <InventoryItems /> },
+  { path: 'inventory/stock', module: 'indent', anyOf: ['indent', 'purchase'], el: <StockSummary /> },
+  { path: 'inventory/closing', module: 'indent', anyOf: ['indent', 'purchase'], el: <ClosingStock /> },
   { path: 'inventory/po-approval', module: 'purchase', el: <PoApproval /> },
-  { path: 'inventory/pending-purchases', module: 'dashboard', el: <PendingPurchases /> },
+  { path: 'inventory/pending-purchases', module: 'ocr', anyOf: ['ocr', 'purchase'], el: <PendingPurchases /> },
   { path: 'marketing', module: 'sales', el: <MarketingPage /> },
   { path: 'reports', module: 'dashboard', el: <ReportsCentre /> },
   { path: 'management', module: 'dashboard', el: <ManagementPage /> },
@@ -187,6 +191,7 @@ export default function App() {
       <Route path="/admin/*" element={<Portal routes={adminRoutes} />} />
       {/* The Control Panel is its own app now: old /control links open it there. */}
       <Route path="/control/*" element={<ToControlPanel />} />
+      {PlatformApp && <Route path="/platform/*" element={<Suspense fallback={null}><PlatformApp /></Suspense>} />}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

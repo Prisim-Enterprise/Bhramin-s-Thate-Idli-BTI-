@@ -33,16 +33,36 @@ test('every Admin screen opens without an error', async ({ page }) => {
   expect(broken, broken.join('\n')).toEqual([])
 })
 
-test('a cashier at an outlet is kept out of the accounts', async ({ page }) => {
-  watchErrors(page)
+// What a cashier may open (Dashboard to view, Sales and Expenses). Every other screen must say "No access",
+// whether it is reached from the menu or by typing its address.
+const CASHIER_OPEN = [
+  '', 'branches', 'accounting', 'accounting/sales', 'accounting/expenses', 'accounting/mobikwik', 'pos', 'live-orders',
+  'online-orders', 'store-actions', 'petty-expenses', 'misk', 'menu', 'marketing', 'reports', 'management', 'crm',
+]
+
+test('a cashier at an outlet opens only their own screens, on a fresh browser', async ({ page }) => {
+  test.setTimeout(240_000)
+  const errors = watchErrors(page)
   await signIn(page, 'Cashier', 'Chandra Layout')
-  for (const p of ['accounting/pnl', 'accounting/books', 'accounting/reconcile']) {
+  const wrong: string[] = []
+  for (const p of PAGES) {
     await page.goto('/admin/' + p)
-    await expect(page.locator('main'), p).toContainText('No access')
+    await page.waitForLoadState('load')
+    const main = page.locator('main')
+    await expect(main).not.toBeEmpty()
+    const blocked = /No access/.test(await main.innerText())
+    if (blocked === CASHIER_OPEN.includes(p)) wrong.push(`${p || '(home)'}: ${blocked ? 'blocked but should open' : 'opens but should be blocked'}`)
   }
-  // ...but the till is open to them.
-  await page.goto('/admin/pos')
-  await expect(page.locator('main')).not.toContainText('No access')
+  expect(wrong, wrong.join('\n')).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('an outlet manager still reaches the stock screens', async ({ page }) => {
+  await signIn(page, 'Manager (per branch)', 'Chandra Layout')
+  for (const p of ['kitchen', 'inventory/items', 'inventory/closing', 'inventory/pending-purchases']) {
+    await page.goto('/admin/' + p)
+    await expect(page.locator('main'), p).not.toContainText('No access')
+  }
 })
 
 test('an unknown address shows "Page not found"', async ({ page }) => {
