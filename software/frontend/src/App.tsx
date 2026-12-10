@@ -1,4 +1,4 @@
-import { Suspense, lazy, type ReactNode } from 'react'
+import { Suspense, lazy, type ComponentType, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import Layout, { HUBS, type HubId } from './components/Layout'
@@ -56,7 +56,9 @@ import PosGstr1 from './pages/admin/pos/PosGstr1'
 import { CrmPage, ManagementPage, MarketingPage, MenuPage } from './pages/admin/MoreTabs'
 
 // The hotels/plans/billing screen is still a prototype: on in local development only, left out of the live build.
-const PlatformApp = import.meta.env.DEV ? lazy(() => import('./pages/platform/PlatformApp')) : null
+// A glob, not an import, so the app still builds where the prototype's folder isn't checked in.
+const platformPage = import.meta.env.DEV ? Object.values(import.meta.glob<{ default: ComponentType }>('./pages/platform/PlatformApp.tsx'))[0] : undefined
+const PlatformApp = platformPage ? lazy(platformPage) : null
 
 function Guard({ module, anyOf, children }: { module: ModuleId; anyOf?: ModuleId[]; children: ReactNode }) {
   const { can } = useApp()
