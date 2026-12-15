@@ -270,12 +270,19 @@ export default function OcrBills() {
     setMessage(null)
     setSteps((m) => ({ ...m, [b.id]: 'Reading the bill…' }))
     try {
-      const r = await readBillFile(await fileOf(b), b.script, (t) => setSteps((m) => ({ ...m, [b.id]: t })))
-      saveBill(withMemory(fromRead({ ...b, status: 'processing' }, r, true), r))
+      const file = await fileOf(b)
+      let script = b.script
+      let r = await readBillFile(file, script, (t) => setSteps((m) => ({ ...m, [b.id]: t })))
+      if (script === 'en-typed' && r.method === 'none') {
+        script = 'en-hand'
+        r = await readBillFile(file, script, (t) => setSteps((m) => ({ ...m, [b.id]: t })))
+      }
+      saveBill(withMemory(fromRead({ ...b, script, status: 'processing' }, r, true), r))
     } catch (e) {
       setMessage({ tone: 'error', text: `Reading failed: ${e instanceof Error ? e.message : String(e)}` })
     } finally {
       setSteps((m) => { const n = { ...m }; delete n[b.id]; return n })
+      refreshUsage()
     }
   }
 
