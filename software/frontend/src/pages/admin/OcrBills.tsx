@@ -177,6 +177,7 @@ export default function OcrBills() {
     setMessage(null)
     const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
     const handwritten = script === 'en-hand' || script === 'kn-hand'
+    split = handwritten && isPdf ? true : split
     const limitMsg = (n: number) => `Only ${handwrittenLeft} handwritten upload${handwrittenLeft === 1 ? '' : 's'} left today (limit ${HANDWRITTEN_PER_DAY} a day)` +
       (n > 1 ? `, but this PDF has ${n} bills` : '') + '. Use “Enter bill manually” for the rest.'
     if (handwritten && handwrittenLeft === 0) return setMessage({ tone: 'error', text: limitMsg(1) })
@@ -530,7 +531,18 @@ export default function OcrBills() {
                                 value={Math.round((lineBase(l) + lineGst(l)) * 100) / 100}
                                 onChange={(e) => { const amt = +e.target.value; const q = l.qty || 1; updateLine(i, { qty: q, rate: Math.round((amt / q / (1 + l.gst / 100)) * 10000) / 10000, unread: without(l, 'rate'), gstAmt: undefined }) }} />
                             </td>
-                            <td className="pl-2">{!locked && <button className="text-slate-400 hover:text-rose-600" aria-label="Remove line" onClick={() => update({ lines: sel.lines.filter((_, j) => j !== i) })}><Trash2 size={14} /></button>}</td>
+                            <td className="pl-2">
+                              {!locked && (
+                                <button
+                                  className="text-slate-400 hover:text-rose-600"
+                                  aria-label="Remove line"
+                                  onClick={() => {
+                                    update({ lines: sel.lines.filter((_, j) => j !== i) })
+                                  }}>
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+                            </td>
                           </tr>
                         ))}
                         {!sel.lines.length && <tr><td colSpan={9} className="py-6 text-center text-slate-500">No items yet. Use <b>+ Add line</b>.</td></tr>}

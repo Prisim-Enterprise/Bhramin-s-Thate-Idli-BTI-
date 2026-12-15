@@ -109,11 +109,16 @@ export default function UploadBillDialog({ kind, onClose, onUpload }: {
                 <span className="font-normal text-slate-500">· takes the picture by itself</span>
               </button>
             )}
-            {file && /pdf/i.test(file.type || file.name) && (
+            {file && /pdf/i.test(file.type || file.name) && !handwritten && (
               <label className="mt-2 flex items-start gap-2 text-xs text-slate-600">
                 <input type="checkbox" className="mt-0.5" checked={split} onChange={(e) => setSplit(e.target.checked)} />
                 <span><b>One bill per page.</b> Tick this when the PDF is a stack of different bills (each page becomes its own bill).</span>
               </label>
+            )}
+            {file && /pdf/i.test(file.type || file.name) && handwritten && (
+              <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-slate-600">
+                <b>Automatic page split.</b> This scanned PDF will be divided into one bill per page and read separately.
+              </p>
             )}
             {wrongType && (
               <p className="mt-1 text-xs text-rose-600">
