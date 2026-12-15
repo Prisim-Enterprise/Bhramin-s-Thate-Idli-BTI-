@@ -156,18 +156,26 @@ export default function OcrBills() {
   /** Read one bill and fill it in. `pageText` = the page's own text, when a text PDF was split. */
   const readInto = async (base: Bill, file: Blob & { name?: string }, pageText?: string[]) => {
     const id = base.id
+    let readingBase = base
     setSteps((m) => ({ ...m, [id]: 'Reading the bill…' }))
     let r: ReadOutcome
     if (pageText) {
       const t = parseBillLines(pageText)
-      r = t.textFound
-        ? { ...t, method: 'pdf-text', confidence: 100, note: 'Read from the text inside the PDF.' }
-        : { textFound: false, lines: [], skipped: [], method: 'none', confidence: 0, note: 'This page is a scan, so it has no text to read. Upload scanned bills with “Upload handwritten / scanned bill”, or use “Read again with AI”.' }
+      if (t.textFound) {
+        r = { ...t, method: 'pdf-text', confidence: 100, note: 'Read from the text inside the PDF.' }
+      } else {
+        readingBase = { ...base, script: 'en-hand' }
+        r = await readBillFile(file, 'en-hand', (t) => setSteps((m) => ({ ...m, [id]: t })))
+      }
     } else {
       r = await readBillFile(file, base.script, (t) => setSteps((m) => ({ ...m, [id]: t })))
+      if (base.script === 'en-typed' && r.method === 'none') {
+        readingBase = { ...base, script: 'en-hand' }
+        r = await readBillFile(file, 'en-hand', (t) => setSteps((m) => ({ ...m, [id]: t })))
+      }
     }
     setSteps((m) => { const n = { ...m }; delete n[id]; return n })
-    save(withMemory(fromRead(base, r), r))
+    save(withMemory(fromRead(readingBase, r), r))
     refreshUsage()
   }
 
