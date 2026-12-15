@@ -85,3 +85,18 @@ export function htmlRows(text: string): string[][] {
   const doc = new DOMParser().parseFromString(text, 'text/html')
   return [...doc.querySelectorAll('tr')].map((tr) => [...tr.querySelectorAll('td,th')].map((td) => (td.textContent ?? '').replace(/\s+/g, ' ').trim()))
 }
+
+/** An Excel error shown in place of a value: a formula that broke when the file was opened and saved again. */
+export const FORMULA_ERROR = /^#(REF!|VALUE!|N\/A|DIV\/0!|NAME\?|NUM!|NULL!)$/i
+
+/** The sheets with every error cell made empty (so it reads as "not found", never as 0), and which sheets had them. */
+export function blankFormulaErrors(book: { name: string; rows: string[][] }[]): { book: { name: string; rows: string[][] }[]; broken: string[] } {
+  const broken: string[] = []
+  const out = book.map((s) => {
+    let hit = false
+    const rows = s.rows.map((r) => r.map((c) => (FORMULA_ERROR.test((c ?? '').trim()) ? ((hit = true), '') : c)))
+    if (hit) broken.push(s.name.trim())
+    return { name: s.name, rows }
+  })
+  return { book: out, broken }
+}

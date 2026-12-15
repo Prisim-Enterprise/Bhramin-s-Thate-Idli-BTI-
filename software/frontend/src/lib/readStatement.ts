@@ -233,28 +233,32 @@ export async function readStatementFile(file: File, onStep?: (s: string) => void
   if (/\.xlsx$/i.test(file.name)) {
     onStep?.('Reading the Excel file…')
     try {
-      const { xlsxWorkbook } = await import('./xlsx')
-      const book = await xlsxWorkbook(file)
-      // Opened and saved again in Excel / Google Sheets: the summary's formulas lose their hidden sheets and show #REF!.
-      const summary = book.find((s) => /^summary$/i.test(s.name.trim()))
-      if (summary && summary.rows.slice(0, 15).some((r) => r.some((c) => /#REF!/i.test(c ?? '')))) {
-        return { method: 'none', deductions: [], note: 'This Zomato report has been changed after it was downloaded: its figures show #REF! (it was probably opened and saved again in Excel or Google Sheets, which breaks its formulas). Download the Settlement Report again from the Zomato partner dashboard and upload it as it is, without opening and saving it.' }
+      const { xlsxWorkbook, blankFormulaErrors } = await import('./xlsx')
+      // Opened and saved again in Excel / Google Sheets, a report's formulas can lose their hidden sheets and show #REF!.
+      // Those cells are read as empty. Only when the money figures themselves are broken is the file refused.
+      const { book, broken } = blankFormulaErrors(await xlsxWorkbook(file))
+      if (broken.some((n) => /payout\s*break|annexure|payout/i.test(n))) {
+        return { method: 'none', deductions: [], note: `This report's money figures show #REF! on the “${broken.find((n) => /payout\s*break|annexure|payout/i.test(n))}” sheet: the file was opened and saved again in Excel or Google Sheets, which broke its formulas. Download it again from the partner dashboard and upload it as it is, without opening it first.` }
       }
+      // Zomato's own reports have #REF! in sheets this screen doesn't use (Order Level): only the Summary matters here.
+      const repaired = broken.some((n) => /^summary$/i.test(n))
+        ? ' The Summary sheet shows #REF! (the file was opened and saved again), so the week, outlet and UTR are taken from this screen: check them.'
+        : ''
       const sw = parseSwiggyWorkbook(book)
       if (sw) {
         const rs = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 })
-        return { ...sw, method: 'xlsx', note: `Read the Swiggy payout annexure${sw.orders ? ` (${sw.orders} orders)` : ''}: ${found(sw) || 'no figures found'}${sw.netPayout != null ? ` (net payout ${rs(sw.netPayout)})` : ''}${sw.utr ? `, paid with UTR ${sw.utr}` : ''}. Check every figure, then approve the deductions.` }
+        return { ...sw, method: 'xlsx', note: `Read the Swiggy payout annexure${sw.orders ? ` (${sw.orders} orders)` : ''}: ${found(sw) || 'no figures found'}${sw.netPayout != null ? ` (net payout ${rs(sw.netPayout)})` : ''}${sw.utr ? `, paid with UTR ${sw.utr}` : ''}. Check every figure, then approve the deductions.${repaired}` }
       }
       const z = parseZomatoWorkbook(book)
       if (z) {
         const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 })
         const paid = z.pending != null && z.pending > 0.5
           ? ` Zomato had not paid it yet when the report was made (${inr(z.pending)} pending): enter what reaches the bank when it arrives.` : ''
-        return { ...z, method: 'xlsx', note: `Read the Zomato settlement report${z.orders ? ` (${z.orders} orders)` : ''}: ${found(z) || 'no figures found'}.${paid} Check every figure, then approve the deductions.` }
+        return { ...z, method: 'xlsx', note: `Read the Zomato settlement report${z.orders ? ` (${z.orders} orders)` : ''}: ${found(z) || 'no figures found'}.${paid} Check every figure, then approve the deductions.${repaired}` }
       }
       // Any other Excel statement: every sheet's rows, read like a CSV.
       const r = parseStatementLines(book.flatMap((s) => s.rows.map((row) => row.filter(Boolean).join(' '))))
-      return { ...r, method: 'xlsx', note: `Read from the Excel file: ${found(r) || 'no figures found'}. Check every figure, then approve the deductions.` }
+      return { ...r, method: 'xlsx', note: `Read from the Excel file: ${found(r) || 'no figures found'}. Check every figure, then approve the deductions.${repaired}` }
     } catch (e) {
       return { method: 'none', deductions: [], note: `Could not read this Excel file: ${e instanceof Error ? e.message : String(e)}` }
     }

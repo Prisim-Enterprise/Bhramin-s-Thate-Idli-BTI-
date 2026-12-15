@@ -161,12 +161,18 @@ export async function readZomatoFile(file: File): Promise<ZRead & { hash: string
   if (file.size > 15 * 1024 * 1024) return { statement: null, errors: ['The file is larger than 15 MB. Upload the weekly report as Zomato sends it.'], warnings: [], hash }
   if (/\.xlsx$/i.test(file.name)) {
     try {
-      const { xlsxWorkbook } = await import('./xlsx')
-      const book = await xlsxWorkbook(file)
-      const summary = book.find((s) => /^summary$/i.test(s.name.trim()))
-      if (summary && summary.rows.slice(0, 15).some((r) => r.some((c) => /#REF!/i.test(c ?? ''))))
-        return { statement: null, errors: ['This Zomato report has been changed after it was downloaded: its figures show #REF! (opened and saved again in Excel or Google Sheets breaks its formulas). Download the Settlement Report again from the Zomato partner dashboard and upload it without opening and saving it.'], warnings: [], hash }
-      return { ...readZomatoSheets(book), hash }
+      const { xlsxWorkbook, blankFormulaErrors } = await import('./xlsx')
+      // Opened and saved again in Excel / Google Sheets, formulas can show #REF!: those cells are read as empty.
+      const { book, broken } = blankFormulaErrors(await xlsxWorkbook(file))
+      const resave = `Download the Settlement Report again from the Zomato partner dashboard and upload it as it is, without opening it first.`
+      if (broken.some((n) => /payout\s*break/i.test(n)))
+        return { statement: null, errors: [`This Zomato report's money figures show #REF! on the “Payout breakup” sheet: it was opened and saved again in Excel or Google Sheets, which broke its formulas. ${resave}`], warnings: [], hash }
+      const r = readZomatoSheets(book)
+      if (!broken.some((n) => /^summary$/i.test(n))) return { ...r, hash } // Zomato's own Order Level sheet has #REF! cells: not used for these figures
+      // This screen needs the report period and restaurant ID from the Summary: if those broke, say why.
+      return r.errors.length
+        ? { ...r, errors: [`The Summary sheet shows #REF! (the file was opened and saved again), so ${r.errors.map((e) => e.charAt(0).toLowerCase() + e.slice(1)).join(' ')} ${resave}`], hash }
+        : { ...r, warnings: [...r.warnings, `The Summary sheet shows #REF! in places (the file was opened and saved again); the money figures were read from the Payout breakup.`], hash }
     } catch (e) {
       return { statement: null, errors: [`Could not open this Excel file: ${e instanceof Error ? e.message : String(e)}`], warnings: [], hash }
     }

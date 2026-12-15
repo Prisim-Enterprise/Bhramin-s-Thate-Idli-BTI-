@@ -344,7 +344,7 @@ export default function WeeklyStatement() {
     if (w !== week) setWeek(w)
     setOpen(id)
     const row = statementRow(p, b, w, entries, s, terms)
-    setMsg({ tone: 'ok', text: `${partnerName(p)} · ${branchName(b)}, week of ${niceDate(w)}: read ${row.gross != null ? 'gross ' + inr(row.gross) : 'no gross'}, ${s.deductions.length} deduction(s)${s.statementNet != null ? ', net payout ' + inr(s.statementNet) : ''}${r.orders ? ` (${r.orders} orders)` : ''}.${r.pending != null && r.pending > 0.5 ? ` ${partnerName(p)} had not paid it yet when the report was made (${inr(r.pending)} pending): enter what reaches the bank when it arrives.` : ''} Check the figures and approve the deductions.` })
+    setMsg({ tone: 'ok', text: `${partnerName(p)} · ${branchName(b)}, week of ${niceDate(w)}: read ${row.gross != null ? 'gross ' + inr(row.gross) : 'no gross'}, ${s.deductions.length} deduction(s)${s.statementNet != null ? ', net payout ' + inr(s.statementNet) : ''}${r.orders ? ` (${r.orders} orders)` : ''}.${r.pending != null && r.pending > 0.5 ? ` ${partnerName(p)} had not paid it yet when the report was made (${inr(r.pending)} pending): enter what reaches the bank when it arrives.` : ''} Check the figures and approve the deductions.${r.note.includes('Summary sheet shows #REF!') ? ` The statement's Summary sheet was broken (#REF!), so the week (${niceDate(w)}) and outlet (${branchName(b)}) are the ones picked on this screen: check they are right.` : ''}` })
   }
 
   const rows = useMemo(() => weekRows(week, entries, all, branch, partner, terms), [week, entries, all, branch, partner, terms])
