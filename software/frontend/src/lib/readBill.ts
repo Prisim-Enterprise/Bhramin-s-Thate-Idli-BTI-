@@ -68,7 +68,8 @@ export function kannadaToEnglish(name: string): string | null {
 
 /** Ledger for one item on a bill. Falls back to the vendor's kind of business, then Groceries Purchased. */
 export function ledgerFor(item: string, vendor = ''): string {
-  for (const r of RULES) if (r.re.test(item)) return r.ledger
+  // "Rice 20kg RMC paid": goods whose price includes the cess, not the cess itself.
+  for (const r of RULES) if (r.re.test(item) && !(r.ledger === CHARGE_LEDGER && /\bpaid\b/i.test(item))) return r.ledger
   if (/vegetable|fruit|greens/i.test(vendor)) return 'Vegetables Purchased'
   if (/dairy|milk|nandini/i.test(vendor)) return 'Milk Purchased'
   if (/gas|lpg|hp |bharat|indane/i.test(vendor)) return 'Gas Expenses'

@@ -93,6 +93,8 @@ test('page 4: GST % per line, tax rows and the lorry row left out, total ₹6,40
   const r = fromSarvam(page4)
   assert.deepEqual(r.lines.map((l) => l.item), ['SUGAR 25KGS GST', 'RICE 20KG RMC PAID G'])
   assert.deepEqual(r.lines.map((l) => [l.qty, l.rate, l.gst]), [[2, 1523.81, 5], [1, 3047.62, 5]])
+  // "RMC paid" rice is a grocery, not the market cess.
+  assert.deepEqual(r.lines.map((l) => l.ledger), ['Groceries Purchased', 'Groceries Purchased'])
   assert.ok(Math.abs(billSums(asBill(r)).total - 6400) <= 1)
   assert.match(r.note, /add up to the bill total/)
 })
