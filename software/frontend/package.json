@@ -11,6 +11,7 @@
     "test:recon": "node scripts/test-recon.mjs",
     "test:access": "node scripts/test-access.mjs",
     "test:pos": "node scripts/test-pos.mjs",
+    "test:bills": "node scripts/test-bills.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

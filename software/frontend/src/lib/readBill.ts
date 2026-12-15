@@ -350,11 +350,20 @@ export async function readBill(file: File): Promise<BillRead> {
 
 const GST_RATES = [0, 5, 12, 18, 28]
 const r2s = (n: number) => Math.round(n * 100) / 100
+/** Tax, total and round-off rows are not items, even when they are read as one. */
+const TAX_ROW = /^\s*((c|s|i|ut)gst|gst|(grand\s*|sub\s*)?total|round\s*off|tax)\b/i
+/** "Lorry No : BANGALORE": the vehicle, not part of an item. */
+const LORRY = /\b(lorry|vehicle|truck)\s*(no|number)\b.*$/i
+/** A rate printed with levies (a Net Rate) is at most this much above the rate the amount was worked out from. */
+const NET_RATE_GAP = 0.06
 
 /**
  * Turn what Sarvam read into bill lines, and check it:
- *  - qty x rate is checked against the line amount; a GST-inclusive amount sets the line's GST %
- *  - if they disagree, qty x rate is used and the line is marked "check this"
+ *  - qty x rate is checked against the line amount, before or after the line's GST %
+ *  - a rate that includes levies (Net Rate) is replaced by the rate the printed amount was worked out from
+ *  - if qty x rate and the amount still disagree, qty x rate is used and the line is marked "check this"
+ *  - when all the lines and the tax add up to the bill total, every line is taken as read
+ *  - extra charges (RMC, hamali \u2026) become their own line; tax, total and lorry rows are left out
  *  - Kannada item names get their English name, with the Kannada kept underneath
  *  - a date far from today is left for the person to enter
  */
@@ -363,16 +372,30 @@ export function fromSarvam(b: import('./api').SarvamBill): ReadOutcome {
   const lines: ReadLine[] = []
   const originals: (string | null)[] = []
   const unsure: boolean[] = []
+  const close = (a: number, x: number) => Math.abs(a - x) <= Math.max(1, x * 0.004)
   for (const it of b.items ?? []) {
     let name = (it.item ?? '').trim()
-    const qty = it.qty ?? null, rate = it.rate ?? null, amount = it.amount ?? null
-    const desc = (it.description ?? '').replace(/\s+/g, ' ').trim()
+    const qty = it.qty || null, amount = it.amount || null
+    let rate = it.rate || null
+    const gstRate = it.gst_rate != null && GST_RATES.includes(it.gst_rate) ? it.gst_rate : null
+    const desc = (it.description ?? '').replace(LORRY, '').replace(/\s+/g, ' ').replace(/[\s,;:-]+$/, '').trim()
+    if (TAX_ROW.test(name) || (LORRY.test(name) && !amount)) continue
     if (!name && !amount) {
       if (desc && lines.length) { const p = lines[lines.length - 1]; p.desc = p.desc ? p.desc + ', ' + desc : desc }
       continue
     }
+    // Extra charges (market cess, hamali, transport): one line under Freight & Hamali Charges.
+    // Goods with a quantity and rate are goods, even when the name says "RMC paid".
+    if (CHARGE.test(name) && !(qty && rate) && !/\bpaid\b/i.test(name)) {
+      const value = amount ?? (qty && rate ? r2s(qty * rate) : 0)
+      const label = /r\.?\s?m\.?\s?c\b|market\s*cess/i.test(name) ? 'Market cess (RMC)' : name.replace(/\s*@.*$/, '') || 'Charges'
+      lines.push({ item: label, qty: 1, unit: '', rate: value, gst: 0, ledger: ledgerFor(label, vendor), unread: ['qty', 'rate'] })
+      originals.push(null)
+      unsure.push(!value)
+      continue
+    }
     // A row with only words under an item (no qty, rate or amount) is that item's description.
-    if (!qty && !rate && !amount && lines.length && !CHARGE.test(name)) {
+    if (!qty && !rate && !amount && lines.length) {
       const p = lines[lines.length - 1]
       const add = [name, desc].filter(Boolean).join(', ')
       p.desc = p.desc ? p.desc + ', ' + add : add
@@ -384,14 +407,19 @@ export function fromSarvam(b: import('./api').SarvamBill): ReadOutcome {
     let line: ReadLine
     let doubt = false
     if (qty && rate) {
-      const base = qty * rate
-      const g = amount ? GST_RATES.find((x) => Math.abs(amount - base * (1 + x / 100)) <= Math.max(1, amount * 0.004)) : 0
-      if (amount && g === undefined) doubt = true // amount doesn't match qty x rate: use qty x rate, ask to check
-      line = { item: name, qty, unit, rate, gst: g ?? 0, ledger: '' }
+      let gst: number | undefined = gstRate ?? 0
+      if (amount && !close(qty * rate, amount)) {
+        // The amount may include the line's GST \u2026
+        gst = [gstRate, ...GST_RATES].find((g): g is number => g != null && g > 0 && close(qty * rate! * (1 + g / 100), amount))
+        // \u2026 or the rate read may be the Net Rate (with taxes and levies), while the amount is worked out from the Basic Price.
+        if (gst === undefined && Math.abs(amount / qty - rate) / rate <= NET_RATE_GAP) { rate = r2s(amount / qty); gst = gstRate ?? 0 }
+        if (gst === undefined) { doubt = true; gst = gstRate ?? 0 } // still doesn't agree: use qty x rate, ask to check
+      }
+      line = { item: name, qty, unit, rate, gst, ledger: '' }
     } else if (qty && amount) {
-      line = { item: name, qty, unit, rate: r2s(amount / qty), gst: 0, ledger: '' }
+      line = { item: name, qty, unit, rate: r2s(amount / qty), gst: gstRate ?? 0, ledger: '' }
     } else {
-      line = { item: name, qty: 1, unit, rate: amount ?? 0, gst: 0, ledger: '', unread: ['qty', 'rate'] }
+      line = { item: name, qty: 1, unit, rate: amount ?? 0, gst: gstRate ?? 0, ledger: '', unread: ['qty', 'rate'] }
       doubt = !amount
     }
     line.ledger = ledgerFor(line.item, vendor)
@@ -400,6 +428,13 @@ export function fromSarvam(b: import('./api').SarvamBill): ReadOutcome {
     originals.push(original)
     unsure.push(doubt)
   }
+  // The whole bill: lines plus tax against the printed total (round off allowed). Tax printed on the bill wins, as when it's posted.
+  const subtotal = r2s(lines.reduce((s, l) => s + r2s(l.qty * l.rate), 0))
+  const printedTax = (b.cgst || 0) + (b.sgst || 0) + (b.igst || 0)
+  const tax = printedTax || lines.reduce((s, l) => s + r2s(l.qty * l.rate * (l.gst / 100)), 0)
+  const added = r2s(subtotal + tax)
+  const adds = b.total ? Math.abs(added - b.total) <= 1 : null
+  if (adds) unsure.fill(false)
   // Dates: accept "21/8/2026", "Aug 20, 2026", "21-Aug-26"; anything more than a year away is likely misread.
   let date = b.date ? findDate(b.date) ?? findDate(b.date.replace(/^([A-Za-z]{3})\w*\s+(\d{1,2}),?\s+(\d{4})$/, '$2 $1 $3')) : undefined
   // More than a year away is likely misread (a handwritten 2 read as 1, 8 as 3). The same day and month in this year or
@@ -413,13 +448,15 @@ export function fromSarvam(b: import('./api').SarvamBill): ReadOutcome {
     dateCheck = `Sarvam read the date as “${b.date}”${fix ? `; the year was taken as ${fix.slice(0, 4)}` : ''}. Check it against the bill.`
   }
   const doubts = unsure.filter(Boolean).length
+  const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 })
   return {
-    textFound: true, method: 'sarvam', confidence: doubts ? 80 : 95,
+    textFound: true, method: 'sarvam', confidence: adds ? 98 : doubts ? 75 : 85,
     vendor, date, dateCheck, invoiceNo: b.bill_no?.trim() || undefined,
     lines, originals, unsure,
-    cgst: b.cgst || undefined, sgst: b.sgst || undefined, total: b.total ?? undefined,
+    cgst: b.cgst || undefined, sgst: b.sgst || undefined, igst: b.igst || undefined, total: b.total ?? undefined,
     skipped: [],
-    note: 'Read by Sarvam. Check every line before posting.'
+    note: (adds ? 'Read by Sarvam. The lines add up to the bill total.' : 'Read by Sarvam. Check every line before posting.')
+      + (adds === false ? ` The lines${printedTax ? ' and tax' : ''} add up to ${inr(added)}, but the bill total is ${inr(b.total!)}: a line may be missing or misread.` : '')
       + (doubts ? ` ${doubts} line${doubts === 1 ? '' : 's'} marked “check” (amount and qty × rate didn't agree).` : '')
       + (dateOff ? ` The date on the bill (“${b.date}”) looks wrong: check it.` : ''),
   }

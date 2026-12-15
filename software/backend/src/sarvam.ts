@@ -12,29 +12,32 @@ const SCHEMA = {
     date: { type: 'string', description: 'Bill date exactly as written (day/month/year)' },
     items: {
       type: 'array',
-      description: 'Each item line on the bill, including extra charges like coolie, hamali, transport or RMC',
+      description: 'Each goods line on the bill, plus extra charges such as coolie, hamali, transport or RMC / market cess. '
+        + 'Leave out tax rows (CGST, SGST, IGST), totals, round off, and lines like "Lorry No"',
       items: {
         type: 'object',
         properties: {
           item: { type: 'string', description: 'Item name in English (translate Kannada)' },
           description: { type: 'string', description: 'Any extra description written with or under the item: brand, variety, size, pack, grade (translate Kannada). Empty if none' },
           qty: { type: 'number', description: 'Quantity, e.g. kilograms or count' },
-          unit: { type: 'string', description: 'Unit such as kg, ltr, nos, box' },
-          rate: { type: 'number', description: 'Price per unit' },
-          amount: { type: 'number', description: 'Line amount in rupees' },
+          unit: { type: 'string', description: 'Unit such as kg, ltr, nos, box, bags' },
+          rate: { type: 'number', description: 'Price per unit before GST. When the bill prints both a Net Rate (with taxes and levies) and a Basic Price, use the Basic Price' },
+          gst_rate: { type: 'number', description: 'GST % for this line (0, 5, 12, 18 or 28), 0 if none' },
+          amount: { type: 'number', description: 'Line amount exactly as printed in the Amount column, in rupees' },
         },
       },
     },
     cgst: { type: 'number', description: 'CGST amount in rupees, 0 if none' },
     sgst: { type: 'number', description: 'SGST amount in rupees, 0 if none' },
+    igst: { type: 'number', description: 'IGST amount in rupees, 0 if none' },
     total: { type: 'number', description: 'Grand total of the bill in rupees' },
   },
 }
 
 export type SarvamBill = {
   vendor?: string | null; bill_no?: string | null; date?: string | null
-  items?: { item?: string | null; description?: string | null; qty?: number | null; unit?: string | null; rate?: number | null; amount?: number | null }[] | null
-  cgst?: number | null; sgst?: number | null; total?: number | null
+  items?: { item?: string | null; description?: string | null; qty?: number | null; unit?: string | null; rate?: number | null; gst_rate?: number | null; amount?: number | null }[] | null
+  cgst?: number | null; sgst?: number | null; igst?: number | null; total?: number | null
 }
 
 // What we ask Sarvam to pull out of a partner's weekly payout statement (Swiggy, Zomato, Rapido, Mobikwik).

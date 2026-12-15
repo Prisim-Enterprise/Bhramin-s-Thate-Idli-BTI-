@@ -43,6 +43,20 @@ export function siblingDates(pages: Bill[]): Bill[] {
   }))
 }
 
+/** An invoice number to compare by: letters and digits only, upper case. Too short to tell bills apart: ''. */
+export const invoiceKey = (b: Pick<Bill, 'invoiceNo' | 'vendor'>): string => {
+  const no = (b.invoiceNo ?? '').replace(/[^a-z0-9]/gi, '').toUpperCase()
+  if (no.length < 3) return ''
+  // A long number ("CRONAA0002117") is enough on its own: the vendor's name is often cut off on a second copy.
+  return no.length >= 6 ? no : (b.vendor ?? '').toLowerCase().replace(/[^a-z0-9]/g, '') + '|' + no
+}
+
+/** Pages that are another copy of an invoice already in the list (Original, Duplicate, APMC copy …): the later copies. */
+export function repeatCopies(pages: Bill[]): Bill[] {
+  const seen = new Set<string>()
+  return pages.filter((b) => { const k = invoiceKey(b); if (!k) return false; if (seen.has(k)) return true; seen.add(k); return false })
+}
+
 export function nextBillId(): string {
   // An outlet can't see the others' bills, so each has its own series (BL-B1-1001); otherwise two could use one number.
   const prefix = OWN_OUTLET ? `BL-${OWN_OUTLET}-` : 'BL-'

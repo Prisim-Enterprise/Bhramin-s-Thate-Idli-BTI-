@@ -9,7 +9,7 @@ import { KNOWN_LEDGERS, fmtDateTime } from '../../data/entries'
 import { OWN_OUTLET, BILL_SCRIPTS, BRANCHES, ROLES, branchName, inr, type Bill, type BillLine, type BillScript } from '../../data/mock'
 import { keepFile, openReceipt, useCustomLedgers, useManualVouchers } from '../../data/ledgerStore'
 import { API_ON, dataUrlToBlob, fileBlob, readUsage, type Usage } from '../../lib/api'
-import { billPostings, billSums, billTds, deleteBill, getBills, siblingDates, lineBase, lineGst, nextBillId, postBill, saveBill, unpostBill, useBills } from '../../data/billStore'
+import { billPostings, billSums, billTds, deleteBill, getBills, invoiceKey, repeatCopies, siblingDates, lineBase, lineGst, nextBillId, postBill, saveBill, unpostBill, useBills } from '../../data/billStore'
 import { ledgerFor, parseBillLines, readBillFile, type ReadOutcome } from '../../lib/readBill'
 import { knownVendors, lastItemsOf, matchVendor, pastItems } from '../../data/vendorMemory'
 import { pdfPageLines } from '../../lib/readImprestPdf'
@@ -175,8 +175,15 @@ export default function OcrBills() {
       }
     }
     setSteps((m) => { const n = { ...m }; delete n[id]; return n })
-    save(withMemory(fromRead(readingBase, r), r))
+    save(alreadyIn(withMemory(fromRead(readingBase, r), r)))
     refreshUsage()
+  }
+
+  /** The same invoice uploaded before: say so on the bill, so it isn't entered twice. */
+  const alreadyIn = (b: Bill): Bill => {
+    const k = invoiceKey(b)
+    const twin = k && latestBills().find((x) => x.id !== b.id && x.status !== 'processing' && invoiceKey(x) === k)
+    return twin ? { ...b, readNote: (b.readNote ?? '') + ` Invoice ${b.invoiceNo} is already in the inbox as ${twin.id}: delete one of them so it isn't entered twice.` } : b
   }
 
   const onUpload = async ({ file, script, branch, split }: { file: File; script: BillScript; branch: string; split: boolean }) => {
@@ -202,8 +209,9 @@ export default function OcrBills() {
       let images = await pdfPagesToImages(file, 40)
       // A printed bill that runs onto a second page (terms, bank details): a page with no items and no
       // total of its own belongs to the bill before it, not a bill of its own.
+      // A scanned page has no text at all: that says nothing, so it stays a bill of its own.
       if (texts && texts.length === images.length) {
-        const keep = images.map((_, i) => i === 0 || (() => { const r = parseBillLines(texts[i]); return r.lines.length > 0 || r.total != null })())
+        const keep = images.map((_, i) => i === 0 || (() => { const r = parseBillLines(texts[i]); return !r.textFound || r.lines.length > 0 || r.total != null })())
         texts.splice(0, texts.length, ...texts.filter((_, i) => keep[i]))
         images = images.filter((_, i) => keep[i])
       }
@@ -213,7 +221,9 @@ export default function OcrBills() {
         setSelId(b.id)
         return readInto(b, file)
       }
-      if (handwritten && images.length > handwrittenLeft) return setMessage({ tone: 'error', text: limitMsg(images.length) })
+      // Pages without text are read by Sarvam too, so they count toward the daily limit whichever button was used.
+      const toSarvam = texts ? texts.filter((t) => !parseBillLines(t).textFound).length : images.length
+      if (toSarvam > handwrittenLeft) return setMessage({ tone: 'error', text: limitMsg(toSarvam) })
       const stem = file.name.replace(/\.[^.]+$/, '')
       const pages: { bill: Bill; file: File }[] = []
       for (let i = 0; i < images.length; i++) {
@@ -223,8 +233,16 @@ export default function OcrBills() {
       }
       setMessage({ tone: 'ok', text: `Split into ${pages.length} bills (one per page). Reading them one by one…` })
       for (let i = 0; i < pages.length; i++) await readInto(pages[i].bill, pages[i].file, texts?.[i])
-      fillDatesFromSiblings(pages.map((x) => x.bill.id))
-      setMessage({ tone: 'ok', text: `Done: ${pages.length} bills read. Check each one in “Needs review”, then post it.` })
+      const ids = pages.map((x) => x.bill.id)
+      // Another copy of an invoice on an earlier page (Original and APMC copy): one bill, not two.
+      const copies = repeatCopies(latestBills().filter((b) => ids.includes(b.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)))
+      for (const c of copies) deleteBill(c)
+      fillDatesFromSiblings(ids.filter((id) => !copies.some((c) => c.id === id)))
+      const n = pages.length - copies.length
+      setMessage({ tone: 'ok', text: `Done: ${n} bill${n === 1 ? '' : 's'} read from ${pages.length} pages.`
+        + (copies.length ? ` ${copies.length} page${copies.length === 1 ? ' was another copy' : 's were other copies'} of an invoice already read (e.g. the APMC copy), so ${copies.length === 1 ? 'it was' : 'they were'} left out.` : '')
+        + ' Check each one in “Needs review”, then post it.' })
+      setSelId(ids.find((id) => !copies.some((c) => c.id === id)) ?? ids[0])
     } catch (e) {
       setMessage({ tone: 'error', text: `Could not split this PDF: ${e instanceof Error ? e.message : String(e)}` })
     }
@@ -271,6 +289,14 @@ export default function OcrBills() {
     setSteps((m) => ({ ...m, [b.id]: 'Reading the bill…' }))
     try {
       const file = await fileOf(b)
+      if (/pdf/i.test(file.type || file.name)) {
+        const { pdfPageCount } = await import('../../lib/ocr')
+        const pages = await pdfPageCount(file)
+        if (pages > 1 && !(await pdfPageLines(file).catch(() => [] as string[][])).some((t) => parseBillLines(t).textFound)) {
+          setMessage({ tone: 'error', text: `This scanned PDF has ${pages} pages, which may be different bills. Upload it again with “Upload handwritten / scanned bill”: each page is read as its own bill, and copies of the same invoice are left out.` })
+          return
+        }
+      }
       let script = b.script
       let r = await readBillFile(file, script, (t) => setSteps((m) => ({ ...m, [b.id]: t })))
       if (script === 'en-typed' && r.method === 'none') {
