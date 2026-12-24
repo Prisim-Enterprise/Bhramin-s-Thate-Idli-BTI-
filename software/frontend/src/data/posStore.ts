@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { API_ON, getPosConfig, getPosGstr1, getPosItems, getPosSummary, putPosConfig, registerPosDevice, sendPosBills, type PosCancel, type PosDay, type PosGstr1, type PosItemSale } from '../lib/api'
+import { API_ON, getPosConfig, getPosGstr1, getPosItems, getPosShifts, getPosSummary, putPosConfig, registerPosDevice, sendPosBills, sendPosShifts, type PosCancel, type PosDay, type PosGstr1, type PosItemSale, type PosShiftRow } from '../lib/api'
 import {
-  CHANNEL_NAME, billNo, cleanBill, cleanConfig, fyOf, indiaDate, menuFor, missingSetup, totalsFor,
-  type BillItem, type Channel, type OrderType, type Payments, type PosBill, type PosConfig,
+  CHANNEL_NAME, billNo, cleanBill, cleanConfig, cleanShift, fyOf, indiaDate, menuFor, missingSetup, totalsFor,
+  type BillItem, type Channel, type OrderType, type Payments, type PosBill, type PosConfig, type PosShift,
 } from './posRules'
 
 // POS data on this device. Bills are saved in the browser's database (IndexedDB) first, then sent to the server.
@@ -97,9 +97,10 @@ export const usePos = () => useSyncExternalStore((l) => { listeners.add(l); retu
 
 async function countPending() {
   const list = await read<LocalBill[]>('bills', (s) => s.index('pending').getAll(1))
+  const shifts = (await read<LocalShift[]>('meta', (s) => s.getAll(SHIFTS()))).filter((x) => !x.sent)
   set({
-    pending: API_ON ? list.length : 0,
-    refused: list.filter((b) => b.error).length,
+    pending: API_ON ? list.length + shifts.length : 0,
+    refused: list.filter((b) => b.error).length + shifts.filter((x) => x.error).length,
     waitingFor: [...new Set(list.filter((b) => b.sent && b.cancel && !b.cancel.sent && b.cancel.by !== login?.email).map((b) => b.cancel!.by))],
     version: state.version + 1,
   })
@@ -182,6 +183,9 @@ export async function createBill(sale: Sale): Promise<LocalBill> {
     if (already) return already
     const reg = (await ask(meta.get('reg:' + branch))) as Register | undefined
     if (!reg) throw new Error('This device isn’t set up for billing at this outlet yet.')
+    const shift = ((await ask(meta.getAll(SHIFTS()))) as LocalShift[]).find((x) => x.branch === branch && !x.closedAt)
+    if (!shift) throw new Error('Start your shift before billing.')
+    if (shift.by !== sale.by) throw new Error(`${shift.by}’s shift is still open on this device. It must be closed before you bill.`)
 
     // Time never goes backwards between bills. A small clock change is absorbed; a big one stops billing.
     const now = new Date().toISOString()
@@ -196,7 +200,7 @@ export async function createBill(sale: Sale): Promise<LocalBill> {
     const o = config.outlets[branch]
     const bill = cleanBill({
       no: billNo(branch, reg.register, date, seq), cart: sale.cart, branch, register: reg.register, token: `${reg.register}-${dayCount}`,
-      date, at, by: sale.by, type: sale.type, channel, orderRef: sale.orderRef ?? '', discountNote: sale.discountNote ?? '',
+      date, at, by: sale.by, shift: shift.id, type: sale.type, channel, orderRef: sale.orderRef ?? '', discountNote: sale.discountNote ?? '',
       lines: sale.lines, gstMode: config.gstMode, gstRate: config.gstRate, rounded: config.roundOff,
       totals: totalsFor(sale.lines, config.gstMode!, config.gstRate!, config.roundOff, sale.type === 'takeaway', discount), pay: sale.pay, given: sale.given,
       seller: { business: config.business, gstin: config.gstin, address: o.address, phone: o.phone, fssai: o.fssai, sac: config.sac, footer: config.footer },
@@ -237,6 +241,99 @@ export async function cancelBill(no: string, reason: string, by: string) {
   void syncPos()
 }
 
+/* ---------- Cashier shifts ---------- */
+
+// Each cashier bills in their own shift on a device, and closes it by typing the cash counted in the drawer (blind).
+// Shifts live in this device's database with the bills, so they start and close without internet, then are sent.
+export type LocalShift = PosShift & { key: string; sent: boolean; error?: string }
+const SHIFTS = () => IDBKeyRange.bound('shift:', 'shift:\uffff') // made when needed: tests load this file outside a browser
+
+/** This device's shifts at an outlet, oldest first. */
+export async function shiftsHere(branch: string): Promise<LocalShift[]> {
+  const list = await read<LocalShift[]>('meta', (s) => s.getAll(SHIFTS()))
+  return list.filter((x) => x.branch === branch).sort((a, b) => a.openedAt.localeCompare(b.openedAt))
+}
+/** The shift open on this device at this outlet, whoever started it. */
+export const openShiftHere = async (branch: string) => (await shiftsHere(branch)).find((x) => !x.closedAt) ?? null
+/** The day's first shift on a device counts the cash it starts with; later shifts carry on from the last count. */
+export const firstShiftToday = async (branch: string) => !(await shiftsHere(branch)).some((x) => x.date === indiaDate(new Date()))
+
+/** Start a shift. opening: paise counted in the drawer, needed for the day's first shift only. */
+export async function startShift(branch: string, by: string, opening: number | null): Promise<LocalShift> {
+  if (state.clockWrong) throw new Error('This device’s date or time is wrong. Correct it, then try again.')
+  const saved = await write(async (meta) => {
+    const reg = (await ask(meta.get('reg:' + branch))) as Register | undefined
+    if (!reg) throw new Error('This device isn’t set up for billing at this outlet yet.')
+    const list = ((await ask(meta.getAll(SHIFTS()))) as LocalShift[]).filter((x) => x.branch === branch)
+    const open = list.find((x) => !x.closedAt)
+    if (open) throw new Error(open.by === by ? 'Your shift is already open.' : `${open.by}’s shift is still open on this device. It must be closed first.`)
+    const at = new Date().toISOString()
+    const first = !list.some((x) => x.date === indiaDate(at))
+    if (first && opening === null) throw new Error('Count the cash in the drawer and enter it to start the day.')
+    const shift = cleanShift({ id: crypto.randomUUID(), branch, register: reg.register, date: indiaDate(at), openedAt: at, by, opening: first ? opening : null, closedAt: null, closedBy: null, counted: null, note: '' })
+    if (typeof shift === 'string') throw new Error(shift)
+    const row: LocalShift = { ...shift, key: 'shift:' + shift.id, sent: false }
+    meta.put(row)
+    return row
+  })
+  void countPending().catch(() => {})
+  void syncPos()
+  return saved
+}
+
+/** Close a shift with the cash counted in the drawer (paise). by: the cashier, or a manager closing it for them. */
+export async function closeShift(id: string, counted: number, by: string, note: string): Promise<void> {
+  if (state.clockWrong) throw new Error('This device’s date or time is wrong. Correct it, then try again.')
+  await write(async (meta) => {
+    const row = (await ask(meta.get('shift:' + id))) as LocalShift | undefined
+    if (!row) throw new Error('That shift isn’t on this device.')
+    if (row.closedAt) throw new Error('This shift is already closed.')
+    const now = new Date().toISOString()
+    const shift = cleanShift({ ...row, closedAt: now > row.openedAt ? now : row.openedAt, closedBy: by, counted, note })
+    if (typeof shift === 'string') throw new Error(shift)
+    meta.put({ ...shift, key: row.key, sent: false } satisfies LocalShift)
+  })
+  void countPending().catch(() => {})
+  void syncPos()
+}
+
+/** Send shifts not yet on the server. A shift changed while it was being sent is sent again next time. */
+async function sendShifts(me: { email: string; outlet: string | null }) {
+  const waiting = (await read<LocalShift[]>('meta', (s) => s.getAll(SHIFTS()))).filter((x) => !x.sent && (!me.outlet || x.branch === me.outlet))
+  if (!waiting.length) return
+  const device = await deviceId()
+  for (let i = 0; i < waiting.length; i += BATCH) {
+    if (login !== me) return
+    const part = waiting.slice(i, i + BATCH)
+    const reply = await sendPosShifts(device, part.map(({ key: _k, sent: _s, error: _e, ...shift }) => shift))
+    checkClock(reply.now)
+    await write(async (meta) => {
+      for (const x of part) {
+        const row = (await ask(meta.get(x.key))) as LocalShift | undefined
+        if (!row || row.closedAt !== x.closedAt) continue
+        const error = reply.results.find((r) => r.id === x.id)?.error
+        const next: LocalShift = { ...row, sent: !error }
+        if (error) next.error = error
+        else delete next.error
+        meta.put(next)
+      }
+    })
+  }
+}
+
+/** Shifts that started in these dates, with each one's POS takings for managers. Without a server (demo), from this device. */
+export async function shiftsBetween(from: string, to: string): Promise<PosShiftRow[]> {
+  if (API_ON) return getPosShifts(from, to)
+  const shifts = (await read<LocalShift[]>('meta', (s) => s.getAll(SHIFTS()))).filter((x) => x.date >= from && x.date <= to)
+  const bills = await read<LocalBill[]>('bills', (s) => s.getAll())
+  return shifts.sort((a, b) => a.openedAt.localeCompare(b.openedAt)).map(({ key: _k, sent: _s, error: _e, ...x }) => {
+    const mine = bills.filter((b) => b.bill.shift === x.id)
+    const live = mine.filter((b) => !b.cancel)
+    const add = (f: (b: LocalBill) => number) => live.reduce((t, b) => t + f(b), 0)
+    return { ...x, sums: { bills: live.length, cancelled: mine.length - live.length, total: add((b) => b.bill.totals.total), cash: add((b) => b.bill.pay.cash), upi: add((b) => b.bill.pay.upi), card: add((b) => b.bill.pay.card) } }
+  })
+}
+
 /* ---------- Sending to the server ---------- */
 
 let login: { email: string; outlet: string | null } | null = null
@@ -252,6 +349,7 @@ export async function syncPos(): Promise<void> {
   sending = true
   const me = login
   try {
+    await sendShifts(me)
     const list = (await read<LocalBill[]>('bills', (s) => s.index('pending').getAll(1))).filter((b) => !me.outlet || b.branch === me.outlet)
     const toSend = list.filter((b) => !b.sent || (b.cancel && !b.cancel.sent && b.cancel.by === me.email))
     const device = toSend.length ? await deviceId() : ''
@@ -282,6 +380,9 @@ export async function syncPos(): Promise<void> {
     await write(async (_meta, bills) => {
       const done = (await ask(bills.index('pending').getAll(0))) as LocalBill[]
       for (const b of done) if (b.date < oldest) bills.delete(b.no)
+    })
+    await write(async (meta) => {
+      for (const x of (await ask(meta.getAll(SHIFTS()))) as LocalShift[]) if (x.sent && x.closedAt && x.date < oldest) meta.delete(x.key)
     })
     set({ sendError: null })
   } catch (e) {

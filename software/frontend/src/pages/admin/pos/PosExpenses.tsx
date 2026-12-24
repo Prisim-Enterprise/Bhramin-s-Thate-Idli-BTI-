@@ -8,6 +8,7 @@ import { Button, Card, inputCls } from '../../../components/ui'
 import { useApp } from '../../../context/AppContext'
 import { useAuth } from '../../../context/AuthContext'
 import { useReportData } from '../../../data/analytics'
+import { openShiftHere } from '../../../data/posStore'
 import { branchName, inr } from '../../../data/mock'
 import { keepFile, openReceipt } from '../../../data/ledgerStore'
 import { pettyLedgers, pettyLines, savePettyExpense } from '../../../data/petty'
@@ -48,7 +49,9 @@ export default function PosExpenses({ branch }: { branch: string }) {
       if (!rec) throw new Error('Record a voice message first: say what was bought, for how much, and why.')
       const receipt = photo ? await keepFile(photo, 1024 * 1024) : undefined
       const voice = await keepFile(rec.file, 1024 * 1024)
-      const id = savePettyExpense({ branch, date: today, ledger, amount: amt, note, receipt, voice, paidTo, by, from: 'POS' })
+      // Paid out of the drawer: it belongs to the shift open on this device, so that shift's cash count allows for it.
+      const shift = (await openShiftHere(branch).catch(() => null))?.id
+      const id = savePettyExpense({ branch, date: today, ledger, amount: amt, note, receipt, voice, paidTo, by, from: 'POS', shift })
       await saveOutletExpenseVoice({ branch, date: today, ledger, amount: amt, note, by, audio: voice, seconds: rec.seconds, voucherId: id })
       if (printIt) printSavedVoucher(id, branchName(branch))
       setMsg({ ok: true, text: `Saved: ${inr(amt)} for ${ledger.trim()} at ${branchName(branch)}, paid from the counter cash. It is in the books now, and the voice message is in the Central Kitchen’s Misk.` })

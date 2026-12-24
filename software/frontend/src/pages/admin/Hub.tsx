@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react'
 import { HUBS, type HubId } from '../../components/Layout'
 import { useApp } from '../../context/AppContext'
 import { hotelOpens } from '../../data/hotel'
+import { seesTakings, takingsPage } from '../../data/access'
 
 export type HubStat = { value: string; caption: string; tone?: 'good' | 'warn' | 'bad' }
 const TONE = { good: 'text-emerald-700', warn: 'text-amber-700', bad: 'text-rose-600' }
@@ -14,7 +15,7 @@ export default function Hub({ id, stats, action, children }: {
 }) {
   const { can, outlet } = useApp()
   const hub = HUBS[id]
-  const items = hub.items.filter((i) => can(i.module) && hotelOpens(i.to) && !(i.central && outlet))
+  const items = hub.items.filter((i) => can(i.module) && hotelOpens(i.to) && !(i.central && outlet) && (!takingsPage(i.to) || seesTakings(can)))
 
   return (
     <div className="mx-auto max-w-7xl">

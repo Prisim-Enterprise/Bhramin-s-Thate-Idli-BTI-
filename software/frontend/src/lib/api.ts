@@ -1,7 +1,7 @@
 import { supabase } from './supabase'
 import type { OutletAccess } from '../data/access'
 import type { HotelInfo } from '../data/hotel'
-import type { PosBill, PosConfig } from '../data/posRules'
+import type { PosBill, PosConfig, PosShift } from '../data/posRules'
 
 // Talks to the BTI API on Cloudflare (D1 database + R2 files).
 // Off when VITE_API_URL is not set: the app then keeps data in this browser only.
@@ -164,6 +164,17 @@ export type PosCancel = { no: string; branch: string; reason: string; at: string
 export type PosSyncReply = { results: { no: string; what: 'bill' | 'cancel'; error?: string }[]; now: string }
 export async function sendPosBills(device: string, bills: PosBill[], cancels: PosCancel[]): Promise<PosSyncReply> {
   return (await call('/api/pos/sync', sendJson('POST', { device, bills, cancels }))).json() as Promise<PosSyncReply>
+}
+/** Cashier shifts: sent like bills, once when started and again when closed. */
+export type PosShiftReply = { results: { id: string; error?: string }[]; now: string }
+export async function sendPosShifts(device: string, shifts: PosShift[]): Promise<PosShiftReply> {
+  return (await call('/api/pos/shifts', sendJson('POST', { device, shifts }))).json() as Promise<PosShiftReply>
+}
+/** A shift's POS takings (paise; cancelled bills left out). Only managers and the books get them. */
+export type ShiftSums = { bills: number; cancelled: number; total: number; cash: number; upi: number; card: number }
+export type PosShiftRow = PosShift & { sums?: ShiftSums }
+export async function getPosShifts(from: string, to: string): Promise<PosShiftRow[]> {
+  return (await call('/api/pos/shifts?' + new URLSearchParams({ from, to }).toString())).json() as Promise<PosShiftRow[]>
 }
 /** Money in paise. */
 export type PosDay = {

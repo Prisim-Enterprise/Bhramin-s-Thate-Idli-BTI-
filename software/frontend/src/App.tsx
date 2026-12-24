@@ -7,6 +7,7 @@ import { DashboardsOffScreen, HotelBlockedScreen } from './components/Dashboards
 import { hotelHas, hotelOpens } from './data/hotel'
 import { useSystem } from './data/systemStore'
 import { useApp } from './context/AppContext'
+import { seesTakings, takingsPage } from './data/access'
 import { useAuth } from './context/AuthContext'
 import { ACCOUNTING_HOME, MODULES, accountingOnly, type ModuleId } from './data/mock'
 import { controlUrl } from './config'
@@ -165,7 +166,7 @@ function BackLink({ hub }: { hub: HubId }) {
 
 function Portal({ routes }: { routes: R[] }) {
   const auth = useAuth()
-  const { role, outlet } = useApp()
+  const { role, outlet, can } = useApp()
   const system = useSystem(!!auth.session)
   // With Supabase on, only signed-in users can open a portal.
   if (auth.enabled && auth.loading) return null
@@ -182,6 +183,8 @@ function Portal({ routes }: { routes: R[] }) {
             // An accounting-only login is sent back to Accounting from any other page.
             accountingOnly(role) && !(r.path === 'accounting' || r.path.startsWith('accounting/') || HUBS.accounting.items.some((i) => i.to === '/admin/' + r.path)) ? <Navigate to={ACCOUNTING_HOME} replace /> :
             r.central && outlet ? <NoAccess module="this page (Central Kitchen only)" /> :
+            // Cashiers count their cash blind, so pages with sales totals are for managers and the books.
+            takingsPage('/admin/' + r.path) && !seesTakings(can) ? <NoAccess module="sales totals (managers and accounts only)" /> :
             !hotelOpens('/admin/' + r.path) ? <NotInPlan /> :
             <Guard module={r.module} anyOf={r.anyOf}>
               {hubFor(r.path) && <BackLink hub={hubFor(r.path)!} />}

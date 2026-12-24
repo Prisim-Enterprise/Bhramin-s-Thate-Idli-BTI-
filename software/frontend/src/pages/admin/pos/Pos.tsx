@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Minus, Plus, Printer, ReceiptIndianRupee, RefreshCw, Search, Trash2, Wifi, WifiOff } from 'lucide-react'
+import { Clock, LockKeyhole, Minus, Plus, Printer, ReceiptIndianRupee, RefreshCw, Search, Trash2, Wifi, WifiOff } from 'lucide-react'
 import { Badge, Button, Card, EmptyState, Field, Stat, Table, Tabs, inputCls } from '../../../components/ui'
 import { useApp } from '../../../context/AppContext'
 import { useAuth } from '../../../context/AuthContext'
 import { BRANCHES, branchName } from '../../../data/mock'
 import { CHANNELS, CHANNEL_NAME, PAY_MODES, exclAmounts, indiaDate, menuFor, missingSetup, percentOf, toPaise, totalsFor, type Channel, type OrderType, type PayMode, type PosConfig } from '../../../data/posRules'
-import { billsOn, cancelBill, createBill, getRegister, refreshConfig, salesTotals, setUpDevice, syncPos, usePos, type LocalBill } from '../../../data/posStore'
-import { API_ON, type PosDay } from '../../../lib/api'
+import { billsOn, cancelBill, closeShift, createBill, firstShiftToday, getRegister, openShiftHere, refreshConfig, salesTotals, setUpDevice, shiftsBetween, startShift, syncPos, usePos, type LocalBill, type LocalShift } from '../../../data/posStore'
+import { API_ON, type PosDay, type PosShiftRow } from '../../../lib/api'
+import { seesTakings } from '../../../data/access'
+import { useReportData } from '../../../data/analytics'
+import { shiftChecks } from '../../../data/posShifts'
 import { printBill, rupees } from '../../../lib/posPrint'
 import { OpsHeader, selCls } from '../ops/shared'
 import PosExpenses from './PosExpenses'
@@ -16,6 +19,9 @@ const PAY_LABEL: Record<PayMode, string> = { cash: 'Cash', upi: 'UPI', card: 'Ca
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const Alert = ({ children }: { children: React.ReactNode }) => <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{children}</p>
 const PICKED = 'prisim.pos.outlet' // the Central Kitchen's last choice on this device
+const time = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })
+/** Who is billing: the signed-in login (bills, shifts and counts are theirs). */
+const useMe = () => useAuth().email ?? 'demo'
 
 // POS: billing at the counter. Works with or without internet once the device is set up.
 export default function Pos() {
@@ -23,30 +29,34 @@ export default function Pos() {
   const outlets = BRANCHES.filter((b) => b.id !== 'CK')
   const [picked, setPicked] = useState(() => { try { return localStorage.getItem(PICKED) ?? '' } catch { return '' } })
   const branch = outlet ?? (outlets.some((b) => b.id === picked) ? picked : outlets[0].id)
-  const [tab, setTab] = useState<'new' | 'bills' | 'expenses' | 'sales'>(can('sales', 'create') ? 'new' : 'sales')
+  // Cashiers count their cash blind: they see their own bills, never sales totals or other cashiers' shifts.
+  const takings = seesTakings(can)
+  const [tab, setTab] = useState<'new' | 'bills' | 'expenses' | 'sales' | 'shifts'>(can('sales', 'create') ? 'new' : takings ? 'sales' : 'bills')
   const pick = (b: string) => { setPicked(b); try { localStorage.setItem(PICKED, b) } catch { /* asked again next time */ } }
 
   return (
     <div className="mx-auto max-w-7xl">
       <OpsHeader title="POS Billing" after={<Connection />}>
-        {outlet ? <span className="text-sm font-medium text-slate-600">{branchName(outlet)}</span> : tab !== 'sales' && (
+        {outlet ? <span className="text-sm font-medium text-slate-600">{branchName(outlet)}</span> : tab !== 'sales' && tab !== 'shifts' && (
           <select aria-label="Outlet" className={selCls} value={branch} onChange={(e) => pick(e.target.value)}>
             {outlets.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         )}
       </OpsHeader>
       <Notices />
+      {can('sales', 'create') && tab !== 'sales' && tab !== 'shifts' && <ShiftBar key={branch} branch={branch} />}
       <Tabs value={tab} onChange={setTab} tabs={[
         ...(can('sales', 'create') ? [{ id: 'new' as const, label: 'New bill' }] : []),
-        { id: 'bills', label: 'Bills on this device' },
+        { id: 'bills', label: takings ? 'Bills on this device' : 'Your bills' },
         ...(can('expenses', 'create') || can('sales', 'create') ? [{ id: 'expenses' as const, label: 'Expenses' }] : []),
-        { id: 'sales', label: 'Sales' },
+        ...(takings ? [{ id: 'sales' as const, label: 'Sales' }, { id: 'shifts' as const, label: 'Shifts' }] : []),
       ]} />
       {/* Kept open behind the other tabs, so a half-made bill isn't lost. */}
       {can('sales', 'create') && <div className={tab === 'new' ? '' : 'hidden'}><NewBill key={branch} branch={branch} /></div>}
       {tab === 'bills' && <Bills key={branch} branch={branch} />}
       {tab === 'expenses' && <PosExpenses key={branch} branch={branch} />}
-      {tab === 'sales' && <Sales />}
+      {tab === 'sales' && takings && <Sales />}
+      {tab === 'shifts' && takings && <Shifts />}
     </div>
   )
 }
@@ -107,6 +117,8 @@ function Notices() {
 
 function NewBill({ branch }: { branch: string }) {
   const { can } = useApp()
+  const me = useMe()
+  const shift = useShift(branch)
   const { config, loaded } = usePos()
   const [register, setRegister] = useState<number | null | undefined>(undefined) // undefined = still checking
   const [busy, setBusy] = useState(false)
@@ -149,7 +161,111 @@ function NewBill({ branch }: { branch: string }) {
       </Card>
     )
   }
+  // Each cashier bills in their own shift, so their bills and cash are counted apart from the next cashier's.
+  if (shift === undefined) return null
+  if (!shift.open) return <StartShift branch={branch} first={shift.first} />
+  if (shift.open.by !== me) {
+    return (
+      <Card>
+        <EmptyState icon={LockKeyhole} title={`${shift.open.by}’s shift is still open`}
+          text={`They close their shift by counting the cash in the drawer. Then you can start yours. ${can('sales', 'edit') ? 'As a manager, you can close it for them with “Close shift” above.' : 'Ask them, or a manager, to close it.'}`} />
+      </Card>
+    )
+  }
   return <Counter branch={branch} config={config} />
+}
+
+/* ---------- Shifts: start, close (cash counted blind) ---------- */
+
+/** The shift open on this device at the outlet (anyone's), and whether the next one is the day's first. undefined while loading. */
+function useShift(branch: string) {
+  const { version } = usePos()
+  const [s, setS] = useState<{ open: LocalShift | null; first: boolean } | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    Promise.all([openShiftHere(branch), firstShiftToday(branch)]).then(([open, first]) => { if (live) setS({ open, first }) }, () => { if (live) setS({ open: null, first: true }) })
+    return () => { live = false }
+  }, [branch, version])
+  return s
+}
+
+function StartShift({ branch, first }: { branch: string; first: boolean }) {
+  const me = useMe()
+  const [cash, setCash] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const start = async () => {
+    setError(null)
+    const opening = first ? toPaise(cash) : null
+    if (first && (!cash.trim() || opening === null)) return setError('Count the cash in the drawer and enter it in rupees, such as 2000 (0 if it is empty).')
+    setBusy(true)
+    try { await startShift(branch, me, opening) } catch (e) { setError(messageOf(e)) } finally { setBusy(false) }
+  }
+  return (
+    <Card>
+      <EmptyState icon={Clock} title="Start your shift"
+        text={first ? `The first shift today on this device at ${branchName(branch)}. Count the cash in the drawer before you start.` : 'Your bills and cash are counted from now until you close your shift.'}>
+        <form className="flex flex-wrap items-end justify-center gap-2" onSubmit={(e) => { e.preventDefault(); void start() }}>
+          {first && <Field label="Cash in the drawer now ₹"><input aria-label="Opening cash" inputMode="decimal" className={inputCls + ' w-40'} value={cash} onChange={(e) => setCash(e.target.value)} /></Field>}
+          <Button type="submit" disabled={busy}>{busy ? 'Starting…' : 'Start shift'}</Button>
+        </form>
+        {error && <Alert>{error}</Alert>}
+      </EmptyState>
+    </Card>
+  )
+}
+
+/** Above the tabs: whose shift is open on this device, and the button to close it. */
+function ShiftBar({ branch }: { branch: string }) {
+  const { can } = useApp()
+  const me = useMe()
+  const shift = useShift(branch)
+  const [closing, setClosing] = useState(false)
+  const [done, setDone] = useState<string | null>(null)
+  if (!shift?.open) return done ? <p role="status" className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{done}</p> : null
+  const open = shift.open
+  const mine = open.by === me
+  return (
+    <div className="mb-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5" data-testid="shift-bar">
+      <div className="flex flex-wrap items-center gap-3">
+        <Clock size={16} className="text-brand-700" />
+        <span className="text-sm text-slate-800"><b>{mine ? 'Your shift' : `${open.by}’s shift`}</b> started at {time(open.openedAt)}</span>
+        {(mine || can('sales', 'edit')) && !closing && <Button size="sm" variant="secondary" onClick={() => setClosing(true)}>Close shift</Button>}
+      </div>
+      {closing && <CloseShift shift={open} onDone={(closed) => { setClosing(false); if (closed) setDone(`Shift closed at ${time(new Date().toISOString())}. The next cashier can start theirs.`) }} />}
+    </div>
+  )
+}
+
+/** The cashier counts the drawer and types the total. They aren't shown what it should hold. */
+function CloseShift({ shift, onDone }: { shift: LocalShift; onDone: (closed: boolean) => void }) {
+  const me = useMe()
+  const [cash, setCash] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const close = async () => {
+    setError(null)
+    const counted = toPaise(cash)
+    if (!cash.trim() || counted === null) return setError('Enter the cash counted in rupees, such as 12500.')
+    setBusy(true)
+    try { await closeShift(shift.id, counted, me, note); onDone(true) } catch (e) { setError(messageOf(e)) } finally { setBusy(false) }
+  }
+  return (
+    <form className="mt-3 space-y-2 border-t border-brand-200 pt-3" onSubmit={(e) => { e.preventDefault(); void close() }}>
+      <p className="text-sm text-slate-700">
+        Count all the cash in the drawer, notes and coins, including what it started with, and enter the total.
+        {shift.by !== me && ` You are closing ${shift.by}’s shift for them.`} The count can’t be changed once the shift is closed.
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Cash in the drawer ₹"><input aria-label="Cash in the drawer" inputMode="decimal" autoFocus className={inputCls + ' w-40'} value={cash} onChange={(e) => setCash(e.target.value)} /></Field>
+        <div className="min-w-48 flex-1"><Field label="Note (optional)"><input aria-label="Shift note" maxLength={200} className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. ₹500 note kept aside for change" /></Field></div>
+        <Button type="submit" disabled={busy}>{busy ? 'Closing…' : 'Close shift'}</Button>
+        <Button type="button" variant="ghost" onClick={() => onDone(false)}>Cancel</Button>
+      </div>
+      {error && <Alert>{error}</Alert>}
+    </form>
+  )
 }
 
 function Counter({ branch, config }: { branch: string; config: PosConfig }) {
@@ -364,6 +480,8 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
 function Bills({ branch }: { branch: string }) {
   const { can } = useApp()
   const auth = useAuth()
+  const me = useMe()
+  const takings = seesTakings(can)
   const { version, config } = usePos()
   const today = indiaDate(new Date())
   const [date, setDate] = useState(today)
@@ -374,10 +492,11 @@ function Bills({ branch }: { branch: string }) {
 
   useEffect(() => {
     let live = true
-    if (date) billsOn(branch, date).then((l) => { if (live) setList(l) }, (e) => { if (live) setError(messageOf(e)) })
+    // A cashier sees only the bills they made, not the cashier's before them on the same device.
+    if (date) billsOn(branch, date).then((l) => { if (live) setList(takings ? l : l.filter((b) => b.bill.by === me)) }, (e) => { if (live) setError(messageOf(e)) })
     else setList([])
     return () => { live = false }
-  }, [branch, date, version])
+  }, [branch, date, version, takings, me])
 
   const confirmCancel = async (no: string) => {
     setError(null)
@@ -385,7 +504,7 @@ function Bills({ branch }: { branch: string }) {
   }
 
   return (
-    <Card pad={false} title="Bills made on this device" actions={<input type="date" aria-label="Date" className={selCls} value={date} max={today} onChange={(e) => setDate(e.target.value)} />}>
+    <Card pad={false} title={takings ? 'Bills made on this device' : 'Your bills on this device'} actions={<input type="date" aria-label="Date" className={selCls} value={date} max={today} onChange={(e) => setDate(e.target.value)} />}>
       {error && <div className="p-3"><Alert>{error}</Alert></div>}
       {list.length ? (
         <Table head={['Bill', 'Token', 'Time', 'Items', 'Paid by', 'Total', 'Status', '']}>
@@ -424,7 +543,7 @@ function Bills({ branch }: { branch: string }) {
             </tr>
           ))}
         </Table>
-      ) : <EmptyState icon={ReceiptIndianRupee} title="No bills on this day" text="Only bills made on this device are listed here. Sales shows the totals from every device." />}
+      ) : <EmptyState icon={ReceiptIndianRupee} title="No bills on this day" text={takings ? 'Only bills made on this device are listed here. Sales shows the totals from every device.' : 'Only the bills you made on this device are listed here.'} />}
     </Card>
   )
 }
@@ -497,6 +616,94 @@ function Sales() {
           <p className="text-xs text-slate-500">
             {API_ON ? 'These are the bills that have reached the server. Bills waiting on a device are added once they’re sent. ' : ''}
             Item Amount (excl) is after discounts. POS days post to the books automatically (Accounting → Sales Entry).
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
+/* ---------- Shifts (managers and the books) ---------- */
+
+const STATUS: Record<string, { label: string; tone: 'green' | 'red' | 'amber' | 'slate' }> = {
+  agrees: { label: 'Agrees', tone: 'green' }, short: { label: 'Short', tone: 'red' }, excess: { label: 'Excess', tone: 'amber' },
+  open: { label: 'Still open', tone: 'amber' }, unknown: { label: 'Can’t check', tone: 'slate' },
+}
+
+function Shifts() {
+  const { outlet } = useApp()
+  const { version } = usePos()
+  const R = useReportData()
+  const today = indiaDate(new Date())
+  const [from, setFrom] = useState(today)
+  const [to, setTo] = useState(today)
+  const [rows, setRows] = useState<PosShiftRow[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let live = true
+    setError(null)
+    shiftsBetween(from, to).then((r) => { if (live) setRows(outlet ? r.filter((x) => x.branch === outlet) : r) }, (e) => {
+      if (!live) return
+      setRows(null)
+      setError('Shifts need internet. ' + messageOf(e))
+    })
+    return () => { live = false }
+  }, [from, to, outlet, version])
+
+  // Counter expenses paid out of the drawer during each shift (paise).
+  const paidOut = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const v of R.d.manual) if (v.shift && !v.cancelled) m.set(v.shift, (m.get(v.shift) ?? 0) + Math.round(v.amount * 100))
+    return m
+  }, [R.d.manual])
+  const checks = rows ? shiftChecks(rows, (id) => paidOut.get(id) ?? 0) : []
+  const closed = checks.filter((c) => c.status !== 'open')
+  const total = (f: (c: (typeof checks)[number]) => number | null) => closed.reduce((t, c) => t + (f(c) ?? 0), 0)
+  const money = (p: number | null) => (p === null ? '—' : (p < 0 ? '−₹' : '₹') + rupees(Math.abs(p)))
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="From"><input type="date" className={inputCls} value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></Field>
+        <Field label="To"><input type="date" className={inputCls} value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
+      </div>
+      {error && <Alert>{error}</Alert>}
+      {rows && (
+        <>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <Stat label="Shifts" value={String(checks.length)} hint={`${checks.length - closed.length} still open`} />
+            <Stat label="Cash taken (POS)" value={money(total((c) => c.cashIn))} hint="closed shifts, cash bills" />
+            <Stat label="Cash collected (counted)" value={money(total((c) => c.collected))} hint="counted less opening, plus paid out" />
+            <Stat label="Short / excess" value={money(total((c) => c.diff))} tone={closed.some((c) => c.status === 'short') ? 'red' : 'green'} hint={`${closed.filter((c) => c.status === 'short').length} short · ${closed.filter((c) => c.status === 'excess').length} excess`} />
+          </div>
+          <Card pad={false} title="Each cashier’s shift">
+            {checks.length ? (
+              <Table head={['Date', 'Outlet', 'Device', 'Cashier', 'Started', 'Closed', 'Bills', 'Billed', 'Cash (POS)', 'UPI', 'Card', 'Paid out', 'Opening', 'Expected', 'Counted', 'Difference', '']}>
+                {checks.map((c) => {
+                  const x = c.shift, st = STATUS[c.status]
+                  return (
+                    <tr key={x.id} className="tabular-nums">
+                      <td>{x.date}</td><td className="font-medium">{branchName(x.branch)}</td><td>{x.register}</td>
+                      <td>{x.by}{x.closedBy && x.closedBy !== x.by && <span className="block text-xs text-slate-500">closed by {x.closedBy}</span>}</td>
+                      <td>{time(x.openedAt)}</td><td>{x.closedAt ? time(x.closedAt) : '—'}</td>
+                      <td>{x.sums?.bills ?? 0}{x.sums?.cancelled ? <span className="block text-xs text-slate-500">{x.sums.cancelled} cancelled</span> : null}</td>
+                      <td>{money(x.sums?.total ?? 0)}</td><td>{money(c.cashIn)}</td><td>{money(x.sums?.upi ?? 0)}</td><td>{money(x.sums?.card ?? 0)}</td>
+                      <td>{money(c.paidOut)}</td>
+                      <td title={x.opening === null ? 'Carried on from the count at the previous close' : 'Counted at the start'}>{money(c.opening)}{x.opening === null && c.opening !== null && <span className="block text-xs text-slate-500">carried on</span>}</td>
+                      <td>{money(c.expected)}</td><td className="font-medium">{money(x.counted)}</td>
+                      <td className={c.diff && c.status !== 'agrees' ? (c.diff < 0 ? 'font-semibold text-rose-700' : 'font-semibold text-amber-700') : ''}>{c.diff === null ? '—' : (c.diff > 0 ? '+' : '') + money(c.diff)}</td>
+                      <td><Badge tone={st.tone}>{st.label}</Badge>{x.note && <span className="block max-w-56 whitespace-normal text-xs text-slate-500">{x.note}</span>}</td>
+                    </tr>
+                  )
+                })}
+              </Table>
+            ) : <EmptyState icon={Clock} title="No shifts in these dates" text="Cashiers start a shift at the POS before billing and close it by counting the cash in the drawer." />}
+          </Card>
+          <p className="text-xs text-slate-500">
+            The cash stays in the drawer between shifts, so a shift starts from the count at the previous close; only the day’s first shift counts its opening cash.
+            Expected = opening + cash bills − counter expenses paid during the shift (POS → Expenses). Cashiers never see the expected amount.
+            {API_ON ? ' Bills still waiting on a device are added once they’re sent.' : ''}
           </p>
         </>
       )}

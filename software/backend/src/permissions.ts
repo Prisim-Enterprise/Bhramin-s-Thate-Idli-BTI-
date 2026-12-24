@@ -87,6 +87,10 @@ export function cleanOutletAccess(input: unknown): OutletAccess | null {
 
 export type Rights = Record<ModuleId, Action[]>
 
+/** Who sees the day's takings: managers (can cancel bills) and anyone with the books. Cashiers count their cash blind
+ *  at the end of a shift, so they never get sales totals. Keep in step with seesTakings in frontend/src/data/access.ts. */
+export const seesTakings = (rights: Rights) => rights.sales.includes('edit') || rights.accounts.includes('view')
+
 /** What a login may really do: its role, narrowed by its outlet. An outlet's setting can only take away, never add. */
 export function rightsFor(matrix: Matrix, access: OutletAccess, role: Role, branch: string): Rights {
   const outlet = outletOf(branch)

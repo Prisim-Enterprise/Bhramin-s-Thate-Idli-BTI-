@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import worker, { type Env } from '../../backend/src/index'
-import { billNo, blankConfig, blankOutlet, cleanBill, cleanConfig, exclAmounts, percentOf, fyOf, indiaDate, menuFor, missingSetup, toPaise, totalsFor, wholeRupees, type PosBill, type PosConfig } from '../src/data/posRules'
+import { billNo, blankConfig, blankOutlet, cleanBill, cleanConfig, cleanShift, exclAmounts, percentOf, fyOf, indiaDate, menuFor, missingSetup, toPaise, totalsFor, wholeRupees, type PosBill, type PosConfig, type PosShift } from '../src/data/posRules'
+import { shiftChecks } from '../src/data/posShifts'
 import { receiptHtml } from '../src/lib/posPrint'
 import { moneyCheck } from '../src/data/posMoney'
 import { PLATFORM } from './stubs/platform'
@@ -407,7 +408,7 @@ test('Server totals: app orders, discounts, item sales and GSTR-1 figures', asyn
   const g = (await call('admin@CK', 'GET', `gstr1?from=${day}&to=${day}`)).body
   assert.deepEqual(g.rates.map((x: any) => [x.rate, x.channel, x.bills]), [[500, 'counter', 1], [500, 'zomato', 1]])
   assert.deepEqual(g.series.map((x: any) => [x.series, x.first, x.last, x.issued, x.cancelled]), [['B101-2627', 'B101-2627-000501', 'B101-2627-000502', 2, 0]])
-  assert.equal((await call('cashier@B2', 'GET', `gstr1?from=${day}&to=${day}`)).body.series.length, 0, 'an outlet sees only its own bills')
+  assert.equal((await call('manager@B2', 'GET', `gstr1?from=${day}&to=${day}`)).body.series.length, 0, 'an outlet sees only its own bills')
 })
 
 test('The kitchen login reads the menu and item sales (POS Food Cost), and nothing else of the POS', async () => {
@@ -415,4 +416,78 @@ test('The kitchen login reads the menu and item sales (POS Food Cost), and nothi
   assert.equal((await call('kitchen@CK', 'GET', 'items?from=2026-12-01&to=2026-12-01')).status, 200)
   assert.equal((await call('kitchen@CK', 'GET', 'summary?from=2026-12-01&to=2026-12-01')).status, 403)
   assert.equal((await call('kitchen@CK', 'GET', 'gstr1?from=2026-12-01&to=2026-12-01')).status, 403)
+})
+
+/* ---------- Cashier shifts: two cashiers a day, each counting the drawer blind ---------- */
+
+const SHIFT_A = '10000000-0000-4000-8000-00000000000a', SHIFT_B = '10000000-0000-4000-8000-00000000000b'
+function shiftOf(p: Partial<PosShift> = {}): PosShift {
+  const openedAt = p.openedAt ?? '2026-12-10T03:30:00.000Z' // 9:00 in India
+  return { id: SHIFT_A, branch: 'B1', register: 1, date: indiaDate(openedAt), openedAt, by: 'cashier@B1', opening: 200000, closedAt: null, closedBy: null, counted: null, note: '', ...p }
+}
+const sendShifts = (who: string, shifts: unknown[], device = DEVICE1) => call(who, 'POST', 'shifts', { device, shifts })
+const shut = (x: PosShift, closedAt: string, counted: number): PosShift => ({ ...x, closedAt, closedBy: x.by, counted })
+
+test('Shifts are checked like bills, and a bill keeps the shift it was made in', () => {
+  assert.equal(typeof cleanShift(shiftOf()), 'object')
+  assert.match(cleanShift({ ...shiftOf(), id: 'not-an-id' }) as string, /could not be read/)
+  assert.match(cleanShift({ ...shiftOf(), date: '2026-12-11' }) as string, /date does not match/)
+  assert.match(cleanShift({ ...shiftOf(), closedAt: '2026-12-10T08:00:00.000Z', closedBy: 'cashier@B1' }) as string, /cash counted/)
+  assert.match(cleanShift(shut(shiftOf(), '2026-12-10T01:00:00.000Z', 5)) as string, /close time/, 'it can’t close before it started')
+  assert.match(cleanShift({ ...shiftOf(), counted: 5 }) as string, /could not be read/, 'an open shift has no count')
+  assert.equal((cleanBill({ ...makeBill(900), shift: SHIFT_A }) as PosBill).shift, SHIFT_A)
+  assert.equal('shift' in (cleanBill(makeBill(901)) as PosBill), false, 'bills from before shifts stay exactly as they were')
+  assert.match(cleanBill({ ...makeBill(902), shift: 'nope' }) as string, /shift/)
+})
+
+test('Two cashiers on one device: the manager sees each shift’s takings against the count; a cashier sees no totals', async () => {
+  // 9:00 the first cashier starts with ₹2,000 in the drawer; bills ₹200 cash and ₹100 UPI; at 13:00 counts ₹2,200.
+  const a = shiftOf({ id: SHIFT_A, by: 'cashier@B1', opening: 200000 })
+  assert.equal((await sendShifts('cashier@B1', [a])).body.results[0].error, undefined)
+  const bill = (seq: number, at: string, shift: string, upi = false) => {
+    const b = makeBill(seq, { at })
+    return { ...b, shift, pay: upi ? { cash: 0, upi: b.totals.total, card: 0 } : b.pay }
+  }
+  let r = await send('cashier@B1', [bill(910, '2026-12-10T04:00:00.000Z', SHIFT_A), bill(911, '2026-12-10T05:00:00.000Z', SHIFT_A), bill(912, '2026-12-10T06:00:00.000Z', SHIFT_A, true)])
+  assert.ok(r.body.results.every((x: any) => !x.error), JSON.stringify(r.body))
+  assert.equal((await sendShifts('cashier@B1', [shut(a, '2026-12-10T07:30:00.000Z', 220000)])).body.results[0].error, undefined)
+  // 13:01 the second cashier carries on (the cash stays in the drawer); bills ₹200 cash; at 17:00 counts ₹2,390: ₹10 short.
+  const b = shiftOf({ id: SHIFT_B, by: 'second@B1', openedAt: '2026-12-10T07:31:00.000Z', opening: null })
+  r = await send('cashier@B1', [bill(913, '2026-12-10T09:00:00.000Z', SHIFT_B), bill(914, '2026-12-10T10:00:00.000Z', SHIFT_B)])
+  assert.ok(r.body.results.every((x: any) => !x.error), JSON.stringify(r.body))
+  assert.equal((await sendShifts('cashier@B1', [b, shut(b, '2026-12-10T11:30:00.000Z', 239000)])).body.results.filter((x: any) => x.error).length, 0)
+
+  // Sent again: saved once. A different count for a closed shift is refused, and the first count stays.
+  assert.equal((await sendShifts('cashier@B1', [shut(a, '2026-12-10T07:30:00.000Z', 220000)])).body.results[0].error, undefined)
+  assert.match((await sendShifts('cashier@B1', [shut(a, '2026-12-10T07:30:00.000Z', 250000)])).body.results[0].error, /already closed/)
+  assert.match((await sendShifts('cashier@B1', [shiftOf({ id: SHIFT_A, opening: 1 })])).body.results[0].error, /different shift/)
+  assert.match((await sendShifts('cashier@B1', [shiftOf({ id: '10000000-0000-4000-8000-00000000000c' })], DEVICE2)).body.results[0].error, /different device/)
+  assert.match((await sendShifts('cashier@B2', [shiftOf({ id: '10000000-0000-4000-8000-00000000000d' })], DEVICE2)).body.results[0].error, /can’t send shifts for this outlet/)
+
+  // The manager: each shift with its POS takings, checked against the count.
+  const rows = (await call('manager@B1', 'GET', 'shifts?from=2026-12-10&to=2026-12-10')).body
+  assert.deepEqual(rows.map((x: any) => [x.by, x.sums.bills, x.sums.cash, x.sums.upi]), [['cashier@B1', 3, 20000, 10000], ['second@B1', 2, 20000, 0]])
+  const checks = shiftChecks(rows, () => 0)
+  assert.deepEqual(checks.map((c) => [c.opening, c.expected, c.collected, c.diff, c.status]), [
+    [200000, 220000, 20000, 0, 'agrees'],
+    [220000, 240000, 19000, -1000, 'short'], // carried on from the first cashier's count
+  ])
+  // A cashier: only their own shifts, without the drawer figures; and no day totals or item sales at all.
+  const mine = (await call('cashier@B1', 'GET', 'shifts?from=2026-12-10&to=2026-12-10')).body
+  assert.deepEqual(mine.map((x: any) => [x.by, x.opening, x.counted, 'sums' in x]), [['cashier@B1', null, null, false]])
+  assert.equal((await call('cashier@B1', 'GET', 'summary?from=2026-12-10&to=2026-12-10')).status, 403)
+  assert.equal((await call('cashier@B1', 'GET', 'items?from=2026-12-10&to=2026-12-10')).status, 403)
+  assert.equal((await call('manager@B1', 'GET', 'summary?from=2026-12-10&to=2026-12-10')).status, 200)
+  assert.equal((await call('cashier@B2', 'GET', 'shifts?from=2026-12-10&to=2026-12-10')).body.length, 0, 'an outlet sees only its own')
+})
+
+test('Shift cash: counter expenses paid out lower what the drawer should hold; an open or unsendable count can’t be checked', () => {
+  const sums = (cash: number) => ({ bills: 1, cancelled: 0, total: cash, cash, upi: 0, card: 0 })
+  const a = { ...shut(shiftOf({ id: SHIFT_A }), '2026-12-10T07:30:00.000Z', 215000), sums: sums(20000) }
+  const b = { ...shiftOf({ id: SHIFT_B, openedAt: '2026-12-10T07:31:00.000Z', opening: null }), sums: sums(5000) }
+  const [ca, cb] = shiftChecks([b, a], (id) => (id === SHIFT_A ? 5000 : 0)) // ₹50 paid to the water tanker in the first shift
+  assert.deepEqual([ca.expected, ca.collected, ca.diff, ca.status], [215000, 20000, 0, 'agrees'])
+  assert.deepEqual([cb.opening, cb.expected, cb.status], [215000, 220000, 'open'])
+  const [, lost] = shiftChecks([{ ...shiftOf({ id: SHIFT_A }) }, { ...shut(shiftOf({ id: SHIFT_B, openedAt: '2026-12-10T07:31:00.000Z', opening: null }), '2026-12-10T11:00:00.000Z', 1) }], () => 0)
+  assert.deepEqual([lost.opening, lost.status], [null, 'unknown'], 'the shift before it is still open, so there is nothing to carry on from')
 })

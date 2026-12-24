@@ -14,7 +14,8 @@ import { usePosBooksSync } from '../data/posBooks'
 import { IS_DEMO } from '../config'
 import Logo from './Logo'
 import { hotelOpens } from '../data/hotel'
-import { ALL_BRANCHES, branchName, type ModuleId } from '../data/mock'
+import { ALL_BRANCHES, branchName, type Action, type ModuleId } from '../data/mock'
+import { seesTakings, takingsPage } from '../data/access'
 
 export type NavItem = {
   to: string; label: string; icon: LucideIcon; module: ModuleId
@@ -23,7 +24,7 @@ export type NavItem = {
   big?: boolean      // rendered as a large button
 }
 /** Can this role open the nav item (and does its hotel have that part of PRISIM)? */
-export const canSee = (i: NavItem, can: (m: ModuleId) => boolean) => hotelOpens(i.to) && (i.anyOf ?? [i.module]).some((m) => can(m))
+export const canSee = (i: NavItem, can: (m: ModuleId, a?: Action) => boolean) => hotelOpens(i.to) && (!takingsPage(i.to) || seesTakings(can)) && (i.anyOf ?? [i.module]).some((m) => can(m))
 export type NavGroup = { section: string; items: NavItem[] }
 
 

@@ -100,6 +100,7 @@ export type ManualVoucher = {
   tdsOff?: boolean // TDS was due but turned off on this voucher
   settlementId?: string // posted from an approved Swiggy / Zomato / Rapido / Mobikwik weekly statement
   pos?: { bills: number; cancelled: number; total: number; posOnly: boolean } // one outlet-day of POS sales (id pos-<outlet>-<date>); posOnly: that day's Imprest sale entry is not posted
+  shift?: string // paid out of the POS drawer during this cashier shift (counter expenses)
   odc?: OdcInfo // entered on ODC Entries (outdoor catering sold, or food made by an outside cook)
   updatedBy?: string
   updatedAt?: string

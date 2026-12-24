@@ -1,5 +1,5 @@
-import { outletOf, type Rights } from './permissions'
-import { MAX_REGISTERS, cleanBill, cleanConfig, indiaDate, isOutlet, type PosConfig } from './posRules'
+import { outletOf, seesTakings, type Rights } from './permissions'
+import { MAX_REGISTERS, cleanBill, cleanConfig, cleanShift, indiaDate, isOutlet, type PosConfig, type PosShift } from './posRules'
 
 // POS (billing counter) routes under /api/pos. Bills are made on the counter's device, with or without internet,
 // and sent here afterwards. Sending the same bill again is safe; a different bill with a used number is refused.
@@ -13,6 +13,9 @@ const ok = (body: unknown): Reply => ({ status: 200, body })
 const no = (status: number, error: string): Reply => ({ status, body: { error } })
 const MAX_BATCH = 16 // keeps one request under 50 database queries (the limit on Cloudflare's free plan)
 const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+type ShiftRow = { id: string; branch: string; register: number; date: string; opened_at: string; opened_by: string; opening: number | null; closed_at: string | null; closed_by: string | null; counted: number | null; note: string }
+type ShiftSums = { bills: number; cancelled: number; total: number; cash: number; upi: number; card: number }
 
 type Saved = { value: string; updated_at: string; updated_by: string }
 async function readConfig(env: Db): Promise<{ config: PosConfig | null; at: string | null; by: string | null }> {
@@ -29,6 +32,9 @@ export async function posRoute(req: Request, env: Db, user: Who, rights: Rights,
   // The kitchen (Indents) sees the menu and item sales for POS Food Cost, nothing else of the POS.
   const kitchenRead = (route === 'GET config' || route === 'GET items') && rights.indent.includes('view')
   if (!canView && !kitchenRead) return no(403, 'Your login can’t open the POS.')
+  // Cashiers count their cash blind at the end of a shift, so sales totals are for managers and the books only.
+  const takings = seesTakings(rights)
+  if ((route === 'GET summary' || route === 'GET items' || route === 'GET gstr1') && !takings && !kitchenRead) return no(403, 'Sales totals are for managers and accounts.')
 
   // Menu and settings, which each device also keeps for billing offline.
   if (route === 'GET config') return ok({ ...(await readConfig(env)), now: new Date().toISOString() })
@@ -125,6 +131,76 @@ export async function posRoute(req: Request, env: Db, user: Who, rights: Rights,
       results.push({ no: billId, what: 'cancel' })
     }
     return ok({ results, now: new Date().toISOString() })
+  }
+
+  // { device, shifts } -> each one's result. A shift is saved when it starts and again when it closes; once closed it
+  // never changes. Like bills, any login that bills at the outlet may send them from the device that owns the register.
+  if (route === 'POST shifts') {
+    const body = (await req.json()) as { device?: unknown; shifts?: unknown }
+    const shifts = Array.isArray(body.shifts) ? (body.shifts as unknown[]) : []
+    if (shifts.length > MAX_BATCH) return no(413, `Send up to ${MAX_BATCH} at a time.`)
+    const results: { id: string; error?: string }[] = []
+    for (const input of shifts) {
+      const sentId = String((input as { id?: unknown } | null)?.id ?? '')
+      const refuse = (error: string) => results.push({ id: sentId, error })
+      const s = cleanShift(input)
+      if (typeof s === 'string') { refuse(s); continue }
+      if (!canBill || !mine(s.branch)) { refuse('This login can’t send shifts for this outlet.'); continue }
+      const reg = await env.DB.prepare('SELECT device FROM pos_registers WHERE branch = ? AND num = ?').bind(s.branch, s.register).first<{ device: string }>()
+      if (!reg || reg.device !== body.device) { refuse('This shift belongs to a different device.'); continue }
+      const had = await env.DB.prepare('SELECT * FROM pos_shifts WHERE id = ?').bind(s.id).first<ShiftRow>()
+      if (!had) {
+        await env.DB.prepare(
+          `INSERT INTO pos_shifts (id, branch, register, date, opened_at, opened_by, opening, closed_at, closed_by, counted, note, received_at, sent_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+        ).bind(s.id, s.branch, s.register, s.date, s.openedAt, s.by, s.opening, s.closedAt, s.closedBy, s.counted, s.note, new Date().toISOString(), user.email).run()
+        await audit(s.closedAt ? 'pos-shift-close' : 'pos-shift-open', 'posShift', `${s.branch} device ${s.register} ${s.by}`)
+        results.push({ id: s.id })
+        continue
+      }
+      if (had.branch !== s.branch || had.register !== s.register || had.opened_at !== s.openedAt || had.opened_by !== s.by || had.opening !== s.opening) {
+        refuse('A different shift already has this ID.'); continue
+      }
+      if (had.closed_at) {
+        if (s.closedAt && (s.closedAt !== had.closed_at || s.counted !== had.counted || s.closedBy !== had.closed_by)) refuse('This shift was already closed with a different count.')
+        else results.push({ id: s.id })
+        continue
+      }
+      if (s.closedAt) {
+        await env.DB.prepare('UPDATE pos_shifts SET closed_at = ?, closed_by = ?, counted = ?, note = ? WHERE id = ? AND closed_at IS NULL')
+          .bind(s.closedAt, s.closedBy, s.counted, s.note, s.id).run()
+        await audit('pos-shift-close', 'posShift', `${s.branch} device ${s.register} ${s.by}`)
+      }
+      results.push({ id: s.id })
+    }
+    return ok({ results, now: new Date().toISOString() })
+  }
+
+  // Shifts that started in these dates. Managers and the books get each shift's POS takings too (its bills, cash,
+  // UPI and card), to set against the cash counted. A cashier gets only their own shifts, without any figures.
+  if (route === 'GET shifts') {
+    const q = new URL(req.url).searchParams
+    const from = q.get('from') ?? '', to = q.get('to') ?? ''
+    if (!DATE.test(from) || !DATE.test(to)) return no(400, 'Choose the dates.')
+    const where = `date >= ? AND date <= ?${only ? ' AND branch = ?' : ''}${takings ? '' : ' AND opened_by = ?'}`
+    const args = [from, to, ...(only ? [only] : []), ...(takings ? [] : [user.email])]
+    const { results } = await env.DB.prepare(`SELECT * FROM pos_shifts WHERE ${where} ORDER BY date, branch, register, opened_at`).bind(...args).all<ShiftRow>()
+    const shifts: (PosShift & { sums?: ShiftSums })[] = results.map((r) => ({
+      id: r.id, branch: r.branch, register: r.register, date: r.date, openedAt: r.opened_at, by: r.opened_by, opening: r.opening,
+      closedAt: r.closed_at, closedBy: r.closed_by, counted: r.counted, note: r.note,
+    }))
+    if (!takings) return ok(shifts.map((x) => ({ ...x, opening: null, counted: null })))
+    const live = (col: string) => `SUM(CASE WHEN cancelled_at IS NULL THEN ${col} ELSE 0 END)`
+    const sums = await env.DB.prepare(
+      `SELECT json_extract(data, '$.shift') AS shift, ${live('1')} AS bills, SUM(cancelled_at IS NOT NULL) AS cancelled, ${live('total')} AS total,
+       ${live('cash')} AS cash, ${live('upi')} AS upi, ${live('card')} AS card
+       FROM pos_bills WHERE json_extract(data, '$.shift') IN (SELECT id FROM pos_shifts WHERE ${where}) GROUP BY shift`,
+    ).bind(...args).all<ShiftSums & { shift: string }>()
+    const by = new Map(sums.results.map((x) => [x.shift, x]))
+    return ok(shifts.map((x) => {
+      const t = by.get(x.id)
+      return { ...x, sums: { bills: t?.bills ?? 0, cancelled: t?.cancelled ?? 0, total: t?.total ?? 0, cash: t?.cash ?? 0, upi: t?.upi ?? 0, card: t?.card ?? 0 } }
+    }))
   }
 
   // Totals per outlet, day and source. Cancelled bills are counted separately and never added in.

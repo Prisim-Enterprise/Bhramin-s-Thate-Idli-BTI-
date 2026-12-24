@@ -26,3 +26,13 @@ export function actionsFor(matrix: PermissionMatrix, access: OutletAccess, role:
   const limit = CENTRAL_MODULES.includes(module) ? 'none' : access[outlet]?.[module]
   return limit === 'none' ? [] : limit === 'view' ? acts.filter((a) => a === 'view') : acts
 }
+
+/* ---------- Takings (keep in step with seesTakings in backend/src/permissions.ts) ---------- */
+
+/** Who sees the day's takings: managers (can cancel bills) and anyone with the books. Cashiers count their cash
+ *  blind at the end of a shift, so they never see sales totals: not the day's, not another cashier's. */
+export const seesTakings = (can: (m: ModuleId, a?: Action) => boolean) => can('sales', 'edit') || can('accounts')
+
+/** Pages that show sales totals: closed to logins that don't see takings. */
+const TAKINGS_PAGES = ['/admin', '/admin/branches', '/admin/accounting/sales', '/admin/accounting/mobikwik', '/admin/reports', '/admin/management']
+export const takingsPage = (to: string) => TAKINGS_PAGES.includes(to.split('?')[0].replace(/\/$/, '') || '/admin')

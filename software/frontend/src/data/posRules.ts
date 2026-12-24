@@ -52,6 +52,7 @@ export type PosBill = {
   date: string // yyyy-mm-dd, India
   at: string // ISO time
   by: string // who billed
+  shift?: string // the cashier's shift it was billed in (bills from before shifts have none)
   type: OrderType
   channel: Channel // counter, or the app the order came through
   orderRef: string // the app's order number (app orders)
@@ -254,6 +255,8 @@ export function cleanBill(input: unknown): PosBill | string {
     lines.push({ id: str(l.id, 40), name: str(l.name, 80), price: l.price, qty: l.qty, ...(l.container ? { container: l.container as number } : {}) })
   }
   const rounded = input.rounded === true
+  const shift = input.shift === undefined || input.shift === '' ? '' : String(input.shift)
+  if (shift && !SHIFT_ID.test(shift)) return 'The bill’s shift is not valid.'
   // Bills from before app orders and discounts were added are counter bills without a discount.
   const channel: Channel = input.channel === undefined ? 'counter' : (CHANNELS as readonly unknown[]).includes(input.channel) ? (input.channel as Channel) : ('' as Channel)
   if (!channel) return 'The bill’s order source is not valid.'
@@ -284,11 +287,56 @@ export function cleanBill(input: unknown): PosBill | string {
   const cart = str(input.cart, 60), token = str(input.token, 12)
   if (!cart || !token) return 'The bill could not be read.'
   return {
-    no, cart, branch, register, token, date, at: when.toISOString(), by: str(input.by, 120),
+    no, cart, branch, register, token, date, at: when.toISOString(), by: str(input.by, 120), ...(shift ? { shift } : {}),
     type, channel, orderRef, discountNote, lines, gstMode, gstRate, rounded, totals, pay: { cash, upi, card }, given,
     seller: {
       business: str(s.business, 80), gstin: str(s.gstin, 15), address: str(s.address, 200), phone: str(s.phone, 20),
       fssai: str(s.fssai, 14), sac: str(s.sac, 8), footer: str(s.footer, 120),
     },
   }
+}
+
+/* ---------- Cashier shifts ---------- */
+
+// A shift is one cashier's stretch at one billing device: started, billed in, then closed by typing the cash counted
+// in the drawer. The count is blind: the cashier isn't shown what the drawer should hold. The cash stays in the drawer
+// between shifts, so a shift carries on from the last count; only the day's first shift on a device types its opening cash.
+export const SHIFT_ID = /^[0-9a-f-]{36}$/
+const MAX_CASH = 1_000_000_000 // paise: ₹1 crore in one drawer is surely a typing mistake
+
+export type PosShift = {
+  id: string // made on the device
+  branch: string; register: number
+  date: string // India date the shift started
+  openedAt: string; by: string // who started it: their bills are the shift's
+  opening: number | null // paise counted at the start; null = carried on from the last count on this device
+  closedAt: string | null; closedBy: string | null // the cashier, or a manager closing it for them
+  counted: number | null // paise in the drawer at the close, as counted
+  note: string
+}
+
+/** A shift as sent by a device, checked. Returns what's wrong as text if it can't be used. */
+export function cleanShift(input: unknown): PosShift | string {
+  if (!isObj(input) || typeof input.id !== 'string' || !SHIFT_ID.test(input.id)) return 'The shift could not be read.'
+  const { branch, register } = input
+  if (!isOutlet(branch) || !whole(register, 1, MAX_REGISTERS)) return 'The outlet or device is not valid.'
+  const opened = new Date(String(input.openedAt))
+  if (Number.isNaN(opened.getTime()) || opened.toISOString() !== input.openedAt) return 'The shift’s start time is not valid.'
+  const date = indiaDate(opened)
+  if (input.date !== date) return 'The shift’s date does not match its start time.'
+  const by = str(input.by, 120)
+  if (!by) return 'The shift has no cashier.'
+  const opening = input.opening ?? null
+  if (opening !== null && !whole(opening, 0, MAX_CASH)) return 'The opening cash is not valid.'
+  let closedAt: string | null = null, closedBy: string | null = null, counted: number | null = null
+  if (input.closedAt != null) {
+    const closed = new Date(String(input.closedAt))
+    if (Number.isNaN(closed.getTime()) || closed.toISOString() !== input.closedAt || closed < opened) return 'The shift’s close time is not valid.'
+    closedAt = input.closedAt as string
+    closedBy = str(input.closedBy, 120)
+    if (!closedBy) return 'The shift has no one closing it.'
+    if (!whole(input.counted, 0, MAX_CASH)) return 'Enter the cash counted in the drawer.'
+    counted = input.counted as number
+  } else if (input.counted != null || input.closedBy != null) return 'The shift could not be read.'
+  return { id: input.id, branch, register, date, openedAt: input.openedAt as string, by, opening, closedAt, closedBy, counted, note: str(input.note, 200) }
 }

@@ -1,6 +1,7 @@
 import { money, per100 } from '../../components/report'
 import { AddEntryButtons, EntriesList, useEntryTotals } from '../../components/DayEntries'
 import { useApp } from '../../context/AppContext'
+import { seesTakings } from '../../data/access'
 import { BILLS, RECIPES, VENDOR_SPEND } from '../../data/mock'
 import { payOf, useStaff } from '../../data/controlData'
 import { outlets, buildPnl } from '../../data/pnl'
@@ -45,7 +46,8 @@ export default function AccountingHub() {
 
   return (
     <Hub id="accounting" stats={stats} action={<AddEntryButtons hint disabled={!can('accounts', 'create')} />}>
-      <EntriesList canEdit={can('accounts', 'view')} canDelete={can('accounts', 'delete')} />
+      {/* The day entries carry each day's sales: not for logins that count their cash blind. */}
+      {seesTakings(can) && <EntriesList canEdit={can('accounts', 'view')} canDelete={can('accounts', 'delete')} />}
     </Hub>
   )
 }

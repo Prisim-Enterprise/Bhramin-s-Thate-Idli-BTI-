@@ -65,7 +65,7 @@ export function pettyLedgers(d: Data): string[] {
  * It is posted straight to the books: Journal, Dr <expense ledger>, Cr <Outlet> - Imprest.
  * Returns the voucher id, or throws with a plain message.
  */
-export function savePettyExpense(x: { branch: string; date: string; ledger: string; amount: number; note?: string; receipt?: ReceiptFile; voice?: ReceiptFile; paidTo?: string; by: string; from: 'POS' | 'Petty Expenses' }): string {
+export function savePettyExpense(x: { branch: string; date: string; ledger: string; amount: number; note?: string; receipt?: ReceiptFile; voice?: ReceiptFile; paidTo?: string; by: string; from: 'POS' | 'Petty Expenses'; shift?: string }): string {
   const ledger = x.ledger.trim()
   if (!ledger) throw new Error('Choose what the money was spent on.')
   if (!(x.amount > 0)) throw new Error('Enter the amount spent.')
@@ -75,6 +75,7 @@ export function savePettyExpense(x: { branch: string; date: string; ledger: stri
     drLedger: ledger, crLedger: imprestLedger(x.branch),
     narration: (x.note?.trim() || `Petty expense: ${ledger}`) + (x.from === 'POS' ? ' (entered at the POS)' : ''),
     receipt: x.receipt, voice: x.voice, paidTo: x.paidTo?.trim() || undefined, addedBy: x.by, addedAt: new Date().toISOString(),
+    ...(x.shift ? { shift: x.shift } : {}),
   })
   if (!ok) throw new Error('Could not save. Check your connection and try again.')
   return id

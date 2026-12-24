@@ -92,7 +92,7 @@ test('Reconcile: Swiggy and Zomato default commission is shown in full', async (
   expect(errors).toEqual([])
 })
 
-test('POS: a cashier rings up a cash bill and it is listed on the device', async ({ page }) => {
+test('POS: a cashier starts a shift, rings up a cash bill, closes the shift counting blind; the manager sees the shortage', async ({ page }) => {
   const errors = watchErrors(page)
   await signIn(page, 'Admin')
   // The admin's menu and outlet details, saved straight into the demo copy.
@@ -108,14 +108,37 @@ test('POS: a cashier rings up a cash bill and it is listed on the device', async
   })
   await signIn(page, 'Cashier', 'Chandra Layout')
   await page.goto('/admin/pos')
+  // The day's first shift on the device counts the cash it starts with.
+  await page.getByLabel('Opening cash').fill('2000')
+  await page.getByRole('button', { name: 'Start shift' }).click()
+  await expect(page.getByTestId('shift-bar')).toContainText('Your shift')
   const tap = async (name: string, n: number) => { for (let i = 0; i < n; i++) await page.getByRole('button', { name: new RegExp('^' + name) }).first().click() }
   await tap('Thatte Idli', 2)
   await tap('Filter Coffee', 1)
   await expect(page.locator('main')).toContainText('145') // 2 × ₹60 + ₹25, GST included
   await page.getByRole('button', { name: 'Cash', exact: true }).click()
   await page.getByRole('button', { name: /^Save only/ }).click()
-  await page.getByRole('main').getByRole('button', { name: 'Bills on this device', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Your bills', exact: true }).click()
   await expect(page.locator('main table').last()).toContainText('145')
+  // A cashier sees no sales totals or shifts.
+  await expect(page.getByRole('main').getByRole('button', { name: 'Shifts', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('button', { name: 'Sales', exact: true })).toHaveCount(0)
+  // Closing: the drawer should hold ₹2,145, but the cashier isn't told; they count ₹2,140.
+  await page.getByTestId('shift-bar').getByRole('button', { name: 'Close shift' }).click()
+  await expect(page.getByTestId('shift-bar')).not.toContainText('2,145')
+  await page.getByLabel('Cash in the drawer').fill('2140')
+  await page.getByTestId('shift-bar').getByRole('button', { name: 'Close shift' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Shift closed' })).toBeVisible()
+  await page.getByRole('main').getByRole('button', { name: 'New bill', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Start shift' })).toBeVisible() // the next cashier starts their own
+  // The outlet manager sees the shift: ₹2,145 expected, ₹2,140 counted, ₹5 short.
+  await signIn(page, 'Manager (per branch)', 'Chandra Layout')
+  await page.goto('/admin/pos')
+  await page.getByRole('main').getByRole('button', { name: 'Shifts', exact: true }).click()
+  const row = page.locator('main table').last()
+  await expect(row).toContainText('Short')
+  await expect(row).toContainText('2,145')
+  await expect(row).toContainText('2,140')
   expect(errors).toEqual([])
 })
 

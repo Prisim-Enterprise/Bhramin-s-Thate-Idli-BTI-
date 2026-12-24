@@ -15,6 +15,7 @@ import { billSums } from '../../data/billStore'
 import { useCentreKitchen } from '../../data/kitchen'
 import { itemSales } from '../../data/posStore'
 import { hotelOpens } from '../../data/hotel'
+import { seesTakings } from '../../data/access'
 
 // The Centre Kitchen Dashboard's home: sales, costs and profit for a period (today, this week, month, quarter or any
 // dates), each against the period before; how the money built up and where it went; each outlet; best-selling items
@@ -188,7 +189,7 @@ export default function Overview() {
   const { cur, prev, vs } = rangesFor(period, today, custom)
 
   const showMoney = can('accounts')
-  const showSales = can('sales') || can('accounts')
+  const showSales = seesTakings(can)
 
   const f = useMemo(() => {
     const d = R.d

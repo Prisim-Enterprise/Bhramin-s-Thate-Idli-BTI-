@@ -33,11 +33,12 @@ test('every Admin screen opens without an error', async ({ page }) => {
   expect(broken, broken.join('\n')).toEqual([])
 })
 
-// What a cashier may open (Dashboard to view, Sales and Expenses). Every other screen must say "No access",
-// whether it is reached from the menu or by typing its address.
+// What a cashier may open (Sales and Expenses). Every other screen must say "No access", whether it is reached from
+// the menu or by typing its address. Cashiers count their cash blind, so screens with sales totals (the dashboard,
+// branch dashboards, Sales Report, Mobikwik, reports) are closed to them too.
 const CASHIER_OPEN = [
-  '', 'branches', 'accounting', 'accounting/sales', 'accounting/expenses', 'accounting/mobikwik', 'pos', 'live-orders',
-  'online-orders', 'store-actions', 'petty-expenses', 'misk', 'menu', 'marketing', 'reports', 'management', 'crm',
+  'accounting', 'accounting/expenses', 'pos', 'live-orders',
+  'online-orders', 'store-actions', 'petty-expenses', 'misk', 'menu', 'marketing', 'crm',
 ]
 
 test('a cashier at an outlet opens only their own screens, on a fresh browser', async ({ page }) => {
