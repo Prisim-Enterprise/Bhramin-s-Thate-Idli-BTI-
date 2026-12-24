@@ -12,7 +12,7 @@ import { useAuth } from '../context/AuthContext'
 import { usePos, usePosSync } from '../data/posStore'
 import { usePosBooksSync } from '../data/posBooks'
 import { IS_DEMO } from '../config'
-import Logo, { BRAND_NAME } from './Logo'
+import Logo from './Logo'
 import { branchName, type ModuleId } from '../data/mock'
 
 export type NavItem = {
@@ -77,7 +77,7 @@ export const ADMIN_NAV: NavGroup[] = [{ section: '', get items() { return allSid
 // The Centre Kitchen Dashboard's look. (The Control Panel is a separate app with its own look: control-panel/frontend.)
 const PORTALS = {
   admin: {
-    name: 'Centre Kitchen Dashboard', sub: BRAND_NAME, home: '/admin', nav: ADMIN_NAV,
+    name: 'Centre Kitchen Dashboard', home: '/admin', nav: ADMIN_NAV,
     aside: 'bg-[#0a0a0a]', logo: 'bg-[#18181b]', active: 'bg-white/15 text-white', chip: 'bg-[#f4f4f5] text-[#18181b]',
   },
 
@@ -119,7 +119,6 @@ export default function Layout({ children }: { children: ReactNode }) {
             <Link to={p.home} className="flex flex-col items-center text-center">
               <Logo size={128} />
               <p className="mt-3 text-base font-semibold text-white">{p.name}</p>
-              <p className="text-xs text-[#a1a1aa]">{p.sub}</p>
             </Link>
           </div>
         </div>

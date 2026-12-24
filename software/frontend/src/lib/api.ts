@@ -15,9 +15,18 @@ async function token(): Promise<string> {
   return t
 }
 
+// The hotel the PRISIM team picked in the Control Panel ('' = the login's own hotel). Sent as X-Hotel with every
+// request; the servers honour it for PRISIM staff only, so in the app (which never sets it) nothing changes.
+let pickedHotel = ''
+export const getPickedHotel = () => pickedHotel
+export function setPickedHotel(id: string) { pickedHotel = id }
+
 /** A signed-in request to one of the APIs (base = its address). The Control Panel uses this for its own API. */
 export async function callAt(base: string, path: string, init: RequestInit = {}): Promise<Response> {
-  const res = await fetch(base + path, { ...init, headers: { Authorization: `Bearer ${await token()}`, ...(init.headers ?? {}) } })
+  const res = await fetch(base + path, {
+    ...init,
+    headers: { Authorization: `Bearer ${await token()}`, ...(pickedHotel ? { 'X-Hotel': pickedHotel } : {}), ...(init.headers ?? {}) },
+  })
   if (!res.ok) {
     let msg = ''
     try { msg = ((await res.json()) as { error?: string }).error ?? '' } catch { /* not JSON */ }
@@ -121,8 +130,9 @@ export async function listLogins(): Promise<Login[]> {
 }
 
 /** The signed-in login's role and branch as the server has them now (the sign-in token can be up to an hour old). */
-export async function getMe(): Promise<{ id: string; email: string; role: string; branch: string }> {
-  return (await call('/api/me')).json() as Promise<{ id: string; email: string; role: string; branch: string }>
+export type Me = { id: string; email: string; role: string; branch: string; hotel?: string | null; hotelName?: string; staff?: boolean }
+export async function getMe(): Promise<Me> {
+  return (await call('/api/me')).json() as Promise<Me>
 }
 
 // outlets is missing when the API hasn't been updated yet.

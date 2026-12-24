@@ -24,8 +24,34 @@ later hotels get `DB_<ID>` and `FILES_<ID>`.
   are the hotel's own, so no route can read another hotel's data. A suspended hotel gets 403, one still being set up 503.
 - Settings cached in memory are keyed by hotel (`core.ts`), and logins are listed and changed only within the admin's hotel (`users.ts`).
 
+### The PRISIM team and the Control Panel
+
+The Control Panel is for the PRISIM team only. Who that is lives in the Worker secret **PRISIM_STAFF** (emails,
+comma separated), set on **both** Workers, and never in git:
+
+    npx wrangler secret put PRISIM_STAFF                                     # here (bti-api)
+    npx wrangler secret put PRISIM_STAFF --config ../../control-panel/backend/wrangler.toml
+
+Each person on the list needs an ordinary PRISIM login (Supabase) with that email. In the Control Panel they pick a
+hotel at the top; the pick is sent as the `X-Hotel` header, and both Workers honour it for staff only (anyone else
+always stays in their own hotel). Staff work as that hotel's admin, and can still open a suspended hotel to look after it.
+Without the secret, nobody can open the Control Panel.
+
+### Adding a hotel
+
+1. Control Panel → Hotels → **Add a hotel**: details, outlets, modules (`src/hotelModules.ts`) and the first admin
+   login. The hotel is registered in `setup`, with bindings `DB_<CODE>` / `FILES_<CODE>`.
+2. Here, with wrangler signed in to PRISIM's Cloudflare account: `npm run add-hotel -- <code>` (try `--dry-run` first).
+   It makes the database `prisim-<code>` and bucket `prisim-<code>-files`, adds them to both `wrangler.toml` files,
+   makes the tables, deploys both Workers and marks the hotel active (`scripts/add-hotel.mjs`).
+3. Commit the two `wrangler.toml` files, so later deploys keep the hotel connected.
+
+Suspending, reactivating, and changing a hotel's details, outlets and modules are on its page in the Control Panel;
+each change is written to `platform_log`. A suspension reaches the app within 30 seconds (hotel lookups are cached that long).
+
 Tests: `npm test` runs both Workers locally against in-memory databases for two hotels (and a suspended one, one being
-set up, and unknown ones) and checks that nothing crosses between them (`scripts/test-hotels.mjs`, `tests/wrangler.test.toml`).
+set up, and unknown ones) and checks that nothing crosses between them, plus the staff rules, the hotel picker, and
+adding and changing hotels (`scripts/test-hotels.mjs`, `tests/wrangler.test.toml`).
 
 ## Daily backup
 

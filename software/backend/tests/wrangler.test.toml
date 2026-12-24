@@ -9,6 +9,8 @@ SUPABASE_URL = "https://supabase.test"
 SUPABASE_PUBLISHABLE_KEY = "test-publishable"
 SUPABASE_SECRET_KEY = "test-secret"
 ALLOWED_ORIGINS = "http://localhost"
+# Spaces and capitals on purpose: emails are compared trimmed and in lower case.
+PRISIM_STAFF = " Staff@Prisim.test , helper@prisim.test"
 
 [[d1_databases]]
 binding = "PLATFORM"

@@ -7,6 +7,7 @@ import worker, { type Env } from '../../backend/src/index'
 import { billNo, blankConfig, blankOutlet, cleanBill, cleanConfig, exclAmounts, percentOf, fyOf, indiaDate, menuFor, missingSetup, toPaise, totalsFor, wholeRupees, type PosBill, type PosConfig } from '../src/data/posRules'
 import { receiptHtml } from '../src/lib/posPrint'
 import { moneyCheck } from '../src/data/posMoney'
+import { PLATFORM } from './stubs/platform'
 
 // Run from frontend/ (npm run test:pos). Nothing leaves this computer.
 
@@ -28,7 +29,7 @@ const DB = {
     return stmt
   },
 }
-const env = { DB, FILES: {}, SUPABASE_URL: 'https://auth.test', SUPABASE_PUBLISHABLE_KEY: 'k', ALLOWED_ORIGINS: '' } as unknown as Env
+const env = { DB, FILES: {}, PLATFORM, SUPABASE_URL: 'https://auth.test', SUPABASE_PUBLISHABLE_KEY: 'k', ALLOWED_ORIGINS: '' } as unknown as Env
 // Stands in for Supabase: the token is "role@branch".
 globalThis.fetch = (async (_url: string, init?: RequestInit) => {
   const [role, branch] = new Headers(init?.headers).get('Authorization')!.replace('Bearer ', '').split('@')

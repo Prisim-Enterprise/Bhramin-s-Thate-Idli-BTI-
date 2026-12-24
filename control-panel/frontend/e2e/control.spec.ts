@@ -15,7 +15,7 @@ function watchErrors(page: Page) {
   return errors
 }
 
-const PAGES = ['', 'app', 'restaurants', 'branches', 'kitchen', 'sales', 'expenses', 'ocr', 'purchases', 'deductions', 'salary', 'users', 'roles', 'activity', 'flow', 'integrations']
+const PAGES = ['hotels', 'hotels/new', 'hotels/bti', '', 'app', 'restaurants', 'branches', 'kitchen', 'sales', 'expenses', 'ocr', 'purchases', 'deductions', 'salary', 'users', 'roles', 'activity', 'flow', 'integrations']
 
 test('every Control Panel page opens, and none says it is sample only', async ({ page }) => {
   const errors = watchErrors(page)
@@ -146,5 +146,75 @@ test('Deductions and Salary: rules, staff and a month approved then paid', async
 
   await page.goto('/control/deductions')
   await expect(page.locator('main')).toContainText('No advances to recover')
+  expect(errors).toEqual([])
+})
+
+test('Hotels: add a hotel with outlets, modules and its admin; it waits for setup, and its details can be changed', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openAsAdmin(page)
+  await page.getByRole('link', { name: 'Hotels' }).click()
+  await expect(page.getByRole('row', { name: /Brahmins' Thatte Idli/ })).toContainText('Active')
+  await expect(page.getByRole('row', { name: /Brahmins' Thatte Idli/ })).toContainText('10 of 10')
+
+  await page.getByRole('button', { name: 'Add a hotel' }).click()
+  await page.getByLabel('Hotel name').fill('Hotel Annapurna')
+  await expect(page.getByLabel('Hotel code')).toHaveValue('annapurna')
+  await page.getByLabel('City').fill('Mysuru')
+  await page.getByLabel('GSTIN').fill('12345')
+  await page.getByLabel('Outlet 2 name').fill('Saraswathipuram')
+  await page.getByLabel('Admin name').fill('Meena')
+  await page.getByLabel('Admin email').fill('meena@annapurna.test')
+  await page.getByRole('button', { name: 'Add the hotel' }).click()
+  await expect(page.getByRole('alert')).toContainText('GSTIN')
+  await page.getByLabel('GSTIN').fill('29ABCDE1234F1Z5')
+  await page.getByRole('switch', { name: 'Salary & deductions' }).click()
+  await page.getByRole('switch', { name: 'POS billing' }).click()
+  await expect(page.getByRole('switch', { name: 'Accounting' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Add the hotel' }).click()
+
+  // Its page: the admin's sign-in, and the one command that finishes the setup.
+  await expect(page).toHaveURL(/\/control\/hotels\/annapurna$/)
+  await expect(page.locator('main')).toContainText('meena@annapurna.test')
+  await expect(page.locator('main')).toContainText('npm run add-hotel -- annapurna')
+  await expect(page.locator('main')).toContainText('Being set up')
+  await expect(page.locator('main')).toContainText('Modules (8 of 10)')
+
+  // Change a module and the details; both are kept and logged.
+  await page.getByRole('switch', { name: 'POS billing' }).click()
+  await page.getByRole('button', { name: 'Save modules' }).click()
+  await expect(page.getByRole('status')).toContainText('Modules saved')
+  await page.getByLabel('Phone').fill('0821 555 0101')
+  await page.getByRole('button', { name: 'Save details' }).click()
+  await page.reload()
+  await expect(page.locator('main')).toContainText('Modules (9 of 10)')
+  await expect(page.getByLabel('Phone')).toHaveValue('0821 555 0101')
+  await expect(page.locator('main')).not.toContainText('Hotel added') // the password is shown once only
+
+  // On the list, waiting for setup; it can't be picked to work in until then.
+  await page.goto('/control/hotels')
+  await expect(page.getByRole('row', { name: /Hotel Annapurna/ })).toContainText('Being set up')
+  await expect(page.getByRole('row', { name: /Hotel Annapurna/ }).getByRole('button', { name: 'Work in this hotel' })).toHaveCount(0)
+  await expect(page.getByLabel('Hotel being worked on').locator('option')).toHaveText(["Brahmins' Thatte Idli"])
+
+  // The same code can't be used twice.
+  await page.goto('/control/hotels/new')
+  await page.getByLabel('Hotel name').fill('Annapurna')
+  await page.getByLabel('Outlet 2 name').fill('Two')
+  await page.getByLabel('Admin email').fill('x@annapurna.test')
+  await page.getByRole('button', { name: 'Add the hotel' }).click()
+  await expect(page.getByRole('alert')).toContainText('already a hotel')
+  expect(errors).toEqual([])
+})
+
+test('Hotels: a hotel is suspended and reactivated from its page', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openAsAdmin(page)
+  await page.goto('/control/hotels/bti')
+  await expect(page.locator('main')).toContainText('Outlets (10)')
+  await page.getByRole('button', { name: 'Suspend' }).click()
+  await expect(page.getByRole('status')).toContainText('is suspended')
+  await expect(page.getByRole('button', { name: 'Reactivate' })).toBeVisible()
+  await page.getByRole('button', { name: 'Reactivate' }).click()
+  await expect(page.getByRole('status')).toContainText('active again')
   expect(errors).toEqual([])
 })

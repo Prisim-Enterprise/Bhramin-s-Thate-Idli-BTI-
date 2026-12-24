@@ -6,6 +6,7 @@ import controlWorker from '../../../control-panel/backend/src/index'
 import * as server from '../../backend/src/permissions'
 import { actionsFor, type OutletAccess } from '../src/data/access'
 import { DEFAULT_PERMISSIONS, MODULES, ROLES } from '../src/data/mock'
+import { PLATFORM } from './stubs/platform'
 
 // Central Kitchen and outlet access, checked against the real API code with a small in-memory database.
 // Both Workers run here: the BTI app API, and the Control Panel API for changes to logins, permissions and the switch.
@@ -45,7 +46,11 @@ const DB = {
     return stmt
   },
 }
-const env = { DB, FILES: {}, SUPABASE_URL: 'https://auth.test', SUPABASE_PUBLISHABLE_KEY: 'k', SUPABASE_SECRET_KEY: 's', ALLOWED_ORIGINS: '' } as unknown as Env
+// The Control Panel is for the PRISIM team: here, the Central Kitchen admin logins (as BTI's admins were before).
+const env = {
+  DB, FILES: {}, PLATFORM, SUPABASE_URL: 'https://auth.test', SUPABASE_PUBLISHABLE_KEY: 'k', SUPABASE_SECRET_KEY: 's', ALLOWED_ORIGINS: '',
+  PRISIM_STAFF: 'admin@CK.test,admin@HO.test',
+} as unknown as Env
 
 // Stands in for Supabase: the token is "role@branch". Nothing leaves this computer.
 const UUID = '00000000-0000-0000-0000-000000000001'

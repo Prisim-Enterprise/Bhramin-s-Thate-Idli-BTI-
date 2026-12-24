@@ -1,6 +1,6 @@
-# Prisim Control Panel API on Cloudflare Workers: logins, permissions, outlet access, the dashboards switch, activity.
+# PRISIM Control Panel API on Cloudflare Workers, for the PRISIM team: hotels, and each hotel's logins, permissions, outlet access, dashboards switch, activity.
 # Same D1 database as the BTI app API (software/backend). No secrets live here.
-# Needs the secret SUPABASE_SECRET_KEY for managing logins: npx wrangler secret put SUPABASE_SECRET_KEY
+# Needs the secrets SUPABASE_SECRET_KEY (managing logins) and PRISIM_STAFF (who the PRISIM team is): npx wrangler secret put <name>
 name = "bti-control-api"
 main = "src/index.ts"
 compatibility_date = "2026-10-01"

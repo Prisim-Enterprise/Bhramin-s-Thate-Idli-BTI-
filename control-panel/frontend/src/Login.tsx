@@ -3,13 +3,12 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '@bti/context/AppContext'
 import { useAuth } from '@bti/context/AuthContext'
 import { Field, inputCls } from '@bti/components/ui'
-import { APP_URL } from './config'
 import Logo from '@bti/components/Logo'
 
-// Sign-in for the Control Panel. Same logins as the BTI app (Supabase), but only admins get in.
-// Without Supabase keys (demo), it opens as the admin.
+// Sign-in for the Control Panel. Same logins as the PRISIM app (Supabase), but only the PRISIM team gets in
+// (checked by the server once signed in: see App.tsx). Without Supabase keys (demo), it opens as the admin.
 export default function Login() {
-  const { role, setRole, setOutlet } = useApp()
+  const { setRole, setOutlet } = useApp()
   const auth = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
@@ -25,7 +24,7 @@ export default function Login() {
     setPassword('')
   }
 
-  if (auth.enabled && auth.session && !auth.loading && role === 'admin') return <Navigate to="/control" replace />
+  if (auth.enabled && auth.session && !auth.loading) return <Navigate to="/control" replace />
 
   return (
     <div className="grid min-h-screen place-items-center bg-gradient-to-br from-zinc-900 via-ink-900 to-black p-4">
@@ -33,19 +32,11 @@ export default function Login() {
         <div className="mb-6 flex flex-col items-center text-center">
           <Logo size={64} />
           <h1 className="mt-3 text-lg font-semibold text-slate-900">PRISIM Control Panel</h1>
-          <p className="text-sm text-slate-500">Settings, money rules and access. Admins only.</p>
+          <p className="text-sm text-slate-500">Hotels, settings and access. For the PRISIM team.</p>
         </div>
 
         {auth.enabled && auth.loading ? (
           <p className="text-center text-sm text-slate-500">Checking sign-in…</p>
-        ) : auth.enabled && auth.session ? (
-          <div className="space-y-4 text-center">
-            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              <b>{auth.email}</b> is not a Central Kitchen admin, so it can't open the Control Panel.
-            </p>
-            <a href={APP_URL} className="block text-sm font-medium text-[#18181b] hover:underline">Open the PRISIM app instead</a>
-            <button onClick={() => auth.signOut()} className="text-sm text-slate-500 hover:text-slate-800">Sign out</button>
-          </div>
         ) : auth.enabled ? (
           <form onSubmit={submit} className="space-y-3">
             <Field label="Email"><input type="email" required autoComplete="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>

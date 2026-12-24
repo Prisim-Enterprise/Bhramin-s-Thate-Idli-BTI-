@@ -24,17 +24,18 @@ async function handle(req: Request, platformEnv: Env): Promise<Response> {
 
   if (parts[1] === 'health') return json({ ok: true })
 
-  const user = await userFrom(req, platformEnv)
-  if (!user) return json({ error: 'Please sign in again.' }, 401)
-  const isAdmin = user.role === 'admin'
+  const signedIn = await userFrom(req, platformEnv)
+  if (!signedIn) return json({ error: 'Please sign in again.' }, 401)
 
   // Everything below reads and writes this hotel's own database and files, and nothing else.
-  const entered = await enterHotel(platformEnv, user)
+  // user is the login as it works in this hotel (PRISIM staff work as the admin of the hotel they picked).
+  const entered = await enterHotel(platformEnv, signedIn, req)
   if (entered instanceof Response) return entered
-  const { env, hotel } = entered
+  const { env, hotel, user, staff } = entered
+  const isAdmin = user.role === 'admin'
 
   // GET /api/me
-  if (parts[1] === 'me') return json({ ...user, hotelName: hotel.name })
+  if (parts[1] === 'me') return json({ ...user, hotelName: hotel.name, staff })
 
   // GET /api/system -> are the dashboards turned off? (switched in the Control Panel)
   if (parts[1] === 'system') {

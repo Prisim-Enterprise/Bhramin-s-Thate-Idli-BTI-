@@ -1,14 +1,84 @@
 import { cleanMatrix, cleanOutletAccess } from '../../../software/backend/src/permissions'
 import { UserError, createLogin, listLogins, updateLogin } from '../../../software/backend/src/users'
-import { audit, cache, cors, json, matrix, outletAccess, saveSetting, setting, systemState, userFrom, type Env } from '../../../software/backend/src/core'
-import { enterHotel } from '../../../software/backend/src/hotels'
+import { audit, cache, cors, json, matrix, outletAccess, saveSetting, setting, systemState, userFrom, type Env, type User } from '../../../software/backend/src/core'
+import {
+  HotelError, changeHotel, cleanDetails, enterHotel, hotelById, insertHotel, isConnected, isStaff, listHotels, logPlatform,
+  platformLog, removeNewHotel, type Hotel,
+} from '../../../software/backend/src/hotels'
+import { ALL_HOTEL_MODULES, cleanHotelModules } from '../../../software/backend/src/hotelModules'
 
 export type { Env } from '../../../software/backend/src/core'
 
-// PRISIM Control Panel API: logins, the permission matrix, what each outlet may open, the dashboards switch,
-// and the activity log. Central Kitchen admins only. It uses the same per-hotel databases as the PRISIM app API
-// (software/backend), and the sign-in check, settings and audit log from software/backend/src/core.ts.
-// Every request works inside the admin's own hotel (hotels.ts enterHotel); this Worker has no file buckets.
+// PRISIM Control Panel API, for the PRISIM team only (the PRISIM_STAFF secret): the hotels on PRISIM, and inside
+// the hotel picked at the top of the Control Panel (X-Hotel header), its logins, the permission matrix, what each
+// outlet may open, the dashboards switch, and the activity log. Each hotel's data is in its own database, the same
+// ones the PRISIM app API (software/backend) uses; the sign-in check, settings and audit log come from core.ts.
+// This Worker has no file buckets.
+
+const hotelOut = (env: Env, h: Hotel) => ({ ...h, connected: isConnected(env, h) })
+
+/** /api/hotels: list, add and change hotels. These work on PRISIM's hotel list, not inside one hotel. */
+async function hotelsRoute(req: Request, env: Env, parts: string[], me: User): Promise<Response> {
+  try {
+    // GET /api/hotels
+    if (!parts[2] && req.method === 'GET') return json((await listHotels(env)).map((h) => hotelOut(env, h)))
+
+    // POST /api/hotels {id, name, city, ..., outlets, modules, admin: {email, name, password}}
+    if (!parts[2] && req.method === 'POST') {
+      const input = (await req.json()) as Record<string, unknown>
+      const id = String(input.id ?? '').trim().toLowerCase()
+      const details = cleanDetails({ modules: ALL_HOTEL_MODULES, ...input }, cleanHotelModules)
+      if (!details.name) throw new HotelError("Type the hotel's name.")
+      if (!details.data.outlets) throw new HotelError('Add at least one outlet.')
+      const admin = (input.admin ?? {}) as Record<string, unknown>
+      const hotel = await insertHotel(env, id, details.name, details.data, me.email)
+      // The hotel's first login: its admin, at head office. If Supabase refuses it, the hotel isn't kept either.
+      let login
+      try {
+        login = await createLogin(env, { ...admin, role: 'admin', branch: 'HO' }, hotel.id)
+      } catch (e) {
+        await removeNewHotel(env, hotel.id)
+        throw e
+      }
+      await logPlatform(env, me.email, hotel.id, 'hotel-add', `${hotel.name}; ${(details.data.outlets as unknown[]).length} outlets; modules ${(details.data.modules as string[]).join(', ')}; admin ${login.email}`)
+      return json({ hotel: hotelOut(env, hotel), admin: login })
+    }
+
+    const id = decodeURIComponent(parts[2] ?? '')
+    const hotel = await hotelById(env, id)
+    if (!hotel) return json({ error: 'No such hotel.' }, 404)
+
+    // GET /api/hotels/:id   GET /api/hotels/:id/log
+    if (req.method === 'GET' && !parts[3]) return json(hotelOut(env, hotel))
+    if (req.method === 'GET' && parts[3] === 'log') return json(await platformLog(env, hotel.id))
+
+    // PATCH /api/hotels/:id {name?, city?, ..., outlets?, modules?, status?}
+    if (req.method === 'PATCH' && !parts[3]) {
+      const input = (await req.json()) as Record<string, unknown>
+      const details = cleanDetails(input, cleanHotelModules)
+      const next = await changeHotel(env, hotel, { ...details, status: input.status }, me.email)
+      const what: string[] = []
+      if (next.status !== hotel.status) what.push(next.status === 'suspended' ? 'suspended' : hotel.status === 'setup' ? 'set up finished: active' : 'reactivated')
+      if (details.name && details.name !== hotel.name) what.push(`name: ${details.name}`)
+      for (const k of Object.keys(details.data)) {
+        if (JSON.stringify(details.data[k]) === JSON.stringify(hotel.data[k])) continue
+        if (k === 'modules') {
+          const was = (hotel.data.modules as string[] | undefined) ?? []
+          const now = details.data.modules as string[]
+          const on = now.filter((m) => !was.includes(m)), off = was.filter((m) => !now.includes(m))
+          what.push(['modules', on.length ? `on ${on.join(', ')}` : '', off.length ? `off ${off.join(', ')}` : ''].filter(Boolean).join(' '))
+        } else if (k === 'outlets') what.push(`outlets: ${(details.data.outlets as { id: string; name: string }[]).map((o) => `${o.id} ${o.name}`).join(', ')}`)
+        else what.push(`${k}: ${String(details.data[k])}`)
+      }
+      if (what.length) await logPlatform(env, me.email, hotel.id, 'hotel-change', what.join('; '))
+      return json(hotelOut(env, next))
+    }
+    return json({ error: 'Not allowed' }, 405)
+  } catch (e) {
+    if (e instanceof HotelError || e instanceof UserError) return json({ error: e.message }, e.status)
+    throw e
+  }
+}
 
 async function handle(req: Request, platformEnv: Env): Promise<Response> {
   const url = new URL(req.url)
@@ -17,18 +87,26 @@ async function handle(req: Request, platformEnv: Env): Promise<Response> {
 
   if (parts[1] === 'health') return json({ ok: true })
 
-  const user = await userFrom(req, platformEnv)
-  if (!user) return json({ error: 'Please sign in again.' }, 401)
+  const signedIn = await userFrom(req, platformEnv)
+  if (!signedIn) return json({ error: 'Please sign in again.' }, 401)
 
-  const entered = await enterHotel(platformEnv, user, false)
+  // The PRISIM team only: they add hotels and look after every hotel's logins, permissions and switches.
+  if (!isStaff(platformEnv, signedIn.email)) {
+    return json({ error: platformEnv.PRISIM_STAFF ? 'The Control Panel is for the PRISIM team.' : 'The Control Panel has no PRISIM team set up yet (the PRISIM_STAFF secret).', notStaff: true }, 403)
+  }
+
+  if (parts[1] === 'hotels') return hotelsRoute(req, platformEnv, parts, signedIn)
+
+  // Everything else works inside the hotel picked at the top of the Control Panel, as its admin.
+  const entered = await enterHotel(platformEnv, signedIn, req, false)
+
+  // GET /api/me: who this is, and the hotel being worked on (answered even if that hotel can't be entered right now).
+  if (parts[1] === 'me') {
+    if (entered instanceof Response) return json({ ...signedIn, staff: true, hotel: null, hotelError: ((await entered.clone().json()) as { error?: string }).error ?? '' })
+    return json({ ...entered.user, staff: true, hotelName: entered.hotel.name, hotelStatus: entered.hotel.status })
+  }
   if (entered instanceof Response) return entered
-  const { env, hotel } = entered
-
-  // GET /api/me
-  if (parts[1] === 'me') return json({ ...user, hotelName: hotel.name })
-
-  // Everything else is for Central Kitchen admins (an admin login tied to an outlet works as that outlet's manager).
-  if (user.role !== 'admin') return json({ error: 'The Control Panel is for admins only.' }, 403)
+  const { env, user } = entered
 
   // GET /api/system -> are the dashboards turned off?   POST /api/system {off, message}
   if (parts[1] === 'system') {

@@ -12,6 +12,7 @@ export interface Env {
   FILES: R2Bucket // the hotel's own bill files (likewise)
   PLATFORM?: D1Database // PRISIM's list of hotels (platform-migrations/)
   HOTEL?: string // set by enterHotel(): the hotel this Env is narrowed to
+  PRISIM_STAFF?: string // secret: emails of the PRISIM team, comma separated (npx wrangler secret put PRISIM_STAFF)
   BACKUPS?: R2Bucket // the BTI app API only: daily backups (src/backup.ts), a bucket the app never serves
   SUPABASE_URL: string
   SUPABASE_PUBLISHABLE_KEY: string
@@ -131,7 +132,7 @@ export function cors(req: Request, env: Env): Record<string, string> {
     ? {
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Methods': 'GET, PUT, POST, PATCH, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-File-Name, X-Pages',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-File-Name, X-Pages, X-Hotel',
         'Access-Control-Max-Age': '86400',
         Vary: 'Origin',
       }

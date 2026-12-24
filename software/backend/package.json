@@ -9,7 +9,8 @@
     "db:migrate:local": "wrangler d1 migrations apply bti-db --local",
     "types": "wrangler types",
     "test": "node scripts/test-hotels.mjs",
-    "db:migrate:platform": "wrangler d1 migrations apply prisim-platform --remote"
+    "db:migrate:platform": "wrangler d1 migrations apply prisim-platform --remote",
+    "add-hotel": "node scripts/add-hotel.mjs"
   },
   "devDependencies": {
     "wrangler": "4.155.0"

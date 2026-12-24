@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { ArrowLeftRight, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeftRight, Building, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import AccountMenu from '@bti/components/AccountMenu'
 import SyncBadge from '@bti/components/SyncBadge'
 import { canSee } from '@bti/components/Layout'
@@ -8,13 +8,14 @@ import { useApp } from '@bti/context/AppContext'
 import { useAuth } from '@bti/context/AuthContext'
 import { IS_DEMO } from '@bti/config'
 import { CONTROL_GROUPS } from './pages/controlNav'
+import { pickHotel, useHotels } from './hotelContext'
 import { APP_URL } from './config'
 import Logo from '@bti/components/Logo'
 
-// The Control Panel's frame: its own purple sidebar (Setup / Money / Access & System) and top bar,
-// so it is never mistaken for the BTI app. The way back to the app is a link to the app's own address.
+// The Control Panel's frame: its own dark sidebar (PRISIM / Setup / Money / Access & System) and a top bar with the
+// hotel being worked on, so it is never mistaken for the PRISIM app. The way back to the app is a link to its address.
 const NAME = 'PRISIM Control Panel'
-const BACK = { label: 'Centre Kitchen Dashboard', href: APP_URL + '/admin' }
+const BACK = { label: 'PRISIM app', href: APP_URL + '/admin' }
 
 export default function ControlLayout({ children }: { children: ReactNode }) {
   const { can } = useApp()
@@ -44,7 +45,7 @@ export default function ControlLayout({ children }: { children: ReactNode }) {
             <Logo size={32} />
             <div>
               <p className="text-sm font-semibold text-white">{NAME}</p>
-              <p className="text-[11px] text-slate-400">Settings, money & access</p>
+              <p className="text-[11px] text-slate-400">Hotels, settings & access</p>
             </div>
           </Link>
           <button className="text-slate-400 lg:hidden" onClick={close} aria-label="Close menu"><X size={18} /></button>
@@ -91,13 +92,55 @@ export default function ControlLayout({ children }: { children: ReactNode }) {
             {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
           </span>
           {IS_DEMO && <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Demo · sample data</span>}
+          <HotelPicker />
           <div className="ml-auto flex items-center gap-3">
             <SyncBadge />
             <AccountMenu switchTo={BACK} />
           </div>
         </header>
-        <main className="flex-1 p-4 lg:p-6">{children}</main>
+        <main className="flex-1 p-4 lg:p-6"><CantOpen />{children}</main>
       </div>
+    </div>
+  )
+}
+
+/** Which hotel the pages below are about. Changing it reloads the Control Panel in that hotel. */
+function HotelPicker() {
+  const { me, hotels, picked } = useHotels()
+  const current = me?.hotel ?? picked
+  // Hotels still in setup have no database to open yet: they are reached from the Hotels page.
+  const open = (hotels ?? []).filter((h) => h.status !== 'setup' || h.id === current)
+  if (!open.length) return null
+  return (
+    <label className="flex items-center gap-1.5 text-sm text-slate-600">
+      <Building size={15} className="text-slate-400" />
+      <span className="hidden sm:inline">Working in</span>
+      <select aria-label="Hotel being worked on" value={current ?? ''} onChange={(e) => pickHotel(e.target.value)}
+        className="max-w-[14rem] rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm font-semibold text-slate-900 focus:border-zinc-900 focus:outline-none">
+        {!current && <option value="">Pick a hotel</option>}
+        {open.map((h) => <option key={h.id} value={h.id}>{h.name}{h.status === 'suspended' ? ' (suspended)' : ''}</option>)}
+      </select>
+    </label>
+  )
+}
+
+/** The hotel picked can't be opened (still in setup, or gone): say so, and offer the way back. */
+function CantOpen() {
+  const { me } = useHotels()
+  if (me?.hotel && me.hotelStatus === 'suspended') {
+    return (
+      <div className="mb-4 flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+        <AlertTriangle size={16} className="shrink-0" />
+        <span>{me.hotelName} is suspended: its people can't sign in to PRISIM. You can still look after it here.</span>
+      </div>
+    )
+  }
+  if (!me || me.hotel) return null
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <AlertTriangle size={16} className="shrink-0" />
+      <span className="flex-1">{me.hotelError || "The hotel picked can't be opened."} Only the Hotels page works until another hotel is picked.</span>
+      <button onClick={() => pickHotel('')} className="rounded-lg bg-white px-3 py-1 font-medium ring-1 ring-amber-300 hover:bg-amber-100">Go back to my own hotel</button>
     </div>
   )
 }

@@ -4,7 +4,7 @@ import { forgetSession, offlineSession, supabase } from '../lib/supabase'
 import { switchOwner, syncAll } from '../data/cloudStore'
 import { outletOf } from '../data/access'
 import { DEFAULT_PERMISSIONS, ROLES, type PermissionMatrix, type RoleId } from '../data/mock'
-import { API_ON, getMe, getPermissions } from '../lib/api'
+import { API_ON, getMe, getPermissions, getPickedHotel } from '../lib/api'
 import { useApp } from './AppContext'
 
 type Auth = {
@@ -64,7 +64,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const place = me && me.id === userId ? me : session?.user.app_metadata
   const role = roleFrom(place?.role)
   const outlet = outletOf(place?.branch as string | undefined)
-  const identity = userId ? `${userId}|${role}|${outlet ?? 'CK'}` : ''
+  // In the Control Panel the PRISIM team works in one hotel at a time: each hotel gets its own copy in this browser,
+  // so records never carry over from one hotel to another (nor do changes not sent yet).
+  const hotel = getPickedHotel()
+  const owner = hotel ? `${userId}@${hotel}` : userId
+  const identity = userId ? `${userId}|${role}|${outlet ?? 'CK'}${hotel ? '|' + hotel : ''}` : ''
 
   // Nothing is drawn for a login until its role, outlet and own copy of the data are in place,
   // so the last person's screens and records never show.
@@ -72,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase || !identity) return
     setRole(role)
     setOutlet(outlet)
-    switchOwner(userId, identity)
+    switchOwner(owner, identity)
     setApplied(identity)
   }, [identity]) // eslint-disable-line react-hooks/exhaustive-deps
 
