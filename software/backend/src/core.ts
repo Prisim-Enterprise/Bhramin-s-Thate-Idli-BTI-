@@ -1,3 +1,4 @@
+import { hotelHasPermission } from './hotelModules'
 import {
   DEFAULT_MATRIX, ROLES, cleanMatrix, cleanOutletAccess, effectiveRole, rightsFor, type Matrix, type OutletAccess, type Role,
 } from './permissions'
@@ -12,6 +13,7 @@ export interface Env {
   FILES: R2Bucket // the hotel's own bill files (likewise)
   PLATFORM?: D1Database // PRISIM's list of hotels (platform-migrations/)
   HOTEL?: string // set by enterHotel(): the hotel this Env is narrowed to
+  HOTEL_MODULES?: string[] // set by enterHotel(): the parts of PRISIM that hotel has (hotelModules.ts); unset = all
   PRISIM_STAFF?: string // secret: emails of the PRISIM team, comma separated (npx wrangler secret put PRISIM_STAFF)
   BACKUPS?: R2Bucket // the BTI app API only: daily backups (src/backup.ts), a bucket the app never serves
   SUPABASE_URL: string
@@ -117,10 +119,12 @@ export async function outletAccess(env: Env): Promise<OutletAccess> {
   return (row && cleanOutletAccess(JSON.parse(row.value))) || {}
 }
 
-/** What this login may do right now: its role, narrowed by its outlet. */
+/** What this login may do right now: its role, narrowed by its outlet, and by the modules its hotel has. */
 export async function rightsOf(env: Env, user: User) {
   const [m, access] = await Promise.all([matrix(env), outletAccess(env)])
-  return rightsFor(m, access, user.role, user.branch)
+  const rights = rightsFor(m, access, user.role, user.branch)
+  for (const k of Object.keys(rights) as (keyof typeof rights)[]) if (!hotelHasPermission(env.HOTEL_MODULES, k)) rights[k] = []
+  return rights
 }
 
 /* ---------- Helpers ---------- */

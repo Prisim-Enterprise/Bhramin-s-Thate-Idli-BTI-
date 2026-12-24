@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { actionsFor, effectiveRole, type OutletAccess } from '../data/access'
 import { saveDeductionRules, saveOutletInfo, useDeductionRules, useOutletInfo } from '../data/controlData'
+import { applyHotel, hotelHas, type HotelInfo } from '../data/hotel'
 import { DEFAULT_PERMISSIONS, setBranchScope, type Action, type DeductionRules, type ModuleId, type PermissionMatrix, type RoleId } from '../data/mock'
 
 type Ctx = {
@@ -14,8 +15,11 @@ type Ctx = {
   setOutletAccess: (a: OutletAccess) => void
   permissions: PermissionMatrix
   setPermissions: (p: PermissionMatrix) => void
-  /** May this login do this? Its role, narrowed by its outlet. */
+  /** May this login do this? Its role, narrowed by its outlet, and only in modules its hotel has. */
   can: (module: ModuleId, action?: Action) => boolean
+  /** The hotel this login works in (null: the built-in BTI setup, every module). Its outlets fill the branch lists. */
+  hotel: HotelInfo | null
+  setHotel: (h: HotelInfo | null) => void
   ocrEnabled: Record<string, boolean>
   toggleOcr: (branchId: string) => void
   deductions: DeductionRules
@@ -60,12 +64,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => save('prisim.outletAccess', outletAccess), [outletAccess])
   useEffect(() => save('prisim.permissions', permissions), [permissions])
 
+  const [hotel, setHotelState] = useState<HotelInfo | null>(null)
+  const setHotel = (h: HotelInfo | null) => { applyHotel(h); setHotelState(h) }
+
   const can = (module: ModuleId, action: Action = 'view') =>
-    actionsFor(permissions, outletAccess, role, outlet, module).includes(action)
+    hotelHas(module) && actionsFor(permissions, outletAccess, role, outlet, module).includes(action)
   const toggleOcr = (id: string) => { const o = outlets[id]; if (o) saveOutletInfo({ ...o, ocr: !o.ocr }, '') }
 
   return (
-    <AppContext.Provider value={{ role, setRole, outlet, setOutlet, outletAccess, setOutletAccess, permissions, setPermissions, can, ocrEnabled, toggleOcr, deductions, setDeductions }}>
+    <AppContext.Provider value={{ role, setRole, outlet, setOutlet, outletAccess, setOutletAccess, permissions, setPermissions, can, hotel, setHotel, ocrEnabled, toggleOcr, deductions, setDeductions }}>
       {children}
     </AppContext.Provider>
   )

@@ -4,12 +4,15 @@ import { forgetSession, offlineSession, supabase } from '../lib/supabase'
 import { switchOwner, syncAll } from '../data/cloudStore'
 import { outletOf } from '../data/access'
 import { DEFAULT_PERMISSIONS, ROLES, type PermissionMatrix, type RoleId } from '../data/mock'
-import { API_ON, getMe, getPermissions, getPickedHotel } from '../lib/api'
+import { API_ON, ApiError, getMe, getPermissions, getPickedHotel, type Me } from '../lib/api'
+import { cacheHotel, cachedHotel, currentHotel, sameHotel } from '../data/hotel'
 import { useApp } from './AppContext'
 
 type Auth = {
   enabled: boolean // false = demo login (no Supabase keys)
   loading: boolean
+  /** Why this login's hotel can't use PRISIM right now (paused by PRISIM, or still being set up), or null. */
+  blocked: string | null
   session: Session | null
   email: string | null
   signIn: (email: string, password: string) => Promise<string | null> // returns an error message, or null
@@ -30,11 +33,13 @@ export function fillPermissions(m: Partial<Record<RoleId, Partial<PermissionMatr
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { setRole, setOutlet, setPermissions, setOutletAccess } = useApp()
+  const { setRole, setOutlet, setPermissions, setOutletAccess, setHotel } = useApp()
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(!!supabase)
   const [me, setMe] = useState<{ id: string; role: string; branch: string } | null>(null)
   const [applied, setApplied] = useState('')
+  const [hotelFor, setHotelFor] = useState('') // the login (owner below) whose hotel is in place
+  const [blocked, setBlocked] = useState<string | null>(null)
 
   useEffect(() => {
     if (!supabase) return
@@ -70,6 +75,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const owner = hotel ? `${userId}@${hotel}` : userId
   const identity = userId ? `${userId}|${role}|${outlet ?? 'CK'}${hotel ? '|' + hotel : ''}` : ''
 
+  // The login's hotel: its outlets and modules. The copy kept in this browser is used at once (so a POS counter opens
+  // offline too), then the server's answer. A login on a new device waits for the server before anything is drawn,
+  // so it never sees another hotel's outlets.
+  const takeMe = (m: Me) => {
+    if (m.hotelInfo) {
+      if (!sameHotel(currentHotel(), m.hotelInfo)) setHotel(m.hotelInfo)
+      cacheHotel(owner, m.hotelInfo)
+    }
+    setBlocked(null)
+  }
+  const takeError = (e: unknown) => {
+    if (e instanceof ApiError && (e.body.suspended || e.body.setup)) setBlocked(e.message)
+  }
+  useEffect(() => {
+    if (!supabase || !API_ON || !userId) return
+    const kept = cachedHotel(owner)
+    setHotel(kept)
+    if (kept) setHotelFor(owner)
+    let live = true
+    getMe()
+      .then((m) => { if (live) { takeMe(m); setMe(m) } })
+      .catch((e: unknown) => { if (live) takeError(e) })
+      .finally(() => { if (live) setHotelFor(owner) })
+    return () => { live = false }
+  }, [owner]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Nothing is drawn for a login until its role, outlet and own copy of the data are in place,
   // so the last person's screens and records never show.
   useEffect(() => {
@@ -90,8 +121,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       getPermissions<PermissionMatrix>()
         .then((r) => { setPermissions(fillPermissions(r.matrix)); setOutletAccess(r.outlets ?? {}) })
         .catch(() => { /* keep the last known rules */ })
-      getMe().then((m) => setMe((old) => (old && old.id === m.id && old.role === m.role && old.branch === m.branch ? old : m)))
-        .catch(() => { /* keep what the sign-in token says */ })
+      getMe().then((m) => { takeMe(m); setMe((old) => (old && old.id === m.id && old.role === m.role && old.branch === m.branch ? old : m)) })
+        .catch(takeError) // otherwise keep what the sign-in token says
     }
     void syncAll()
     loadPermissions()
@@ -102,10 +133,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const watch = setInterval(() => {
       if (!API_ON || document.visibilityState !== 'visible') return
       getMe().then((m) => {
+        takeMe(m) // modules or outlets changed by PRISIM also reach an open screen within a minute
         if (m.id !== userId || (roleFrom(m.role) === role && (outletOf(m.branch) ?? null) === (outlet ?? null))) return
         setMe(m)
         void supabase?.auth.refreshSession().catch(() => { /* the server's answer is used meanwhile */ })
-      }).catch(() => { /* offline: keep what we have */ })
+      }).catch(takeError) // offline: keep what we have
     }, ROLE_CHECK_MS)
     return () => { document.removeEventListener('visibilitychange', onFocus); clearInterval(watch) }
   }, [ready, identity, setPermissions, setOutletAccess]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -122,11 +154,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Supabase can't sign out without internet, so also remove the sign-in from this device.
     const { error } = navigator.onLine ? await supabase.auth.signOut() : { error: true }
     if (error) { forgetSession(); setSession(null) }
+    setBlocked(null)
     return true
   }
 
   return (
-    <AuthContext.Provider value={{ enabled: !!supabase, loading: loading || (!!identity && !ready), session, email: session?.user.email ?? null, signIn, signOut }}>
+    <AuthContext.Provider value={{ enabled: !!supabase, loading: loading || (!!identity && !ready) || (API_ON && !!userId && hotelFor !== owner), blocked, session, email: session?.user.email ?? null, signIn, signOut }}>
       {children}
     </AuthContext.Provider>
   )

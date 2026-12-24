@@ -54,7 +54,8 @@ export function hotelEnv(env: Env, hotel: Hotel, withFiles = true): Env | null {
   const db = binding(env, hotel.dbBinding) as D1Database | undefined
   const files = binding(env, hotel.filesBinding) as R2Bucket | undefined
   if (!db || (withFiles && !files)) return null
-  return { ...env, DB: db, FILES: files as R2Bucket, HOTEL: hotel.id }
+  const modules = Array.isArray(hotel.data.modules) ? (hotel.data.modules as string[]) : undefined
+  return { ...env, DB: db, FILES: files as R2Bucket, HOTEL: hotel.id, HOTEL_MODULES: modules }
 }
 
 /** PRISIM's own team (the Worker secret PRISIM_STAFF, emails separated by commas): they run the Control Panel. */
@@ -190,4 +191,22 @@ export async function changeHotel(env: Env, hotel: Hotel, change: { name?: strin
     .bind(change.name ?? hotel.name, status, JSON.stringify(data), new Date().toISOString(), by, hotel.id).run()
   forgetHotels()
   return (await hotelById(env, hotel.id))!
+}
+
+/** What the PRISIM app needs to know about the hotel it is working in: its name, details, outlets and modules. */
+export function hotelInfo(hotel: Hotel) {
+  const d = hotel.data
+  return {
+    id: hotel.id, name: hotel.name, status: hotel.status,
+    city: d.city ?? '', legalName: d.legalName ?? '', gstin: d.gstin ?? '', address: d.address ?? '', phone: d.phone ?? '',
+    outlets: Array.isArray(d.outlets) ? d.outlets : null, // null: not recorded (the app keeps its built-in list)
+    modules: Array.isArray(d.modules) ? d.modules : null, // null: every module
+  }
+}
+
+/** Is this a place a login of this hotel can be tied to: head office, or one of its outlets? Hotels with no outlet list accept any. */
+export function isHotelPlace(hotel: Hotel, branch: unknown): boolean {
+  if (branch === 'HO') return true
+  const outlets = hotel.data.outlets
+  return !Array.isArray(outlets) || outlets.some((o) => (o as { id?: unknown })?.id === branch)
 }

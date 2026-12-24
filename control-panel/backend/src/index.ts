@@ -2,7 +2,7 @@ import { cleanMatrix, cleanOutletAccess } from '../../../software/backend/src/pe
 import { UserError, createLogin, listLogins, updateLogin } from '../../../software/backend/src/users'
 import { audit, cache, cors, json, matrix, outletAccess, saveSetting, setting, systemState, userFrom, type Env, type User } from '../../../software/backend/src/core'
 import {
-  HotelError, changeHotel, cleanDetails, enterHotel, hotelById, insertHotel, isConnected, isStaff, listHotels, logPlatform,
+  HotelError, changeHotel, cleanDetails, enterHotel, hotelById, insertHotel, isConnected, isHotelPlace, isStaff, listHotels, logPlatform,
   platformLog, removeNewHotel, type Hotel,
 } from '../../../software/backend/src/hotels'
 import { ALL_HOTEL_MODULES, cleanHotelModules } from '../../../software/backend/src/hotelModules'
@@ -106,7 +106,7 @@ async function handle(req: Request, platformEnv: Env): Promise<Response> {
     return json({ ...entered.user, staff: true, hotelName: entered.hotel.name, hotelStatus: entered.hotel.status })
   }
   if (entered instanceof Response) return entered
-  const { env, user } = entered
+  const { env, user, hotel } = entered
 
   // GET /api/system -> are the dashboards turned off?   POST /api/system {off, message}
   if (parts[1] === 'system') {
@@ -149,6 +149,11 @@ async function handle(req: Request, platformEnv: Env): Promise<Response> {
   // Logins: GET /api/users, POST /api/users, PATCH /api/users/:id
   if (parts[1] === 'users') {
     try {
+      // A login is tied to head office or one of this hotel's own outlets.
+      if ((req.method === 'POST' || req.method === 'PATCH')) {
+        const peek = (await req.clone().json().catch(() => ({}))) as Record<string, unknown>
+        if ('branch' in peek && !isHotelPlace(hotel, peek.branch)) return json({ error: `${String(peek.branch)} isn't one of ${hotel.name}'s outlets.` }, 400)
+      }
       if (req.method === 'GET' && !parts[2]) return json(await listLogins(env, user.hotel))
       if (req.method === 'POST' && !parts[2]) {
         const login = await createLogin(env, (await req.json()) as Record<string, unknown>, user.hotel)

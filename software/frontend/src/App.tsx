@@ -3,7 +3,8 @@ import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-rou
 import { ArrowLeft } from 'lucide-react'
 import Layout, { HUBS, type HubId } from './components/Layout'
 import { NoAccess } from './components/ui'
-import { DashboardsOffScreen } from './components/DashboardsOff'
+import { DashboardsOffScreen, HotelBlockedScreen } from './components/DashboardsOff'
+import { hotelHas, hotelOpens } from './data/hotel'
 import { useSystem } from './data/systemStore'
 import { useApp } from './context/AppContext'
 import { useAuth } from './context/AuthContext'
@@ -62,8 +63,20 @@ const PlatformApp = platformPage ? lazy(platformPage) : null
 
 function Guard({ module, anyOf, children }: { module: ModuleId; anyOf?: ModuleId[]; children: ReactNode }) {
   const { can } = useApp()
+  if (!(anyOf ?? [module]).some((m) => hotelHas(m))) return <NotInPlan />
   if (!(anyOf ?? [module]).some((m) => can(m))) return <NoAccess module={MODULES.find((m) => m.id === module)?.name ?? module} />
   return <>{children}</>
+}
+
+/** A page from a module the hotel doesn't have (switched off by PRISIM in the Control Panel). */
+function NotInPlan() {
+  const { hotel } = useApp()
+  return (
+    <div className="mx-auto mt-20 max-w-md rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+      <p className="text-base font-semibold text-slate-800">Not switched on</p>
+      <p className="mt-1 text-sm text-slate-500">This part of PRISIM isn't switched on for {hotel?.name ?? 'your hotel'}. To add it, please contact PRISIM.</p>
+    </div>
+  )
 }
 
 // central: company-wide pages, for Central Kitchen logins only.
@@ -158,6 +171,8 @@ function Portal({ routes }: { routes: R[] }) {
   if (auth.enabled && auth.loading) return null
   if (auth.enabled && !auth.session) return <Navigate to="/" replace />
   // An admin turned the dashboards off: everyone else sees a notice until it's turned back on.
+  // PRISIM paused this hotel, or it is still being set up.
+  if (auth.blocked) return <HotelBlockedScreen message={auth.blocked} />
   if (system?.off && role !== 'admin') return <DashboardsOffScreen message={system.message} at={system.at} />
   return (
     <Layout>
@@ -167,6 +182,7 @@ function Portal({ routes }: { routes: R[] }) {
             // An accounting-only login is sent back to Accounting from any other page.
             accountingOnly(role) && !(r.path === 'accounting' || r.path.startsWith('accounting/') || HUBS.accounting.items.some((i) => i.to === '/admin/' + r.path)) ? <Navigate to={ACCOUNTING_HOME} replace /> :
             r.central && outlet ? <NoAccess module="this page (Central Kitchen only)" /> :
+            !hotelOpens('/admin/' + r.path) ? <NotInPlan /> :
             <Guard module={r.module} anyOf={r.anyOf}>
               {hubFor(r.path) && <BackLink hub={hubFor(r.path)!} />}
               {r.el}

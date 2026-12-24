@@ -13,6 +13,7 @@ import { usePos, usePosSync } from '../data/posStore'
 import { usePosBooksSync } from '../data/posBooks'
 import { IS_DEMO } from '../config'
 import Logo from './Logo'
+import { hotelOpens } from '../data/hotel'
 import { branchName, type ModuleId } from '../data/mock'
 
 export type NavItem = {
@@ -21,8 +22,8 @@ export type NavItem = {
   central?: boolean  // Central Kitchen logins only: company-wide, so never shown at an outlet
   big?: boolean      // rendered as a large button
 }
-/** Can this role open the nav item? */
-export const canSee = (i: NavItem, can: (m: ModuleId) => boolean) => (i.anyOf ?? [i.module]).some((m) => can(m))
+/** Can this role open the nav item (and does its hotel have that part of PRISIM)? */
+export const canSee = (i: NavItem, can: (m: ModuleId) => boolean) => hotelOpens(i.to) && (i.anyOf ?? [i.module]).some((m) => can(m))
 export type NavGroup = { section: string; items: NavItem[] }
 
 
@@ -84,7 +85,7 @@ const PORTALS = {
 }
 
 export default function Layout({ children }: { children: ReactNode }) {
-  const { can, role, outlet } = useApp()
+  const { can, role, outlet, hotel } = useApp()
   const auth = useAuth()
   usePosSync(auth.email, outlet, can('sales'))
   // POS sales into the books: company-wide, so only a Central Kitchen login with accounts rights keeps them posted.
@@ -138,6 +139,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {role === 'admin' && <DashboardsOffBanner />}
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-2.5 backdrop-blur lg:px-6">
           <button className="text-slate-600 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
+          {hotel && <span className="truncate text-sm font-semibold text-slate-900" title="Your hotel">{hotel.name}</span>}
           <span className={`hidden rounded-md px-2 py-0.5 text-xs font-semibold sm:inline ${p.chip}`}>{p.name}</span>
           <span className="hidden text-sm text-slate-500 md:inline">
             {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}

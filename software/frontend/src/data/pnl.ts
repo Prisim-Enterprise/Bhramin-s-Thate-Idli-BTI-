@@ -1,6 +1,7 @@
 import { AGGREGATOR_COMMISSION, AGGREGATOR_SHARE, ALL_BRANCHES, BRANCH_COSTS, CENTRAL_COSTS, LAST_MONTH } from './mock'
 
-export const OUTLETS = ALL_BRANCHES.filter((b) => b.id !== 'CK')
+/** The hotel's outlets (not the central kitchen). A function: the list changes with the hotel signed in. */
+export const outlets = () => ALL_BRANCHES.filter((b) => b.id !== 'CK')
 export const CENTRAL_TOTAL = CENTRAL_COSTS.salaries + CENTRAL_COSTS.rent + CENTRAL_COSTS.utilities
 
 export type Period = 'this' | 'last'
@@ -8,9 +9,9 @@ export type Period = 'this' | 'last'
 // Builds the P&L for a set of outlets. Central kitchen/head office costs are
 // shared out by each outlet's share of total sales.
 export function buildPnl(ids: string[], period: Period) {
-  const salesOf = (id: string) => (period === 'this' ? OUTLETS.find((b) => b.id === id)?.sales ?? 0 : LAST_MONTH[id]?.sales ?? 0)
-  const fcOf = (id: string) => (period === 'this' ? OUTLETS.find((b) => b.id === id)?.foodCost ?? 0 : LAST_MONTH[id]?.foodCost ?? 0)
-  const allSales = OUTLETS.reduce((s, b) => s + salesOf(b.id), 0)
+  const salesOf = (id: string) => (period === 'this' ? outlets().find((b) => b.id === id)?.sales ?? 0 : LAST_MONTH[id]?.sales ?? 0)
+  const fcOf = (id: string) => (period === 'this' ? outlets().find((b) => b.id === id)?.foodCost ?? 0 : LAST_MONTH[id]?.foodCost ?? 0)
+  const allSales = outlets().reduce((s, b) => s + salesOf(b.id), 0)
 
   const sum = (f: (id: string) => number) => ids.reduce((s, id) => s + f(id), 0)
   const c = (k: keyof (typeof BRANCH_COSTS)[string]) => sum((id) => BRANCH_COSTS[id]?.[k] ?? 0)

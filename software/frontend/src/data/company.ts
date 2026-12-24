@@ -1,4 +1,5 @@
 import { cloudStore } from './cloudStore'
+import { currentHotel } from './hotel'
 
 // The company, as in Tally's Company Creation. One company; each outlet is a cost centre.
 
@@ -32,21 +33,36 @@ export function fyStartOf(date: string) {
 }
 export const fyEndOf = (from: string) => `${Number(from.slice(0, 4)) + 1}-03-31`
 
-/** Starting values for the first Company Creation (from the company's own GST and Zomato records). */
+// The state each GSTIN starts with (its first two digits).
+const GST_STATES: Record<string, string> = {
+  '01': 'Jammu and Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh', '05': 'Uttarakhand', '06': 'Haryana',
+  '07': 'Delhi', '08': 'Rajasthan', '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh', '13': 'Nagaland',
+  '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura', '17': 'Meghalaya', '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand',
+  '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat', '26': 'Dadra and Nagar Haveli and Daman and Diu',
+  '27': 'Maharashtra', '29': 'Karnataka', '30': 'Goa', '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry',
+  '35': 'Andaman and Nicobar Islands', '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh',
+}
+
+/**
+ * Starting values for the first Company Creation: from the hotel's details as PRISIM recorded them in the Control Panel
+ * (legal name, GSTIN, address, phone). Without them (demo copies), BTI's own, from its GST and Zomato records.
+ */
 export function companyDefaults(today: string): Omit<Company, 'updatedBy' | 'updatedAt'> {
   const fy = fyStartOf(today)
+  const h = currentHotel()
+  const gstin = h ? (h.gstin ?? '') : '29AAQFP6766L1Z5'
   return {
     id: 'main',
-    name: 'PEP Hospitality and Services LLP',
-    mailingName: "Brahmins' Thatte Idli",
-    address: '',
-    state: 'Karnataka',
+    name: h ? h.legalName || h.name : 'PEP Hospitality and Services LLP',
+    mailingName: h ? h.name : "Brahmins' Thatte Idli",
+    address: h?.address ?? '',
+    state: GST_STATES[gstin.slice(0, 2)] ?? '',
     country: 'India',
     pincode: '',
-    phone: '',
+    phone: h?.phone ?? '',
     email: '',
-    gstin: '29AAQFP6766L1Z5',
-    pan: 'AAQFP6766L',
+    gstin,
+    pan: gstin.length === 15 ? gstin.slice(2, 12) : '',
     gstRegType: 'Regular',
     fyFrom: fy,
     booksFrom: fy,

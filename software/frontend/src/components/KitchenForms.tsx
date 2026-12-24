@@ -7,7 +7,7 @@ import { CK, addMove, raiseIndent, rateOf, type Indent, type MoveLine, type Stoc
 import { itemKey } from '../data/inventory'
 
 const today = () => new Date().toLocaleDateString('en-CA')
-const OUTLETS = ALL_BRANCHES.filter((b) => b.id !== CK)
+const outlets = () => ALL_BRANCHES.filter((b) => b.id !== CK) // read while drawing: the hotel's outlets
 
 /** Item lines with quantity (and rate, for goods received). Known items fill in their unit and rate. */
 function Lines({ lines, setLines, stock, withRate, showStock }: {
@@ -71,7 +71,7 @@ function Dialog({ title, onClose, children, footer }: { title: string; onClose: 
 export function MoveDialog({ kind, stock, indent, onClose, onDone }: { kind: 'in' | 'out'; stock: StockItem[]; indent?: Indent; onClose: () => void; onDone: (msg: string) => void }) {
   const auth = useAuth()
   const [date, setDate] = useState(today())
-  const [party, setParty] = useState(indent?.branch ?? (kind === 'out' ? OUTLETS[0].id : ''))
+  const [party, setParty] = useState(indent?.branch ?? (kind === 'out' ? outlets()[0].id : ''))
   const [note, setNote] = useState('')
   const [lines, setLines] = useState<MoveLine[]>(() => indent
     ? indent.lines.filter((l) => l.qty > l.sent).map((l) => ({ item: l.item, unit: l.unit, qty: Math.round((l.qty - l.sent) * 1000) / 1000, rate: rateOf(stock, l.item, l.unit) }))
@@ -95,7 +95,7 @@ export function MoveDialog({ kind, stock, indent, onClose, onDone }: { kind: 'in
         <label className="text-xs font-medium text-slate-600">Date<input type="date" max={today()} className={inputCls + ' mt-1'} value={date} onChange={(e) => setDate(e.target.value)} /></label>
         {kind === 'out' ? (
           <label className="text-xs font-medium text-slate-600">To outlet
-            <select aria-label="To outlet" className={inputCls + ' mt-1'} value={party} disabled={!!indent} onChange={(e) => setParty(e.target.value)}>{OUTLETS.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+            <select aria-label="To outlet" className={inputCls + ' mt-1'} value={party} disabled={!!indent} onChange={(e) => setParty(e.target.value)}>{outlets().map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
         ) : (
           <label className="text-xs font-medium text-slate-600">From (vendor / person)<input className={inputCls + ' mt-1'} value={party} placeholder="e.g. farmer, market" onChange={(e) => setParty(e.target.value)} /></label>
         )}
@@ -112,7 +112,7 @@ export function MoveDialog({ kind, stock, indent, onClose, onDone }: { kind: 'in
 /** An outlet asks the Centre Kitchen for items. */
 export function IndentDialog({ stock, myBranch, onClose, onDone }: { stock: StockItem[]; myBranch: string | null; onClose: () => void; onDone: (msg: string) => void }) {
   const auth = useAuth()
-  const [branch, setBranch] = useState(myBranch ?? OUTLETS[0].id)
+  const [branch, setBranch] = useState(myBranch ?? outlets()[0].id)
   const [date, setDate] = useState(today())
   const [note, setNote] = useState('')
   const [lines, setLines] = useState<MoveLine[]>([{ item: '', unit: 'kg', qty: 0, rate: 0 }])
@@ -126,7 +126,7 @@ export function IndentDialog({ stock, myBranch, onClose, onDone }: { stock: Stoc
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button icon={CheckCircle2} disabled={!valid} onClick={save}>Send to Centre Kitchen</Button></>}>
       <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <label className="text-xs font-medium text-slate-600">From outlet
-          <select aria-label="From outlet" className={inputCls + ' mt-1'} value={branch} disabled={!!myBranch} onChange={(e) => setBranch(e.target.value)}>{OUTLETS.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+          <select aria-label="From outlet" className={inputCls + ' mt-1'} value={branch} disabled={!!myBranch} onChange={(e) => setBranch(e.target.value)}>{outlets().map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
         <label className="text-xs font-medium text-slate-600">Needed on<input type="date" className={inputCls + ' mt-1'} value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <label className="text-xs font-medium text-slate-600">Note<input className={inputCls + ' mt-1'} value={note} onChange={(e) => setNote(e.target.value)} /></label>
       </div>

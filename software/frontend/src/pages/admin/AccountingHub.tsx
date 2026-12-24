@@ -3,7 +3,7 @@ import { AddEntryButtons, EntriesList, useEntryTotals } from '../../components/D
 import { useApp } from '../../context/AppContext'
 import { BILLS, RECIPES, VENDOR_SPEND } from '../../data/mock'
 import { payOf, useStaff } from '../../data/controlData'
-import { OUTLETS, buildPnl } from '../../data/pnl'
+import { outlets, buildPnl } from '../../data/pnl'
 import Hub, { type HubStat } from './Hub'
 import { FOOD_COST_TARGET, profitLoss, purchases, useReportData } from '../../data/analytics'
 import { usePostedBills } from '../../data/inventory'
@@ -13,7 +13,7 @@ import { useBills } from '../../data/billStore'
 // Accounting home: one big button per report, plus day entries (typed in or read from a PDF).
 export default function AccountingHub() {
   const { can, deductions } = useApp()
-  const p = buildPnl(OUTLETS.map((b) => b.id), 'this')
+  const p = buildPnl(outlets().map((b) => b.id), 'this')
   const pay = useStaff().filter((e) => e.active && e.basic > 0).map((e) => payOf(e, deductions))
   const owed = VENDOR_SPEND.reduce((s, v) => s + v.bought - v.paid, 0)
   const foodSold = RECIPES.reduce((s, r) => s + r.price * r.sold, 0)

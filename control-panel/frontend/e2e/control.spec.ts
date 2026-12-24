@@ -152,7 +152,7 @@ test('Deductions and Salary: rules, staff and a month approved then paid', async
 test('Hotels: add a hotel with outlets, modules and its admin; it waits for setup, and its details can be changed', async ({ page }) => {
   const errors = watchErrors(page)
   await openAsAdmin(page)
-  await page.getByRole('link', { name: 'Hotels' }).click()
+  await page.getByRole('link', { name: 'Hotels', exact: true }).click()
   await expect(page.getByRole('row', { name: /Brahmins' Thatte Idli/ })).toContainText('Active')
   await expect(page.getByRole('row', { name: /Brahmins' Thatte Idli/ })).toContainText('10 of 10')
 

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const files = []
-for (const name of ['access', 'switch']) {
+for (const name of ['access', 'switch', 'hotel']) {
   const outfile = join(tmpdir(), `bti-${name}-test.mjs`)
   await build({
     entryPoints: [`tests/${name}.test.ts`],

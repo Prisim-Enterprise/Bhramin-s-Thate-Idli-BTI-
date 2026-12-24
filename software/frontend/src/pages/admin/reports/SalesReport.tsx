@@ -7,7 +7,7 @@ import { usePosDays } from '../../../data/posDays'
 import type { PosDay } from '../../../lib/api'
 import { monthName, useReportData } from '../../../data/analytics'
 import { AGGREGATOR_COMMISSION, AGGREGATOR_SHARE, BRANCHES, LAST_MONTH, PAYMENT_SPLIT, RECIPES, SALES_TREND, branchName, inr } from '../../../data/mock'
-import { OUTLETS } from '../../../data/pnl'
+import { outlets } from '../../../data/pnl'
 import { AddEntryButtons, EntrySales } from '../../../components/DayEntries'
 import { useEntries } from '../../../data/entries'
 import { useApp } from '../../../context/AppContext'
@@ -64,15 +64,15 @@ export default function SalesReport() {
   const entries = useEntries()
   const R = useReportData()
   const posDays = usePosDays().filter((x) => (!R.scope.month || x.date.startsWith(R.scope.month)) && (!R.scope.branch || x.branch === R.scope.branch))
-  const total = OUTLETS.reduce((s, b) => s + b.sales, 0)
-  const last = OUTLETS.reduce((s, b) => s + (LAST_MONTH[b.id]?.sales ?? 0), 0)
+  const total = outlets().reduce((s, b) => s + b.sales, 0)
+  const last = outlets().reduce((s, b) => s + (LAST_MONTH[b.id]?.sales ?? 0), 0)
   const change = ((total - last) / last) * 100
-  const ranked = [...OUTLETS].sort((a, b) => b.sales - a.sales)
+  const ranked = [...outlets()].sort((a, b) => b.sales - a.sales)
   const online = total * AGGREGATOR_SHARE
   const commission = online * AGGREGATOR_COMMISSION
   const counter = total - online
 
-  const week = SALES_TREND.map((d) => ({ day: d.day, total: OUTLETS.reduce((s, o) => s + (Number((d as Record<string, unknown>)[o.id]) || 0), 0) }))
+  const week = SALES_TREND.map((d) => ({ day: d.day, total: outlets().reduce((s, o) => s + (Number((d as Record<string, unknown>)[o.id]) || 0), 0) }))
   const busiest = week.reduce((a, b) => (b.total > a.total ? b : a))
   const quietest = week.reduce((a, b) => (b.total < a.total ? b : a))
 

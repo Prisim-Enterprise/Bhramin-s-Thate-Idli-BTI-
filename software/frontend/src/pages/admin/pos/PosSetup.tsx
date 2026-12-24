@@ -12,7 +12,7 @@ import { refreshConfig, saveConfig, usePos } from '../../../data/posStore'
 import { API_ON } from '../../../lib/api'
 import { OpsHeader } from '../ops/shared'
 
-const OUTLETS = ALL_BRANCHES.filter((b) => b.id !== 'CK')
+const hotelOutlets = () => ALL_BRANCHES.filter((b) => b.id !== 'CK') // read while drawing: the hotel's outlets
 const money = (paise: number) => String(paise / 100)
 
 // Prices and the GST rate stay as typed until they're saved, so half-typed numbers aren't changed.
@@ -119,7 +119,7 @@ export default function PosSetup() {
 
         {tab === 'outlets' && (
           <div className="grid gap-4 md:grid-cols-2">
-            {OUTLETS.map((b) => {
+            {hotelOutlets().map((b) => {
               const o = d.outlets[b.id] ?? blankOutlet()
               // From the last save: what still stops this outlet from billing.
               const missing = missingSetup(config, b.id)
@@ -218,7 +218,7 @@ function MenuEditor({ menu, onChange }: { menu: DraftItem[]; onChange: (m: Draft
                       <span className="min-w-0 flex-1">Price on Swiggy / Zomato / Rapido orders<span className="block text-xs text-slate-500">Empty: the same as at the counter.</span></span>
                       <span className="w-24"><input aria-label={`App price of ${i.name}`} placeholder={i.price || 'Price'} inputMode="decimal" className={inputCls + ' text-right'} value={i.appPrice} onChange={(e) => patch(i.id, { appPrice: e.target.value })} /></span>
                     </div>
-                    {OUTLETS.map((b) => {
+                    {hotelOutlets().map((b) => {
                       const o = i.outlets[b.id] ?? { price: '', off: false }
                       const set = (p: Partial<typeof o>) => patch(i.id, { outlets: { ...i.outlets, [b.id]: { ...o, ...p } } })
                       return (

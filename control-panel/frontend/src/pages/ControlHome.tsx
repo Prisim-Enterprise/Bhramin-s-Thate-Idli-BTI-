@@ -7,7 +7,7 @@ import { Card, PageHeader, Table } from '@bti/components/ui'
 import { Tile } from '@bti/components/report'
 import { DashboardPowerCard } from './DashboardPowerCard'
 import { useApp } from '@bti/context/AppContext'
-import { BRANCHES, ROLES, branchName } from '@bti/data/mock'
+import { BRANCHES, RESTAURANTS, ROLES, branchName } from '@bti/data/mock'
 import { fmtDateTime, niceDate } from '@bti/data/entries'
 import { useReportData } from '@bti/data/analytics'
 import { ACTION_WORDS, kindMany, kindOne } from '@bti/data/recordKinds'
@@ -76,7 +76,7 @@ export default function ControlHome() {
   if (ck.low.length) issues.push({ tone: 'amber', text: `${ck.low.length} Centre Kitchen item(s) at or below reorder level`, to: '/control/kitchen' })
 
   const summary: Record<string, string> = {
-    '/control/restaurants': `Brahmins' Thatte Idli · ${BRANCHES.length} locations`,
+    '/control/restaurants': `${RESTAURANTS[0]?.name ?? 'Restaurant'} · ${BRANCHES.length} locations`,
     '/control/branches': `${outlets.filter((x) => x.lastAny).length} of ${outlets.length} outlets sending data`,
     '/control/app': 'Every page of the app: who can open it, what it holds, open it',
     '/control/kitchen': `${ck.indents.filter((i) => i.status === 'open' || i.status === 'part').length} indent(s) waiting · ${ck.flows.length} movements`,

@@ -18,7 +18,7 @@ import { ODC_FOOD, ODC_GST, ODC_SALES, deleteOdc, isOdc, odcFigures, odcLines, s
 
 const r2 = (n: number) => Math.round(n * 100) / 100
 const today = () => new Date().toISOString().slice(0, 10)
-const OUTLETS = BRANCHES
+const outlets = () => BRANCHES // read while drawing: this login's outlets
 const KIND: Record<OdcInfo['kind'], { label: string; short: string; party: string; icon: typeof ChefHat }> = {
   catering: { label: 'Catering service (we sell)', short: 'Catering', party: 'Customer name', icon: UtensilsCrossed },
   outsourced: { label: 'Outsourced food (outside cook / kitchen)', short: 'Outsourced', party: 'Cook / kitchen name', icon: ChefHat },
@@ -95,7 +95,7 @@ export default function OdcEntries() {
     ...list.map((v) => { const o = v.odc!, x = odcFigures(v); return [v.date, branchName(v.branch), KIND[o.kind].short, o.party, o.items, o.persons ?? '', x.base, x.gst, o.withGst ? ODC_GST : 0, x.total, o.via === 'bank' ? o.bank ?? 'bank' : o.via, v.refNo ?? '', v.type] }),
   ])
   const picker = <>
-    <ScopePicker months={months} month={month} setMonth={setMonth} branch={branch} setBranch={setBranch} monthName={monthName} branches={OUTLETS} />
+    <ScopePicker months={months} month={month} setMonth={setMonth} branch={branch} setBranch={setBranch} monthName={monthName} branches={outlets()} />
     {canEdit && !f && <Button icon={Plus} onClick={() => { setF(blank(kind || 'catering', branch || 'B1')); setMsg(null); setReadNote(null) }}>New ODC entry</Button>}
     {canEdit && !f && (
       <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border-2 border-[#18181b] bg-white px-4 py-2 text-sm font-semibold text-[#18181b] hover:bg-[#f4f4f5]">
@@ -128,7 +128,7 @@ export default function OdcEntries() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">Date</span><input aria-label="Date" type="date" className={inputCls} value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">Outlet</span>
-              <select aria-label="Outlet" className={inputCls} value={f.branch} onChange={(e) => set({ branch: e.target.value })}>{OUTLETS.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+              <select aria-label="Outlet" className={inputCls} value={f.branch} onChange={(e) => set({ branch: e.target.value })}>{outlets().map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
             <label className="block sm:col-span-2"><span className="mb-1 block text-xs font-medium text-slate-600">{KIND[f.kind].party}</span><input aria-label="Party" className={inputCls} value={f.party} onChange={(e) => set({ party: e.target.value })} placeholder={f.kind === 'catering' ? 'e.g. Ramesh – wedding at Hebbal' : 'e.g. Manjunath (holige cook)'} /></label>
             <label className="block sm:col-span-2 lg:col-span-3"><span className="mb-1 block text-xs font-medium text-slate-600">Items / details</span><input aria-label="Items" className={inputCls} value={f.items} onChange={(e) => set({ items: e.target.value })} placeholder={f.kind === 'catering' ? 'e.g. Thatte idli, vada, chutney, sambar' : 'e.g. 200 holige, 5 kg kesari bath'} /></label>
             {f.kind === 'catering' && <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">Persons / plates</span><input aria-label="Persons" type="number" min="0" className={inputCls} value={f.persons} onChange={(e) => set({ persons: e.target.value })} /></label>}

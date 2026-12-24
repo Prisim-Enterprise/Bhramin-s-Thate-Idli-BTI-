@@ -54,7 +54,8 @@ const settingStore = cloudStore<Saved>('prisim.controlSettings', { kind: 'contro
 
 export const DEFAULT_PURCHASE_RULES: PurchaseRules = { managerLimit: 10000, accountantLimit: 50000, basketPct: 3, requireIndent: true }
 const DEFAULTS: { [K in Setting['id']]: Extract<Setting, { id: K }> } = {
-  restaurants: { id: 'restaurants', list: RESTAURANTS.map((r) => ({ id: r.id, name: r.name, gstin: r.gstin })) },
+  // Read when asked: the restaurant takes the name of the hotel signed in (data/hotel.ts).
+  get restaurants() { return { id: 'restaurants' as const, list: RESTAURANTS.map((r) => ({ id: r.id, name: r.name, gstin: r.gstin })) } },
   'purchase-rules': { id: 'purchase-rules', rules: DEFAULT_PURCHASE_RULES },
   'company-integrations': { id: 'company-integrations', list: [] },
   connections: { id: 'connections', list: [] },

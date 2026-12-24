@@ -371,6 +371,52 @@ test("changing a hotel's details, outlets and modules keeps the rest, and is log
   assert.deepEqual((await staffCp(null, 'PATCH', '/api/hotels/bti', { modules: all })).json.data.modules, all)
 })
 
+test("the app is told its hotel's name, details, outlets and modules", async () => {
+  const bti = (await api('bti-cashier', 'GET', '/api/me')).json.hotelInfo
+  assert.equal(bti.name, "Brahmins' Thatte Idli")
+  assert.equal(bti.gstin, '29AAQFP6766L1Z5')
+  assert.equal(bti.outlets.length, 10)
+  assert.equal(bti.modules.length, 10)
+  const demo = (await api('demo-admin', 'GET', '/api/me')).json.hotelInfo
+  assert.deepEqual([demo.name, demo.outlets, demo.modules], ['Demo Hotel', null, null], 'nothing recorded: the app keeps its own list, and every module')
+  assert.equal((await api('staff', 'GET', '/api/me', undefined, 'demo')).json.hotelInfo.name, 'Demo Hotel')
+})
+
+test("a module switched off for a hotel is refused by the server for that hotel only", async (t) => {
+  // Demo keeps accounting and sales: no central kitchen, no bill reading, no POS.
+  assert.equal((await staffCp(null, 'PATCH', '/api/hotels/demo', { modules: ['sales'] })).status, 200)
+  const start = Date.now() + 200_000 // past every hotel lookup cached by the tests before
+  mock.timers.enable({ apis: ['Date'], now: start })
+  t.after(() => mock.timers.reset())
+  const indent = { branch: 'B1', date: '2026-12-24', items: [] }
+  const refused = await api('demo-admin', 'PUT', '/api/docs/indents/IN-1', indent)
+  assert.equal(refused.status, 403)
+  assert.equal((await api('demo-admin', 'PUT', '/api/docs/bills/BL-9', { vendor: 'x', branch: 'B1' })).status, 403)
+  const pos = await api('demo-admin', 'GET', '/api/pos/config')
+  assert.equal(pos.status, 403)
+  assert.equal(pos.json.module, 'pos')
+  assert.equal((await api('staff', 'GET', '/api/pos/config', undefined, 'demo')).status, 403, 'PRISIM staff too: it is the hotel that lacks it')
+  // What demo still has works, and BTI has everything.
+  assert.equal((await api('demo-admin', 'PUT', '/api/docs/dayEntries/D-1', { branch: 'B1', date: '2026-12-24' })).status, 200)
+  assert.equal((await api('bti-admin', 'PUT', '/api/docs/indents/IN-1', indent)).status, 200)
+  assert.equal((await api('bti-admin', 'GET', '/api/pos/config')).status, 200)
+  // Switched back on: allowed again once the app looks the hotel up again.
+  assert.equal((await staffCp(null, 'PATCH', '/api/hotels/demo', { modules: ['sales', 'kitchen', 'billreading', 'pos'] })).status, 200)
+  mock.timers.setTime(start + 31_000)
+  assert.equal((await api('demo-admin', 'PUT', '/api/docs/indents/IN-1', indent)).status, 200)
+  assert.equal((await api('demo-admin', 'GET', '/api/pos/config')).status, 200)
+})
+
+test("a login can only be tied to head office or one of its hotel's own outlets", async () => {
+  const bad = await staffCp('bti', 'POST', '/api/users', { email: 'far@bti.test', password: 'long-enough', role: 'cashier', branch: 'Z9' })
+  assert.equal(bad.status, 400)
+  assert.match(bad.json.error, /Z9 isn't one of Brahmins' Thatte Idli's outlets/)
+  assert.equal((await staffCp('bti', 'PATCH', '/api/users/' + btiCashierId, { branch: 'Z9' })).status, 400)
+  assert.equal((await staffCp('bti', 'PATCH', '/api/users/' + btiCashierId, { branch: 'B2' })).status, 200)
+  // Demo has no outlet list recorded, so any outlet code is taken there.
+  assert.equal((await staffCp('demo', 'POST', '/api/users', { email: 'far@demo.test', password: 'long-enough', role: 'cashier', branch: 'Z9' })).status, 200)
+})
+
 test('the nightly backup copies every working hotel into its own folder, plus the hotel list', async () => {
   await app.scheduled({}, env)
   const day = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)

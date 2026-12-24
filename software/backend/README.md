@@ -46,6 +46,14 @@ Without the secret, nobody can open the Control Panel.
    makes the tables, deploys both Workers and marks the hotel active (`scripts/add-hotel.mjs`).
 3. Commit the two `wrangler.toml` files, so later deploys keep the hotel connected.
 
+### What a hotel sees
+
+`/api/me` returns `hotelInfo` (name, details, outlets, modules). The app (frontend `src/data/hotel.ts`) fills its outlet
+lists with the hotel's own outlets, shows the hotel's name, starts Company Creation from its legal name and GSTIN, and
+hides every page of a module the hotel doesn't have (`src/hotelModules.ts`: permission modules and page paths).
+The server refuses the same: `core.ts rightsOf` drops the permission modules of switched-off modules, and the POS API
+answers 403 when POS billing is off. Logins can only be tied to head office or one of the hotel's own outlets.
+
 Suspending, reactivating, and changing a hotel's details, outlets and modules are on its page in the Control Panel;
 each change is written to `platform_log`. A suspension reaches the app within 30 seconds (hotel lookups are cached that long).
 

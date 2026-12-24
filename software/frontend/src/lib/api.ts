@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import type { OutletAccess } from '../data/access'
+import type { HotelInfo } from '../data/hotel'
 import type { PosBill, PosConfig } from '../data/posRules'
 
 // Talks to the BTI API on Cloudflare (D1 database + R2 files).
@@ -15,6 +16,11 @@ async function token(): Promise<string> {
   return t
 }
 
+/** A refusal from the server: its message, status and whole reply (e.g. suspended: true when the hotel is paused). */
+export class ApiError extends Error {
+  constructor(message: string, public status: number, public body: Record<string, unknown>) { super(message) }
+}
+
 // The hotel the PRISIM team picked in the Control Panel ('' = the login's own hotel). Sent as X-Hotel with every
 // request; the servers honour it for PRISIM staff only, so in the app (which never sets it) nothing changes.
 let pickedHotel = ''
@@ -28,9 +34,9 @@ export async function callAt(base: string, path: string, init: RequestInit = {})
     headers: { Authorization: `Bearer ${await token()}`, ...(pickedHotel ? { 'X-Hotel': pickedHotel } : {}), ...(init.headers ?? {}) },
   })
   if (!res.ok) {
-    let msg = ''
-    try { msg = ((await res.json()) as { error?: string }).error ?? '' } catch { /* not JSON */ }
-    throw new Error(msg || `Server error ${res.status}`)
+    let body: Record<string, unknown> = {}
+    try { body = (await res.json()) as Record<string, unknown> } catch { /* not JSON */ }
+    throw new ApiError(String(body.error ?? '') || `Server error ${res.status}`, res.status, body)
   }
   return res
 }
@@ -130,7 +136,7 @@ export async function listLogins(): Promise<Login[]> {
 }
 
 /** The signed-in login's role and branch as the server has them now (the sign-in token can be up to an hour old). */
-export type Me = { id: string; email: string; role: string; branch: string; hotel?: string | null; hotelName?: string; staff?: boolean }
+export type Me = { id: string; email: string; role: string; branch: string; hotel?: string | null; hotelName?: string; staff?: boolean; hotelInfo?: HotelInfo }
 export async function getMe(): Promise<Me> {
   return (await call('/api/me')).json() as Promise<Me>
 }

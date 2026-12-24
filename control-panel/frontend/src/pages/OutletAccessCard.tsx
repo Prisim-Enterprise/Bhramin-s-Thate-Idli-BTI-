@@ -7,7 +7,7 @@ import { ALL_BRANCHES, type ModuleId } from '@bti/data/mock'
 import { API_ON } from '@bti/lib/api'
 import { getPermissions, putOutletAccess } from '../lib/controlApi'
 
-const OUTLETS = ALL_BRANCHES.filter((b) => b.id !== 'CK')
+const outlets = () => ALL_BRANCHES.filter((b) => b.id !== 'CK') // read while drawing: the hotel's outlets
 const TONE = { role: 'bg-emerald-50 text-emerald-800', view: 'bg-amber-50 text-amber-800', none: 'bg-slate-100 text-slate-500' }
 
 // What each outlet may open. Works together with the role: an outlet's setting can only take away from it.
@@ -20,7 +20,7 @@ export default function OutletAccessCard() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const at = (a: OutletAccess, branch: string, m: ModuleId) => a[branch]?.[m] ?? 'role'
-  const dirty = OUTLETS.some((b) => OUTLET_MODULES.some((m) => at(draft, b.id, m.id) !== at(outletAccess, b.id, m.id)))
+  const dirty = outlets().some((b) => OUTLET_MODULES.some((m) => at(draft, b.id, m.id) !== at(outletAccess, b.id, m.id)))
 
   useEffect(() => {
     if (!API_ON) return
@@ -72,7 +72,7 @@ export default function OutletAccessCard() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {OUTLETS.map((b) => (
+            {outlets().map((b) => (
               <tr key={b.id}>
                 <td className="sticky left-0 whitespace-nowrap bg-white px-4 py-2 font-medium">{b.name}</td>
                 {OUTLET_MODULES.map((m) => {

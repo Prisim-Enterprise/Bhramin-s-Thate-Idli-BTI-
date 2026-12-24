@@ -1,7 +1,8 @@
 import { runBackup } from './backup'
 import { readBillWithSarvam, readStatementWithSarvam } from './sarvam'
 import { DEFAULT_PO_RULES, FILE_RULE, KIND_RULES, READ_BILL_RULE, OUTLET_READS_SHARED, OUTLET_WRITES_SHARED, allowed, canRead, outletOf, poChangeRefused, settlementChangeRefused, type PoRules } from './permissions'
-import { enterHotel } from './hotels'
+import { enterHotel, hotelInfo } from './hotels'
+import { hotelHasPath } from './hotelModules'
 import { posRoute } from './pos'
 import { UserError, listLogins } from './users'
 import {
@@ -35,7 +36,7 @@ async function handle(req: Request, platformEnv: Env): Promise<Response> {
   const isAdmin = user.role === 'admin'
 
   // GET /api/me
-  if (parts[1] === 'me') return json({ ...user, hotelName: hotel.name, staff })
+  if (parts[1] === 'me') return json({ ...user, hotelName: hotel.name, staff, hotelInfo: hotelInfo(hotel) })
 
   // GET /api/system -> are the dashboards turned off? (switched in the Control Panel)
   if (parts[1] === 'system') {
@@ -115,6 +116,7 @@ async function handle(req: Request, platformEnv: Env): Promise<Response> {
 
   // /api/pos/...: menu and settings, billing devices, bills, sales totals (see pos.ts)
   if (parts[1] === 'pos') {
+    if (!hotelHasPath(env.HOTEL_MODULES, '/admin/pos')) return json({ error: `POS billing isn't switched on for ${hotel.name}. Please contact PRISIM.`, module: 'pos' }, 403)
     const r = await posRoute(req, env, user, await rightsOf(env, user), parts.slice(2), (action, kind, id) => audit(env, user.email, action, kind, id))
     return json(r.body, r.status)
   }

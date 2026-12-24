@@ -8,6 +8,7 @@ import {
 import { useApp } from '../context/AppContext'
 import { accountingOnly, type ModuleId } from '../data/mock'
 import { HUBS } from './Layout'
+import { hotelOpens } from '../data/hotel'
 
 // Sidebar of the Centre Kitchen Dashboard: single tabs, sections and groups that fold open.
 export type SideLink = { to: string; label: string; icon: LucideIcon; module: ModuleId; anyOf?: ModuleId[]; central?: boolean; badge?: string }
@@ -62,7 +63,7 @@ export const allSideLinks = (): SideLink[] => adminSidebar().flatMap((e) => (e.k
 
 /** May this login open the link? Company-wide pages stay with the Central Kitchen. */
 export const canOpen = (l: SideLink, can: (m: ModuleId) => boolean, outlet: string | null) =>
-  !(l.central && outlet) && (l.anyOf ?? [l.module]).some((m) => can(m))
+  !(l.central && outlet) && hotelOpens(l.to) && (l.anyOf ?? [l.module]).some((m) => can(m))
 
 export default function AdminNav({ slim, onPick }: { slim: boolean; onPick: () => void }) {
   const { can: allowed, role, outlet } = useApp()
