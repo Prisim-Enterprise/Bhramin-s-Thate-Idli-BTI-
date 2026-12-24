@@ -67,7 +67,7 @@ type Edge = { from: string; to: string; kind: 'write' | 'view' | 'feed'; on: boo
 function Node({ id, refs, on, dim, children, className = '' }: { id: string; refs: React.MutableRefObject<Map<string, HTMLElement>>; on: boolean; dim: boolean; children: ReactNode; className?: string }) {
   return (
     <div ref={(el) => { if (el) refs.current.set(id, el); else refs.current.delete(id) }} data-node={id}
-      className={`relative z-10 rounded-xl border bg-white px-3 py-2 text-sm shadow-sm transition ${on ? 'border-[#7a2228] ring-2 ring-[#7a2228]/15' : 'border-slate-200'} ${dim ? 'opacity-35' : ''} ${className}`}>
+      className={`relative z-10 rounded-xl border bg-white px-3 py-2 text-sm shadow-sm transition ${on ? 'border-[#18181b] ring-2 ring-[#18181b]/15' : 'border-slate-200'} ${dim ? 'opacity-35' : ''} ${className}`}>
       {children}
     </div>
   )
@@ -90,11 +90,11 @@ function Wires({ box, refs, edges, tick }: { box: React.RefObject<HTMLDivElement
     }
     setPaths(out)
   }, [edges, tick, box, refs])
-  const color = (e: Edge) => (!e.on ? '#e2e8f0' : e.kind === 'write' ? '#7a2228' : e.kind === 'view' ? '#94a3b8' : '#d9a441')
+  const color = (e: Edge) => (!e.on ? '#e2e8f0' : e.kind === 'write' ? '#18181b' : e.kind === 'view' ? '#94a3b8' : '#a1a1aa')
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
       <defs>
-        {['#7a2228', '#94a3b8', '#d9a441', '#e2e8f0'].map((c) => (
+        {['#18181b', '#94a3b8', '#a1a1aa', '#e2e8f0'].map((c) => (
           <marker key={c} id={'arr' + c.slice(1)} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill={c} /></marker>
         ))}
       </defs>
@@ -237,9 +237,9 @@ export default function DataFlow() {
 
       <Card className="mt-4" title={pickedLogin ? `Flow for ${pickedLogin.name || pickedLogin.email} (${ROLES.find((r) => r.id === pickedLogin.role)?.name}, ${pickedLogin.branch === 'HO' ? 'all branches' : branchName(pickedLogin.branch)})` : pickedRole ? `Flow for the ${ROLES.find((r) => r.id === pickedRole)?.name} role` : 'Flow for every login'}
         actions={<span className="flex flex-wrap gap-3 text-xs text-slate-500">
-          <span className="flex items-center gap-1"><span className="h-0.5 w-5 bg-[#7a2228]" /> can change</span>
+          <span className="flex items-center gap-1"><span className="h-0.5 w-5 bg-[#18181b]" /> can change</span>
           <span className="flex items-center gap-1"><span className="h-0 w-5 border-t-2 border-dashed border-slate-400" /> view only</span>
-          <span className="flex items-center gap-1"><span className="h-0.5 w-5 bg-[#d9a441]" /> feeds report</span>
+          <span className="flex items-center gap-1"><span className="h-0.5 w-5 bg-[#a1a1aa]" /> feeds report</span>
         </span>}>
         <div className="overflow-x-auto">
           <div ref={box} className="relative grid min-w-[980px] grid-cols-4 gap-x-16 py-2">
@@ -248,12 +248,12 @@ export default function DataFlow() {
                 <Node key={r.id} id={'role:' + r.id} refs={refs} on={!!pickedRole} dim={false}>
                   <p className="font-semibold">{r.name}</p>
                   <p className="text-xs text-slate-500">{logins ? `${peopleIn(r.id).length} login(s)` : r.desc}</p>
-                  {pickedLogin && <p className="mt-1 text-xs font-medium text-[#7a2228]">{pickedLogin.email}</p>}
+                  {pickedLogin && <p className="mt-1 text-xs font-medium text-[#18181b]">{pickedLogin.email}</p>}
                 </Node>
               )) },
               { title: '2 · What they use', items: SCREENS.map((s) => (
                 <Node key={s.id} id={s.id} refs={refs} on={!!pickedRole && lit.has(s.id)} dim={!lit.has(s.id)}>
-                  <p className="flex items-center gap-1.5 font-medium"><s.icon size={15} className="text-[#7a2228]" />{s.label}</p>
+                  <p className="flex items-center gap-1.5 font-medium"><s.icon size={15} className="text-[#18181b]" />{s.label}</p>
                   <p className="text-xs text-slate-500">{s.note}</p>
                 </Node>
               )) },
@@ -269,12 +269,12 @@ export default function DataFlow() {
               }) },
               { title: '4 · What it feeds', items: REPORTS.map((r) => (
                 <Node key={r.id} id={r.id} refs={refs} on={!!pickedRole && lit.has(r.id)} dim={!lit.has(r.id)}>
-                  <Link to={r.to} className="font-medium hover:text-[#7a2228] hover:underline">{r.label}</Link>
+                  <Link to={r.to} className="font-medium hover:text-[#18181b] hover:underline">{r.label}</Link>
                 </Node>
               )) },
             ].map((col) => (
               <div key={col.title} className="flex flex-col justify-center gap-2.5">
-                <p className="mb-1 text-xs font-bold uppercase tracking-wide text-[#7a2228]">{col.title}</p>
+                <p className="mb-1 text-xs font-bold uppercase tracking-wide text-[#18181b]">{col.title}</p>
                 {col.items}
               </div>
             ))}
@@ -303,7 +303,7 @@ export default function DataFlow() {
           return (
             <div key={l.id} className={`flex flex-wrap items-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm ${l.active ? 'border-slate-200' : 'border-slate-200 opacity-60'}`}>
               <button className="min-w-[180px] text-left" onClick={() => { setPick(l.email); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
-                <span className="block font-semibold text-slate-900 hover:text-[#7a2228]">{l.name || l.email.split('@')[0]}</span>
+                <span className="block font-semibold text-slate-900 hover:text-[#18181b]">{l.name || l.email.split('@')[0]}</span>
                 <span className="block text-xs text-slate-500">{ROLES.find((x) => x.id === r)?.name} · {l.branch === 'HO' ? 'all branches' : branchName(l.branch)}{l.active ? '' : ' · turned off'}</span>
               </button>
               <ArrowRight size={16} className="text-slate-300" />
@@ -314,7 +314,7 @@ export default function DataFlow() {
               <ArrowRight size={16} className="text-slate-300" />
               <span className="text-slate-700">{counts.length ? counts.map(([k, n]) => `${n} ${k}`).join(' · ') : 'nothing saved in 30 days'}</span>
               <span className="ml-auto text-xs text-slate-500">{last ? `last active ${fmtDateTime(last)}` : l.lastSignIn ? `signed in ${fmtDateTime(l.lastSignIn)}` : 'never signed in'}</span>
-              <Link to={`/control/activity?email=${encodeURIComponent(l.email)}`} className="text-xs font-medium text-[#7a2228] hover:underline">Activity</Link>
+              <Link to={`/control/activity?email=${encodeURIComponent(l.email)}`} className="text-xs font-medium text-[#18181b] hover:underline">Activity</Link>
             </div>
           )
         })}

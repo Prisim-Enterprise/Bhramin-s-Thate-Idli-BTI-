@@ -144,7 +144,7 @@ function hubFor(path: string): HubId | null {
 
 function BackLink({ hub }: { hub: HubId }) {
   return (
-    <Link to={HUBS[hub].to} className="mx-auto mb-3 flex max-w-7xl items-center gap-1.5 text-sm font-medium text-[#7a2228] hover:underline print:hidden">
+    <Link to={HUBS[hub].to} className="mx-auto mb-3 flex max-w-7xl items-center gap-1.5 text-sm font-medium text-[#18181b] hover:underline print:hidden">
       <ArrowLeft size={16} /> {HUBS[hub].label}
     </Link>
   )

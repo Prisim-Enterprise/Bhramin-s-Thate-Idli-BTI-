@@ -78,7 +78,7 @@ export const ADMIN_NAV: NavGroup[] = [{ section: '', get items() { return allSid
 const PORTALS = {
   admin: {
     name: 'Centre Kitchen Dashboard', sub: BRAND_NAME, home: '/admin', nav: ADMIN_NAV,
-    aside: 'bg-[#2a0f12]', logo: 'bg-[#7a2228]', active: 'bg-[#d9a441]/20 text-[#f6e3b8]', chip: 'bg-[#fbf3e4] text-[#7a2228]',
+    aside: 'bg-[#0a0a0a]', logo: 'bg-[#18181b]', active: 'bg-white/15 text-white', chip: 'bg-[#f4f4f5] text-[#18181b]',
   },
 
 }
@@ -119,7 +119,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <Link to={p.home} className="flex flex-col items-center text-center">
               <Logo size={128} />
               <p className="mt-3 text-base font-semibold text-white">{p.name}</p>
-              <p className="text-xs text-[#d9a441]">{p.sub}</p>
+              <p className="text-xs text-[#a1a1aa]">{p.sub}</p>
             </Link>
           </div>
         </div>

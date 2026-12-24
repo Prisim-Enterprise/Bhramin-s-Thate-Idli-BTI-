@@ -72,7 +72,7 @@ export default function WholeApp() {
           {SETTINGS.map((s) => (
             <li key={s.to + s.label} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
               <span className="min-w-0 flex-1"><span className="block font-medium text-slate-900">{s.label}</span><span className="text-xs text-slate-500">{s.what}</span></span>
-              <Link to={s.to} className="inline-flex items-center gap-1 text-xs font-medium text-[#7a2228]">Open <ExternalLink size={12} /></Link>
+              <Link to={s.to} className="inline-flex items-center gap-1 text-xs font-medium text-[#18181b]">Open <ExternalLink size={12} /></Link>
             </li>
           ))}
         </ul>
@@ -94,12 +94,12 @@ export default function WholeApp() {
                 const Icon = l.icon
                 return (
                   <tr key={l.to} data-testid="app-page">
-                    <td><span className="flex items-center gap-2 font-medium text-slate-900"><Icon size={15} className="text-[#7a2228]" />{l.label}{l.central && <Badge tone="slate">CK only</Badge>}</span>
+                    <td><span className="flex items-center gap-2 font-medium text-slate-900"><Icon size={15} className="text-[#18181b]" />{l.label}{l.central && <Badge tone="slate">CK only</Badge>}</span>
                       <span className="block max-w-[16rem] whitespace-normal text-xs text-slate-400">{(() => { const ms = [...new Set(l.anyOf ?? [l.module])]; return ms.length > 3 ? 'Any of its pages’ permissions' : ms.map((m) => MODULE_NAME[m]).join(' or ') + ' permission' })()}</span></td>
                     <td className="max-w-[22rem] whitespace-normal"><span className="flex flex-wrap gap-1">{ROLES.filter((ro) => roleCan(ro.id, l)).map((ro) => <Badge key={ro.id} tone="violet">{ro.name}</Badge>)}</span></td>
                     <td className="tabular-nums">{r ? <>{r.n} <span className="text-xs text-slate-500">{r.what}</span>{r.alert && <span className="block text-xs font-medium text-amber-700">{r.alert}</span>}</> : <span className="text-slate-400">—</span>}</td>
                     <td className="whitespace-nowrap text-slate-500">{r?.last ? fmtDateTime(r.last) : '—'}</td>
-                    <td className="text-right"><Link to={l.to} className="inline-flex items-center gap-1 text-xs font-medium text-[#7a2228]">Open <ExternalLink size={12} /></Link></td>
+                    <td className="text-right"><Link to={l.to} className="inline-flex items-center gap-1 text-xs font-medium text-[#18181b]">Open <ExternalLink size={12} /></Link></td>
                   </tr>
                 )
               })}

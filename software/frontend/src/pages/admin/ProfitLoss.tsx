@@ -79,7 +79,7 @@ export default function ProfitLoss() {
       <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 print:hidden" role="tablist">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-            className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold ${tab === t.id ? 'bg-[#7a2228] text-white' : 'text-slate-600 hover:bg-[#fbf3e4]'}`}>{t.label}</button>
+            className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold ${tab === t.id ? 'bg-[#18181b] text-white' : 'text-slate-600 hover:bg-[#f4f4f5]'}`}>{t.label}</button>
         ))}
       </div>
       {tab === 'mis' ? <MisReport d={R.d} scope={R.scope} />
@@ -116,9 +116,9 @@ export default function ProfitLoss() {
               {rows.map((r, i) => (
                 <Fragment key={i}>
                   {r.kind === 'head' ? (
-                    <tr><td colSpan={3} className="px-4 pb-1 pt-4 text-xs font-bold uppercase tracking-wide text-[#7a2228]">{r.label}</td></tr>
+                    <tr><td colSpan={3} className="px-4 pb-1 pt-4 text-xs font-bold uppercase tracking-wide text-[#18181b]">{r.label}</td></tr>
                   ) : (
-                    <tr className={r.kind === 'grand' ? 'bg-[#fdf8ee] text-base font-bold' : r.kind === 'total' ? 'border-t border-slate-200 font-semibold' : ''}>
+                    <tr className={r.kind === 'grand' ? 'bg-[#fafafa] text-base font-bold' : r.kind === 'total' ? 'border-t border-slate-200 font-semibold' : ''}>
                       <td className={`px-4 py-1.5 ${r.kind === 'line' ? 'pl-8 text-slate-700' : ''}`}>{r.label}</td>
                       <td className={`px-4 text-right tabular-nums ${(r.v ?? 0) < 0 && r.kind !== 'line' ? 'text-rose-600' : ''}`}>{money(r.v ?? 0, false)}</td>
                       <td className="px-4 text-right tabular-nums text-slate-500">{pct(Math.abs(r.v ?? 0), p.sales.food)}</td>
@@ -145,8 +145,8 @@ export default function ProfitLoss() {
                     <YAxis fontSize={11} tickFormatter={(v: number) => money(v)} width={70} />
                     <Tooltip formatter={(v: number) => money(v, false)} />
                     <Legend />
-                    <Bar dataKey="food" name="Food sales" fill="#7a2228" />
-                    <Line dataKey="bought" name="Ingredients" stroke="#d9a441" strokeWidth={2} />
+                    <Bar dataKey="food" name="Food sales" fill="#18181b" />
+                    <Line dataKey="bought" name="Ingredients" stroke="#a1a1aa" strokeWidth={2} />
                     <Line dataKey="spent" name="Other costs" stroke="#64748b" strokeWidth={2} />
                   </ComposedChart>
                 </ResponsiveContainer>

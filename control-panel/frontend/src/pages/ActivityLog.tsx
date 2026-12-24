@@ -112,7 +112,7 @@ export default function ActivityLog() {
                   <XAxis dataKey="label" fontSize={11} />
                   <YAxis fontSize={11} allowDecimals={false} width={30} />
                   <Tooltip />
-                  <Bar dataKey="n" name="Actions" fill="#7a2228" />
+                  <Bar dataKey="n" name="Actions" fill="#18181b" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -143,7 +143,7 @@ export default function ActivityLog() {
                 <td className="tabular-nums">{p.reads}</td>
                 <td className="tabular-nums">{p.admin}</td>
                 <td className="text-slate-500">{fmtDateTime(p.last)}</td>
-                <td className="text-right"><button className="text-sm font-medium text-[#7a2228] hover:underline" onClick={() => setParams({ email: p.email })}>Details</button></td>
+                <td className="text-right"><button className="text-sm font-medium text-[#18181b] hover:underline" onClick={() => setParams({ email: p.email })}>Details</button></td>
               </tr>
             ))}
             {!people.length && <tr><td colSpan={8} className="!py-6 text-center text-slate-500">No activity in this period.</td></tr>}
@@ -152,7 +152,7 @@ export default function ActivityLog() {
       )}
 
       <Card title={`Latest ${data?.events.length ?? 0} actions`} className="mt-4" pad={false}
-        actions={email && <Link to="/control/flow" className="text-xs font-medium text-[#7a2228]">See this login's data flow →</Link>}>
+        actions={email && <Link to="/control/flow" className="text-xs font-medium text-[#18181b]">See this login's data flow →</Link>}>
         <Table head={['When', 'Who', 'What']}>
           {(data?.events ?? []).map((e, i) => {
             const d = describe(e)

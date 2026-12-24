@@ -49,7 +49,7 @@ export default function Login() {
   if (auth.enabled && target) return <Navigate to={target} replace />
 
   return (
-    <div className="grid min-h-screen place-items-center bg-gradient-to-br from-slate-900 via-ink-900 to-[#1e1338] p-4">
+    <div className="grid min-h-screen place-items-center bg-gradient-to-br from-zinc-900 via-ink-900 to-black p-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl sm:p-8">
         <div className="mb-6 flex flex-col items-center text-center">
           <Logo size={112} />

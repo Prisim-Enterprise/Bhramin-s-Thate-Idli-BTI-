@@ -98,7 +98,7 @@ export default function OdcEntries() {
     <ScopePicker months={months} month={month} setMonth={setMonth} branch={branch} setBranch={setBranch} monthName={monthName} branches={OUTLETS} />
     {canEdit && !f && <Button icon={Plus} onClick={() => { setF(blank(kind || 'catering', branch || 'B1')); setMsg(null); setReadNote(null) }}>New ODC entry</Button>}
     {canEdit && !f && (
-      <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border-2 border-[#7a2228] bg-white px-4 py-2 text-sm font-semibold text-[#7a2228] hover:bg-[#fbf3e4]">
+      <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border-2 border-[#18181b] bg-white px-4 py-2 text-sm font-semibold text-[#18181b] hover:bg-[#f4f4f5]">
         <FileUp size={16} /> Upload bill (PDF / Excel)
         <input type="file" hidden aria-label="ODC bill file" accept=".pdf,application/pdf,.xlsx,.xlsm,.xls,.csv"
           onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; const k = kind || 'catering'; const b0 = blank(k, branch || 'B1'); setF(b0); setMsg(null); void pickBill(x, k, b0) }} />
@@ -114,7 +114,7 @@ export default function OdcEntries() {
       {msg && <p role="status" className={`mb-4 rounded-lg px-3 py-2 text-sm ${msg.tone === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>{msg.text}</p>}
 
       {f && (
-        <div className="mb-5 rounded-2xl border-2 border-[#7a2228]/20 bg-white p-5 shadow-sm" data-testid="odc-form">
+        <div className="mb-5 rounded-2xl border-2 border-[#18181b]/20 bg-white p-5 shadow-sm" data-testid="odc-form">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <p className="font-semibold text-slate-900">{f.id ? 'Alter ODC entry' : 'New ODC entry'}</p>
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
@@ -141,7 +141,7 @@ export default function OdcEntries() {
               <div className="flex rounded-lg border border-slate-300 p-0.5" role="radiogroup" aria-label="GST">
                 {[true, false].map((g) => (
                   <button key={String(g)} type="button" role="radio" aria-checked={f.withGst === g} onClick={() => set({ withGst: g })}
-                    className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium ${f.withGst === g ? 'bg-[#7a2228] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>{g ? `With GST ${ODC_GST}%` : 'Without GST'}</button>
+                    className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium ${f.withGst === g ? 'bg-[#18181b] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>{g ? `With GST ${ODC_GST}%` : 'Without GST'}</button>
                 ))}
               </div>
             </div>
@@ -204,8 +204,8 @@ export default function OdcEntries() {
                     <td className="tabular-nums font-medium">{inr(x.total)}</td>
                     <td className="whitespace-nowrap text-xs text-slate-600">{o.via === 'cash' ? 'Cash (Imprest)' : o.via === 'bank' ? o.bank : 'On credit'}</td>
                     <td className="whitespace-nowrap text-right">
-                      {v.receipt && <button aria-label="View bill" onClick={() => openReceipt(v.receipt!)} className="p-1 text-slate-500 hover:text-[#7a2228]"><Paperclip size={15} /></button>}
-                      {canEdit && <button aria-label="Alter" onClick={() => edit(v)} className="p-1 text-slate-500 hover:text-[#7a2228]"><Pencil size={15} /></button>}
+                      {v.receipt && <button aria-label="View bill" onClick={() => openReceipt(v.receipt!)} className="p-1 text-slate-500 hover:text-[#18181b]"><Paperclip size={15} /></button>}
+                      {canEdit && <button aria-label="Alter" onClick={() => edit(v)} className="p-1 text-slate-500 hover:text-[#18181b]"><Pencil size={15} /></button>}
                       {canEdit && <button aria-label="Delete" onClick={() => remove(v)} className="p-1 text-slate-500 hover:text-rose-600"><Trash2 size={15} /></button>}
                     </td>
                   </tr>

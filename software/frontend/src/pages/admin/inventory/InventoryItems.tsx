@@ -152,7 +152,7 @@ export default function InventoryItems() {
                 <td>{r.bought?.lastVendor || (r.branch === CK ? '—' : 'Centre Kitchen')}</td>
                 <td><StatusBadge r={r} /></td>
                 <td className="text-right">
-                  <Link to={r.branch === CK ? '/admin/kitchen/purchase-orders' : '/admin/kitchen/indents'} className="whitespace-nowrap text-sm font-medium text-[#7a2228] hover:underline">
+                  <Link to={r.branch === CK ? '/admin/kitchen/purchase-orders' : '/admin/kitchen/indents'} className="whitespace-nowrap text-sm font-medium text-[#18181b] hover:underline">
                     {r.branch === CK ? 'Order more' : 'Raise indent'}
                   </Link>
                 </td>
@@ -165,7 +165,7 @@ export default function InventoryItems() {
 
       <p className="mt-3 flex items-start gap-1.5 text-xs text-slate-500">
         <Info size={14} className="mt-0.5 shrink-0" />
-        <span>On hand = last closing count + posted bills + goods from the Centre Kitchen − goods sent out. An item is running low at its reorder level (Centre Kitchen, set in the Control Panel), or under {LOW_SHARE * 100}% of its last delivery; the bell warns when one starts running low. Outlets show what they used at their next <Link to="/admin/inventory/closing" className="text-[#7a2228] underline">closing count</Link>.</span>
+        <span>On hand = last closing count + posted bills + goods from the Centre Kitchen − goods sent out. An item is running low at its reorder level (Centre Kitchen, set in the Control Panel), or under {LOW_SHARE * 100}% of its last delivery; the bell warns when one starts running low. Outlets show what they used at their next <Link to="/admin/inventory/closing" className="text-[#18181b] underline">closing count</Link>.</span>
       </p>
     </div>
   )

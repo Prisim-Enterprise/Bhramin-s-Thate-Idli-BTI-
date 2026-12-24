@@ -448,13 +448,13 @@ export default function OcrBills() {
                 </div>
               )}
               {hasFile ? (
-                <button onClick={() => sel.file && openReceipt(sel.file)} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#7a2228] hover:underline">
+                <button onClick={() => sel.file && openReceipt(sel.file)} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#18181b] hover:underline">
                   <Paperclip size={13} /> Open bill
                 </button>
               ) : sel.file && <p className="mt-2 text-[11px] text-slate-400">File is over 1 MB, so it isn't kept in this browser.</p>}
               {sel.file?.key && <p className="mt-1 text-[11px] text-slate-400">Stored in the cloud</p>}
               {!sel.file && !posted && (
-                <label className="mt-2 inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#7a2228] hover:underline">
+                <label className="mt-2 inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#18181b] hover:underline">
                   <Paperclip size={13} /> Attach photo of the bill (optional)
                   <input type="file" accept="image/*,application/pdf,.xlsx,.xls,.csv" hidden onChange={(e) => void attachFile(sel, e.target.files?.[0])} />
                 </label>
@@ -637,7 +637,7 @@ export default function OcrBills() {
                             <tr key={i}>
                               <td className="py-0.5 pr-2 font-mono text-slate-500">{p.dr ? 'Dr' : 'Cr'}</td>
                               <td className="py-0.5 pr-2">
-                                {posted ? <Link to={ledgerLink(p.ledger)} className="font-medium text-[#7a2228] hover:underline">{p.ledger}</Link> : <span className="font-medium text-slate-800">{p.ledger}</span>}
+                                {posted ? <Link to={ledgerLink(p.ledger)} className="font-medium text-[#18181b] hover:underline">{p.ledger}</Link> : <span className="font-medium text-slate-800">{p.ledger}</span>}
                               </td>
                               <td className="py-0.5 text-right tabular-nums">{inr(p.dr || p.cr)}</td>
                             </tr>

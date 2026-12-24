@@ -34,12 +34,12 @@ export function FlowTable({ flows, canDelete, showWho = true }: { flows: CkFlow[
             <td className="tabular-nums">{inr(Math.round(f.value))}</td>
             {showWho && <td><span className="block">{f.by || '—'}</span><span className="text-xs text-slate-500">{f.at ? fmtDateTime(f.at) : ''}</span></td>}
             <td className="text-right">
-              {f.source === 'Bill' && <Link onClick={(e) => e.stopPropagation()} to={`/admin/accounting/bills?id=${f.ref}`} className="text-sm font-medium text-[#7a2228] hover:underline">{f.ref}</Link>}
+              {f.source === 'Bill' && <Link onClick={(e) => e.stopPropagation()} to={`/admin/accounting/bills?id=${f.ref}`} className="text-sm font-medium text-[#18181b] hover:underline">{f.ref}</Link>}
               {canDelete && f.moveId && <button aria-label="Delete" className="text-slate-400 hover:text-rose-600" onClick={(e) => { e.stopPropagation(); if (confirm('Delete this entry?')) deleteMove(f.moveId!) }}><Trash2 size={15} /></button>}
             </td>
           </tr>
           {open === f.key && (
-            <tr className="bg-[#fffaf0]"><td colSpan={showWho ? 7 : 6} className="!whitespace-normal">
+            <tr className="bg-[#fafafa]"><td colSpan={showWho ? 7 : 6} className="!whitespace-normal">
               <table className="w-full text-sm"><tbody>
                 {f.lines.map((l, i) => <tr key={i}><td className="py-0.5 pl-6">{l.item}</td><td className="text-right tabular-nums">{l.qty} {l.unit}</td><td className="text-right tabular-nums text-slate-500">@ ₹{l.rate}</td><td className="text-right tabular-nums">{inr(Math.round(l.qty * l.rate))}</td></tr>)}
               </tbody></table>
@@ -99,7 +99,7 @@ export default function CentreKitchen({ initial = 'indents' }: { initial?: CkTab
       <div className="mt-6 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1" role="tablist">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold ${tab === t.id ? 'bg-[#7a2228] text-white' : 'text-slate-600 hover:bg-[#fbf3e4]'}`}>
+            className={`flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold ${tab === t.id ? 'bg-[#18181b] text-white' : 'text-slate-600 hover:bg-[#f4f4f5]'}`}>
             <t.icon size={15} />{t.label}{t.id === 'indents' && waiting.length > 0 && <span className={`rounded-full px-1.5 text-xs ${tab === t.id ? 'bg-white/25' : 'bg-amber-100 text-amber-800'}`}>{waiting.length}</span>}
           </button>
         ))}
@@ -131,8 +131,8 @@ export default function CentreKitchen({ initial = 'indents' }: { initial?: CkTab
         {tab === 'stock' && (
           <>
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5 text-sm">
-              <span className="text-slate-500">Last closing count + in − out since then. <Link to="/admin/inventory/closing" className="text-[#7a2228] underline">Count stock</Link></span>
-              <button onClick={csv} className="inline-flex items-center gap-1 font-medium text-[#7a2228] hover:underline"><Download size={14} /> Download</button>
+              <span className="text-slate-500">Last closing count + in − out since then. <Link to="/admin/inventory/closing" className="text-[#18181b] underline">Count stock</Link></span>
+              <button onClick={csv} className="inline-flex items-center gap-1 font-medium text-[#18181b] hover:underline"><Download size={14} /> Download</button>
             </div>
             <Table head={['Item', 'Last count', 'In since', 'Out since', 'On hand', 'Rate', 'Value', '']}>
               {ck.stock.map((s) => {

@@ -58,7 +58,7 @@ export default function Restaurants() {
             <p className="font-medium">{ck.name}</p>
             <p className="text-sm text-slate-500">{ck.city} · Manager: {ck.manager || '—'}</p>
           </div>
-          <Link to="/control/branches" className="text-xs font-medium text-[#7a2228] hover:underline">Details →</Link>
+          <Link to="/control/branches" className="text-xs font-medium text-[#18181b] hover:underline">Details →</Link>
         </div>
       </Card>
 
@@ -89,7 +89,7 @@ export default function Restaurants() {
         })}
       </div>
       <p className="mt-4 text-xs text-slate-500">
-        Outlet details (address, phone, manager) are edited under <Link to="/control/branches" className="font-medium text-[#7a2228] hover:underline">Branches &amp; Integrations</Link>.
+        Outlet details (address, phone, manager) are edited under <Link to="/control/branches" className="font-medium text-[#18181b] hover:underline">Branches &amp; Integrations</Link>.
         A new outlet or restaurant gets its own code that runs through the books, so it is added by the developer.
       </p>
     </>

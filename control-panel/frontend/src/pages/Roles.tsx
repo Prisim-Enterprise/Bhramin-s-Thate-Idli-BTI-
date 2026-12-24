@@ -122,7 +122,7 @@ export default function Roles() {
                         </td>
                       ))}
                       <td className="px-3 text-center">
-                        <input type="checkbox" aria-label={`${m.name} all`} className="h-4 w-4 accent-violet-600" disabled={locked} checked={full} onChange={() => setCell(m.id, full ? [] : [...ACTIONS])} />
+                        <input type="checkbox" aria-label={`${m.name} all`} className="h-4 w-4 accent-zinc-900" disabled={locked} checked={full} onChange={() => setCell(m.id, full ? [] : [...ACTIONS])} />
                       </td>
                     </tr>
                   )

@@ -79,7 +79,7 @@ export default function FoodCostReport() {
               <li key={k} className="px-4 py-2.5">
                 <div className="mb-1.5 flex justify-between text-sm"><span>{k}</span>
                   <span className="tabular-nums"><b>{money(v, false)}</b>{p.sales.food ? <span className="ml-1 text-xs text-slate-500">{per100(v, p.sales.food)}</span> : null}</span></div>
-                <ShareBar value={v} max={p.purchasesByLedger[0].v} color="#d9a441" />
+                <ShareBar value={v} max={p.purchasesByLedger[0].v} color="#a1a1aa" />
               </li>
             ))}
           </ul>
@@ -94,7 +94,7 @@ export default function FoodCostReport() {
                   <YAxis fontSize={11} unit="%" width={45} />
                   <Tooltip formatter={(v: number) => v + '%'} />
                   <ReferenceLine y={FOOD_COST_TARGET} stroke="#15803d" strokeDasharray="4 4" label={{ value: `Target ${FOOD_COST_TARGET}%`, fontSize: 11, fill: '#15803d', position: 'insideTopRight' }} />
-                  <Line dataKey="pct" name="Food cost so far" stroke="#7a2228" strokeWidth={2} dot={false} />
+                  <Line dataKey="pct" name="Food cost so far" stroke="#18181b" strokeWidth={2} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

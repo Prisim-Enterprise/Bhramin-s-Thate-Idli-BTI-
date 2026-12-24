@@ -140,11 +140,11 @@ export function AddEntryButtons({ disabled, hint }: { disabled?: boolean; hint?:
     <div className="relative flex flex-col items-start gap-2 sm:items-end">
       <div className="flex flex-wrap gap-2">
         <button disabled={disabled} onClick={() => navigate('/admin/accounting/entry')}
-          className="inline-flex items-center gap-2 rounded-xl border-2 border-[#7a2228] bg-white px-4 py-2.5 font-semibold text-[#7a2228] hover:bg-[#fbf3e4] disabled:opacity-50">
+          className="inline-flex items-center gap-2 rounded-xl border-2 border-[#18181b] bg-white px-4 py-2.5 font-semibold text-[#18181b] hover:bg-[#f4f4f5] disabled:opacity-50">
           <PencilLine size={18} /> Enter manually
         </button>
         <button disabled={disabled || !!busy} onClick={() => input.current?.click()} title="Imprest Book or Cash Book from Tally, as PDF or Excel. You can pick several at once."
-          className="inline-flex items-center gap-2 rounded-xl bg-[#7a2228] px-4 py-2.5 font-semibold text-white hover:bg-[#5a1a1f] disabled:opacity-50">
+          className="inline-flex items-center gap-2 rounded-xl bg-[#18181b] px-4 py-2.5 font-semibold text-white hover:bg-[#000000] disabled:opacity-50">
           {busy ? <Loader2 size={18} className="animate-spin" /> : <FileUp size={18} />} {busy ?? 'Upload PDF / Excel'}
         </button>
         <input ref={input} type="file" accept={PDF_OR_SHEET} multiple hidden aria-label="Imprest Book PDFs"
@@ -167,19 +167,19 @@ export function AddEntryButtons({ disabled, hint }: { disabled?: boolean; hint?:
                   <span className="block truncate text-xs text-slate-400">{r.file}</span>
                 </span>
                 {r.outcome === 'check' && r.entry && (
-                  <button className="shrink-0 font-medium text-[#7a2228] hover:underline" onClick={() => navigate('/admin/accounting/entry', { state: { entry: r.entry } })}>Check</button>
+                  <button className="shrink-0 font-medium text-[#18181b] hover:underline" onClick={() => navigate('/admin/accounting/entry', { state: { entry: r.entry } })}>Check</button>
                 )}
                 {r.outcome === 'duplicate' && r.entry && r.savedId && (
-                  <button className="shrink-0 font-medium text-[#7a2228] hover:underline" onClick={() => {
+                  <button className="shrink-0 font-medium text-[#18181b] hover:underline" onClick={() => {
                     const old = getEntry(r.savedId!)
                     if (!confirm(`Replace the saved ${branchName(r.entry!.branch)} · ${niceDate(r.entry!.date)} with this file?`)) return
                     saveEntry({ ...r.entry!, id: r.savedId!, addedAt: old?.addedAt, addedBy: old?.addedBy }, auth.email ?? 'Demo user')
                     setResults(results.map((x) => (x === r ? { ...x, outcome: 'saved', text: `${branchName(r.entry!.branch)} · ${niceDate(r.entry!.date)} replaced with this file` } : x)))
                   }}>Replace</button>
                 )}
-                {r.link && <Link className="shrink-0 font-medium text-[#7a2228] hover:underline" to={r.link.to}>{r.link.label}</Link>}
+                {r.link && <Link className="shrink-0 font-medium text-[#18181b] hover:underline" to={r.link.to}>{r.link.label}</Link>}
                 {r.savedId && r.outcome !== 'check' && (
-                  <Link className="shrink-0 font-medium text-[#7a2228] hover:underline" to={`/admin/accounting/entry/${r.savedId}`}>Open</Link>
+                  <Link className="shrink-0 font-medium text-[#18181b] hover:underline" to={`/admin/accounting/entry/${r.savedId}`}>Open</Link>
                 )}
               </li>
             ))}
@@ -224,7 +224,7 @@ export function EntriesList({ canEdit, canDelete }: { canEdit: boolean; canDelet
               <span className="block text-xs text-slate-500">{fmtDateTime(e.addedAt ?? e.savedAt)}</span>
             </td>
             <td className="text-right">
-              {canEdit && <Link to={`/admin/accounting/entry/${e.id}`} className="mr-3 text-sm font-medium text-[#7a2228] hover:underline">Open</Link>}
+              {canEdit && <Link to={`/admin/accounting/entry/${e.id}`} className="mr-3 text-sm font-medium text-[#18181b] hover:underline">Open</Link>}
               {canDelete && (
                 <button aria-label="Delete entry" className="align-middle text-slate-400 hover:text-rose-600"
                   onClick={() => { if (confirm(`Delete ${branchName(e.branch)} · ${niceDate(e.date)}?`)) deleteEntry(e.id) }}>

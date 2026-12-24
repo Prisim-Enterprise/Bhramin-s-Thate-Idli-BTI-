@@ -32,7 +32,7 @@ const monthLabel = (m: string) => new Date(m + '-01T00:00:00').toLocaleDateStrin
 function StatCard({ icon: Icon, title, value, note }: { icon: LucideIcon; title: string; value: string; note: string }) {
   return (
     <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <p className="flex items-center gap-2 font-semibold text-slate-800"><Icon size={18} className="shrink-0 text-[#7a2228]" /> <span className="truncate">{title}</span></p>
+      <p className="flex items-center gap-2 font-semibold text-slate-800"><Icon size={18} className="shrink-0 text-[#18181b]" /> <span className="truncate">{title}</span></p>
       <p className="mt-3 truncate text-2xl font-semibold tabular-nums text-slate-900 sm:text-[26px]">{value}</p>
       <p className="mt-3 text-xs leading-snug text-slate-500">{note}</p>
     </div>
@@ -111,7 +111,7 @@ export default function Overview() {
       </div>}
 
       {/* Latest bills */}
-      {can('ocr') && <div className="mb-6 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-[#fdf8ee] p-4 sm:p-5">
+      {can('ocr') && <div className="mb-6 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-[#fafafa] p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-4">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-700 text-white"><ReceiptText size={20} /></span>
           <div className="min-w-0 flex-1">
@@ -150,8 +150,8 @@ export default function Overview() {
 
       {/* Indents: an outlet's own, or everyone's at the Central Kitchen */}
       {can('indent') && (
-        <Link to="/admin/kitchen/indents" className="mb-6 flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-[#d9a441] sm:p-5">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#fbf3e4] text-[#7a2228]"><ClipboardList size={20} /></span>
+        <Link to="/admin/kitchen/indents" className="mb-6 flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-[#a1a1aa] sm:p-5">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#f4f4f5] text-[#18181b]"><ClipboardList size={20} /></span>
           <span className="min-w-0 flex-1">
             <span className="block font-semibold text-slate-900">{indentsWaiting.length} indent{indentsWaiting.length === 1 ? '' : 's'} waiting</span>
             <span className="block truncate text-sm text-slate-500">
@@ -159,7 +159,7 @@ export default function Overview() {
                 : indentsWaiting.length ? [...new Set(indentsWaiting.map((i) => branchName(i.branch)))].join(', ') : 'Everything the outlets asked for has been sent'}
             </span>
           </span>
-          <ArrowRight size={16} className="shrink-0 text-[#7a2228]" />
+          <ArrowRight size={16} className="shrink-0 text-[#18181b]" />
         </Link>
       )}
 
@@ -170,7 +170,7 @@ export default function Overview() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm">
             {(['day', 'month'] as const).map((m) => (
-              <button key={m} onClick={() => setMode(m)} className={`rounded-md px-3 py-1.5 font-medium ${mode === m ? 'bg-[#7a2228] text-white' : 'text-slate-600'}`}>{m === 'day' ? 'Day' : 'Month'}</button>
+              <button key={m} onClick={() => setMode(m)} className={`rounded-md px-3 py-1.5 font-medium ${mode === m ? 'bg-[#18181b] text-white' : 'text-slate-600'}`}>{m === 'day' ? 'Day' : 'Month'}</button>
             ))}
           </div>
           <label className={sel + ' flex items-center gap-2'}>
@@ -199,7 +199,7 @@ export default function Overview() {
               const x = stats(entries.filter((e) => inPeriod(e) && e.branch === b.id))
               return (
                 <button key={b.id} onClick={() => setOutlet(outlet === b.id ? '' : b.id)} aria-pressed={outlet === b.id}
-                  className={`min-w-0 rounded-xl border p-3 text-left transition ${outlet === b.id ? 'border-[#7a2228] bg-[#fbf3e4]' : 'border-slate-200 bg-white hover:border-[#d9a441]'}`}>
+                  className={`min-w-0 rounded-xl border p-3 text-left transition ${outlet === b.id ? 'border-[#18181b] bg-[#f4f4f5]' : 'border-slate-200 bg-white hover:border-[#a1a1aa]'}`}>
                   <span className="block truncate text-sm font-medium text-slate-900">{b.name}</span>
                   <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900">{x.days ? money(x.gross) : '—'}</span>
                   <span className="block text-xs text-slate-500">{x.days ? 'gross sales' : b.id === 'CK' ? 'no counter sales' : 'nothing entered'}</span>
@@ -215,7 +215,7 @@ export default function Overview() {
         <h2 className="text-lg font-semibold text-slate-900">{own ? 'Sales Trend' : 'Outlet Statistics'}</h2>
         <div className={own ? 'hidden' : 'flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm'}>
           {(['graph', 'list'] as const).map((v) => (
-            <button key={v} onClick={() => setView(v)} className={`inline-flex items-center gap-1.5 rounded-md px-4 py-1.5 font-medium ${view === v ? 'bg-[#fbf3e4] text-[#7a2228]' : 'text-slate-600'}`}>
+            <button key={v} onClick={() => setView(v)} className={`inline-flex items-center gap-1.5 rounded-md px-4 py-1.5 font-medium ${view === v ? 'bg-[#f4f4f5] text-[#18181b]' : 'text-slate-600'}`}>
               {view === v && <Check size={15} />}{v === 'graph' ? 'Graph' : <><List size={15} /> List</>}
             </button>
           ))}
@@ -243,8 +243,8 @@ export default function Overview() {
                 <CartesianGrid vertical={false} stroke="#eef2f7" />
                 <XAxis dataKey="name" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} interval={0} />
                 <YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => (v >= 1000 ? '₹' + Math.round(v / 1000) + 'k' : '₹' + v)} width={52} />
-                <Tooltip cursor={{ fill: '#fbf3e4' }} formatter={(v: number) => [money(v), METRICS[metric]]} />
-                <Bar dataKey="v" fill="#7a2228" radius={[6, 6, 0, 0]} maxBarSize={56} isAnimationActive={false} />
+                <Tooltip cursor={{ fill: '#f4f4f5' }} formatter={(v: number) => [money(v), METRICS[metric]]} />
+                <Bar dataKey="v" fill="#18181b" radius={[6, 6, 0, 0]} maxBarSize={56} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -285,7 +285,7 @@ export default function Overview() {
                       <span className="block text-sm font-medium text-slate-900">{t.title}</span>
                       <span className="block truncate text-xs text-slate-500">{t.text}</span>
                     </span>
-                    <ArrowRight size={16} className="shrink-0 text-[#7a2228] transition group-hover:translate-x-0.5" />
+                    <ArrowRight size={16} className="shrink-0 text-[#18181b] transition group-hover:translate-x-0.5" />
                   </Link>
                 </li>
               ))}

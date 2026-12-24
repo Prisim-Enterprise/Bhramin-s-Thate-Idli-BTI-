@@ -47,7 +47,7 @@ export default function Integrations() {
       {msg && <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{msg}</p>}
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-slate-800">Running now</h2>
-        <Link to="/control/flow" className="text-xs font-medium text-[#7a2228] hover:underline">See the data flow →</Link>
+        <Link to="/control/flow" className="text-xs font-medium text-[#18181b] hover:underline">See the data flow →</Link>
       </div>
       <ConnectionStatus />
       <h2 className="mb-2 mt-6 text-sm font-semibold text-slate-800">Planned connections</h2>
@@ -81,7 +81,7 @@ export default function Integrations() {
               <li key={m.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="flex-1">
                   <p className="text-sm font-medium">{m.name} <span className="font-normal text-slate-400">· {m.model}</span></p>
-                  <p className="text-xs text-slate-500">{m.note}{m.id === 'ocr' && <> · <Link to="/control/ocr" className="text-[#7a2228] hover:underline">Bill Reading</Link></>}</p>
+                  <p className="text-xs text-slate-500">{m.note}{m.id === 'ocr' && <> · <Link to="/control/ocr" className="text-[#18181b] hover:underline">Bill Reading</Link></>}</p>
                 </div>
                 <Toggle checked={isOn(models.list, m.id)} disabled={!edit} label={m.name}
                   onChange={() => done(saveSetting({ id: 'ai-models', list: flip(models.list, m.id) }, auth.email ?? ''))} />
@@ -107,7 +107,7 @@ export default function Integrations() {
             )
           })}
         </Table>
-        <p className="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">Apps and details per branch are set under <Link to="/control/branches" className="font-medium text-[#7a2228] hover:underline">Branches &amp; Integrations</Link>.</p>
+        <p className="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">Apps and details per branch are set under <Link to="/control/branches" className="font-medium text-[#18181b] hover:underline">Branches &amp; Integrations</Link>.</p>
       </Card>
     </>
   )

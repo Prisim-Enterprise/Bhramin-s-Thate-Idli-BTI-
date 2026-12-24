@@ -76,13 +76,13 @@ export default function AdminNav({ slim, onPick }: { slim: boolean; onPick: () =
 
   const row = (active: boolean) =>
     `flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition ${slim ? 'lg:justify-center lg:px-0' : ''} ${
-      active ? 'bg-[#d9a441] font-semibold text-[#2a0f12] shadow' : 'font-medium text-[#f6e3b8]/85 hover:bg-white/5 hover:text-white'}`
+      active ? 'bg-white font-semibold text-black shadow' : 'font-medium text-zinc-300 hover:bg-white/10 hover:text-white'}`
   const label = (text: string) => <span className={`min-w-0 flex-1 truncate text-left ${slim ? 'lg:hidden' : ''}`}>{text}</span>
   const link = (l: SideLink, child = false) => (
     <NavLink key={l.to} to={l.to} end={l.to === '/admin' || l.to === '/admin/pos' || l.to === HUBS.accounting.to || l.to === HUBS.kitchen.to} onClick={onPick} title={l.label}
       className={({ isActive }) => `${row(isActive)} ${child && !slim ? 'pl-9' : ''}`}>
       <l.icon size={child ? 15 : 17} strokeWidth={2.25} className="shrink-0" />{label(l.label)}
-      {l.badge && <span className={`rounded bg-violet-400/25 px-1.5 text-[10px] font-semibold text-violet-200 ${slim ? 'lg:hidden' : ''}`}>{l.badge}</span>}
+      {l.badge && <span className={`rounded bg-white/15 px-1.5 text-[10px] font-semibold text-zinc-200 ${slim ? 'lg:hidden' : ''}`}>{l.badge}</span>}
     </NavLink>
   )
 
@@ -95,7 +95,7 @@ export default function AdminNav({ slim, onPick }: { slim: boolean; onPick: () =
         if (e.kind === 'section') {
           return (
             <div key={e.label} className="pt-3">
-              <p className={`px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#d9a441]/80 ${slim ? 'lg:hidden' : ''}`}>{e.label}</p>
+              <p className={`px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#a1a1aa]/80 ${slim ? 'lg:hidden' : ''}`}>{e.label}</p>
               {slim && <div className="mx-3 mb-1 hidden border-t border-white/10 lg:block" />}
               <div className="space-y-0.5">{items.map((i) => link(i))}</div>
             </div>

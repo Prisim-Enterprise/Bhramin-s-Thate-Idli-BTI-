@@ -72,8 +72,8 @@ export default function Vendors() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm">
-            <button onClick={() => setAllTime(true)} className={`rounded-md px-3 py-1.5 font-medium ${allTime ? 'bg-[#7a2228] text-white' : 'text-slate-600'}`}>All time</button>
-            <button onClick={() => setAllTime(false)} className={`rounded-md px-3 py-1.5 font-medium ${!allTime ? 'bg-[#7a2228] text-white' : 'text-slate-600'}`}>By month</button>
+            <button onClick={() => setAllTime(true)} className={`rounded-md px-3 py-1.5 font-medium ${allTime ? 'bg-[#18181b] text-white' : 'text-slate-600'}`}>All time</button>
+            <button onClick={() => setAllTime(false)} className={`rounded-md px-3 py-1.5 font-medium ${!allTime ? 'bg-[#18181b] text-white' : 'text-slate-600'}`}>By month</button>
           </div>
           {R.hasData && <ScopePicker months={allTime ? [] : R.months} month={allTime ? '' : R.month} setMonth={(m) => { setAllTime(!m); R.setMonth(m) }} branch={R.branch} setBranch={R.setBranch} monthName={monthName} branches={BRANCHES} />}
           <button onClick={csv} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">Download</button>
@@ -107,9 +107,9 @@ export default function Vendors() {
                 const isOpen = open === r.key
                 return (
                   <Fragment key={r.key}>
-                    <tr className="cursor-pointer hover:bg-[#fdf8ee]" onClick={() => setOpen(isOpen ? null : r.key)}>
+                    <tr className="cursor-pointer hover:bg-[#fafafa]" onClick={() => setOpen(isOpen ? null : r.key)}>
                       <td className="px-4 py-3">
-                        <span className="flex items-center gap-2 font-medium text-slate-900">{isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}<Truck size={15} className="text-[#7a2228]" />{r.name}</span>
+                        <span className="flex items-center gap-2 font-medium text-slate-900">{isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}<Truck size={15} className="text-[#18181b]" />{r.name}</span>
                         <span className="ml-[46px] block text-xs text-slate-500">{r.branches.map(branchName).join(', ')}</span>
                       </td>
                       <td className="px-4 text-right tabular-nums">{r.bills.length}</td>
@@ -121,10 +121,10 @@ export default function Vendors() {
                       <td className="px-4 text-slate-500">{r.last ? niceDate(r.last) : '—'}</td>
                     </tr>
                     {isOpen && (
-                      <tr className="bg-[#fffaf0]">
+                      <tr className="bg-[#fafafa]">
                         <td colSpan={8} className="px-4 pb-4 pt-1">
                           <div className="mb-2 flex flex-wrap gap-4 text-sm">
-                            {r.credit > 0 && <Link className="font-medium text-[#7a2228] hover:underline" to={ledgerLink(r.name)}>Open {r.name} ledger</Link>}
+                            {r.credit > 0 && <Link className="font-medium text-[#18181b] hover:underline" to={ledgerLink(r.name)}>Open {r.name} ledger</Link>}
                             <span className="text-slate-500">{r.bills.length} bill(s) · {inr(Math.round(r.total))}</span>
                           </div>
                           <table className="w-full text-sm">
@@ -135,7 +135,7 @@ export default function Vendors() {
                                   <td className="py-1.5">{niceDate(b.date)}</td><td>{b.invoiceNo || '—'}</td><td>{branchName(b.branch)}</td>
                                   <td><Badge tone={b.type === 'credit' ? 'amber' : 'green'}>{b.type === 'credit' ? 'on credit' : 'cash'}</Badge></td>
                                   <td className="text-right tabular-nums">{inr(billSums(b).total)}</td>
-                                  <td className="pl-4 text-right"><Link className="font-medium text-[#7a2228] hover:underline" to={`/admin/accounting/bills?id=${b.id}`}>{b.id}</Link></td>
+                                  <td className="pl-4 text-right"><Link className="font-medium text-[#18181b] hover:underline" to={`/admin/accounting/bills?id=${b.id}`}>{b.id}</Link></td>
                                 </tr>
                               ))}
                             </tbody>

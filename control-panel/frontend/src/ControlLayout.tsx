@@ -29,7 +29,7 @@ export default function ControlLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-64 transform flex-col overflow-y-auto bg-[#1e1338] px-3 py-4 transition-all duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${slim ? 'lg:w-[76px] lg:px-2' : ''} ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-64 transform flex-col overflow-y-auto bg-[#0a0a0a] px-3 py-4 transition-all duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${slim ? 'lg:w-[76px] lg:px-2' : ''} ${open ? 'translate-x-0' : '-translate-x-full'}`}>
         <button onClick={() => setSlim(!slim)} aria-label={slim ? 'Show the side panel' : 'Hide the side panel'} title={slim ? 'Show the side panel' : 'Hide the side panel'}
           className={`mb-2 hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-300 ring-1 ring-white/15 hover:bg-white/10 hover:text-white lg:grid ${slim ? 'mx-auto' : 'ml-auto'}`}>
           {slim ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
@@ -60,7 +60,7 @@ export default function ControlLayout({ children }: { children: ReactNode }) {
                 <div className="space-y-0.5">
                   {items.map((i) => (
                     <NavLink key={i.to} to={i.to} end={i.to === '/control'} onClick={close} title={i.label}
-                      className={({ isActive }) => `flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition ${slim ? 'lg:justify-center lg:px-0 lg:py-2' : ''} ${isActive ? 'bg-violet-500/20 font-semibold text-white' : 'font-medium text-slate-300 hover:bg-white/5 hover:text-white'}`}>
+                      className={({ isActive }) => `flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition ${slim ? 'lg:justify-center lg:px-0 lg:py-2' : ''} ${isActive ? 'bg-white/15 font-semibold text-white' : 'font-medium text-slate-300 hover:bg-white/5 hover:text-white'}`}>
                       <i.icon size={slim ? 19 : 17} strokeWidth={2.25} className="shrink-0" /><span className={hide}>{i.label}</span>
                     </NavLink>
                   ))}
@@ -86,7 +86,7 @@ export default function ControlLayout({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-2.5 backdrop-blur lg:px-6">
           <button className="text-slate-600 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
-          <span className="hidden rounded-md bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700 sm:inline">{NAME}</span>
+          <span className="hidden rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-900 sm:inline">{NAME}</span>
           <span className="hidden text-sm text-slate-500 md:inline">
             {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
           </span>

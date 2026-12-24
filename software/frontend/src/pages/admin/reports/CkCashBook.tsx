@@ -99,7 +99,7 @@ export default function CkCashBook() {
           <div className="mb-3 flex gap-1.5" role="radiogroup" aria-label="Payment or receipt">
             {(['payment', 'receipt'] as const).map((k) => (
               <button key={k} role="radio" aria-checked={kind === k} onClick={() => { setKind(k); setF({ ...f, head: '' }) }}
-                className={`rounded-lg px-4 py-2 text-sm font-semibold ${kind === k ? 'bg-[#7a2228] text-white' : 'bg-white text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50'}`}>{k === 'payment' ? 'Payment (cash out)' : 'Receipt (cash in)'}</button>
+                className={`rounded-lg px-4 py-2 text-sm font-semibold ${kind === k ? 'bg-[#18181b] text-white' : 'bg-white text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50'}`}>{k === 'payment' ? 'Payment (cash out)' : 'Receipt (cash in)'}</button>
             ))}
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[9rem_minmax(0,2fr)_8rem_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.2fr)]">
@@ -167,7 +167,7 @@ export default function CkCashBook() {
                   <td className="whitespace-nowrap">{branchName(l.branch)}</td>
                   <td>{l.head}{l.kind && l.payment ? <span className="block text-xs text-slate-400">{HEADS[l.kind].label} · {HEADS[l.kind].section === 'fixed' ? 'fixed' : 'variable'}</span> : ''}</td>
                   <td className="text-slate-500">{l.remark}</td>
-                  <td className="whitespace-nowrap">{l.slip && <button aria-label="Open slip" title={`Slip: ${l.slip.name}`} className="mr-2 text-slate-400 hover:text-[#7a2228]" onClick={() => openReceipt(l.slip!)}><Paperclip size={15} /></button>}{l.payment > 0 && <button aria-label="Print voucher" title="Print Cash Payment Voucher" className="mr-2 text-slate-400 hover:text-[#7a2228]" onClick={() => printSavedVoucher(l.id, branchName(l.branch))}><Printer size={15} /></button>}{l.own && can('accounts', 'delete') && <button aria-label="Delete line" className="text-slate-400 hover:text-rose-600" onClick={() => { if (confirm(`Delete “${l.particulars}” (${inr(l.payment || l.receipt)})?`)) deleteManualVoucher(l.id) }}><Trash2 size={15} /></button>}</td>
+                  <td className="whitespace-nowrap">{l.slip && <button aria-label="Open slip" title={`Slip: ${l.slip.name}`} className="mr-2 text-slate-400 hover:text-[#18181b]" onClick={() => openReceipt(l.slip!)}><Paperclip size={15} /></button>}{l.payment > 0 && <button aria-label="Print voucher" title="Print Cash Payment Voucher" className="mr-2 text-slate-400 hover:text-[#18181b]" onClick={() => printSavedVoucher(l.id, branchName(l.branch))}><Printer size={15} /></button>}{l.own && can('accounts', 'delete') && <button aria-label="Delete line" className="text-slate-400 hover:text-rose-600" onClick={() => { if (confirm(`Delete “${l.particulars}” (${inr(l.payment || l.receipt)})?`)) deleteManualVoucher(l.id) }}><Trash2 size={15} /></button>}</td>
                 </tr>
               ))}
               {!lines.length && <tr><td colSpan={9} className="!py-6 text-center text-slate-500">No cash lines in {monthName(month)}{outlet ? ` for ${branchName(outlet)}` : ''}.</td></tr>}

@@ -168,7 +168,7 @@ export default function SalesEntry() {
       {msg && <p role="status" className={`mb-4 rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>{msg.text}</p>}
 
       {!rows.length ? (
-        <Card><p className="py-8 text-center text-sm text-slate-500">No sale entries yet. They come from the Imprest Books uploaded on <Link to="/admin/accounting" className="font-medium text-[#7a2228] underline">Accounting</Link>, or from POS days.</p></Card>
+        <Card><p className="py-8 text-center text-sm text-slate-500">No sale entries yet. They come from the Imprest Books uploaded on <Link to="/admin/accounting" className="font-medium text-[#18181b] underline">Accounting</Link>, or from POS days.</p></Card>
       ) : (<>
         <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-3">
           <Tile label="Billed to customers" value={money(sum((r) => r.bill))} note={`${rows.length} outlet-day(s)`} />
@@ -199,7 +199,7 @@ export default function SalesEntry() {
                 {rows.map((r) => {
                   const ok = !r.problems.length
                   return (
-                    <tr key={r.id} data-testid="sales-entry-day" onClick={() => setPick(r.id)} className={`cursor-pointer ${sel?.id === r.id ? 'bg-[#fbf3e4]' : ok ? 'hover:bg-slate-50' : 'bg-rose-50/50 hover:bg-rose-50'}`}>
+                    <tr key={r.id} data-testid="sales-entry-day" onClick={() => setPick(r.id)} className={`cursor-pointer ${sel?.id === r.id ? 'bg-[#f4f4f5]' : ok ? 'hover:bg-slate-50' : 'bg-rose-50/50 hover:bg-rose-50'}`}>
                       <td className="whitespace-nowrap">{niceDate(r.date)}</td>
                       <td className="whitespace-nowrap">{branchName(r.branch)}</td>
                       <td><span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${r.source === 'POS' ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : r.source === 'ODC' ? 'bg-amber-50 text-amber-800 ring-amber-200' : 'bg-slate-50 text-slate-600 ring-slate-200'}`}>{sourceLabel(r)}</span></td>
@@ -305,7 +305,7 @@ function Day({ r }: { r: Row }) {
             <li><b className="text-slate-700">Cr</b> Sales (food without GST), Container Charges, Output CGST @ 2.5% and Output SGST @ 2.5% (paid to the government), Round Off.</li>
           </ul>
         </>) : <p className="text-sm text-slate-500">No sale entry posted for this day.</p>}
-        <p className="mt-3 text-xs"><Link className="font-medium text-[#7a2228] underline" to={`/admin/accounting/books?book=ledger&ledger=${encodeURIComponent('Sales - ' + branchName(r.branch))}`}>Open the Sales ledger</Link></p>
+        <p className="mt-3 text-xs"><Link className="font-medium text-[#18181b] underline" to={`/admin/accounting/books?book=ledger&ledger=${encodeURIComponent('Sales - ' + branchName(r.branch))}`}>Open the Sales ledger</Link></p>
 
         <p className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-slate-500">4 · Checks</p>
         <ul className="space-y-1.5 text-sm" data-testid="sales-entry-checks">

@@ -66,8 +66,8 @@ export default function UploadBillDialog({ kind, onClose, onUpload }: {
                 const on = script === o.id
                 return (
                   <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => setScript(o.id)}
-                    className={`relative flex flex-col items-start rounded-xl border-2 p-4 text-left transition ${on ? 'border-[#7a2228] bg-[#fdf8ee]' : 'border-slate-200 hover:border-slate-300'}`}>
-                    {on && <CheckCircle2 size={18} className="absolute right-3 top-3 text-[#7a2228]" />}
+                    className={`relative flex flex-col items-start rounded-xl border-2 p-4 text-left transition ${on ? 'border-[#18181b] bg-[#fafafa]' : 'border-slate-200 hover:border-slate-300'}`}>
+                    {on && <CheckCircle2 size={18} className="absolute right-3 top-3 text-[#18181b]" />}
                     <span className="text-sm font-semibold text-slate-900">{o.label}</span>
                     <span lang={o.lang} className="mt-2 w-full truncate rounded-md bg-white px-2 py-1 text-xs italic text-slate-600 ring-1 ring-slate-200">{o.sample}</span>
                   </button>
@@ -93,8 +93,8 @@ export default function UploadBillDialog({ kind, onClose, onUpload }: {
               onDragOver={(e) => { e.preventDefault(); setDrag(true) }}
               onDragLeave={() => setDrag(false)}
               onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files?.[0]) }}
-              className={`flex w-full items-center gap-3 rounded-xl border-2 border-dashed p-4 text-left transition ${drag ? 'border-[#d9a441] bg-[#fdf8ee]' : 'border-slate-300 hover:border-slate-400'}`}>
-              {file ? (handwritten ? <FileImage size={26} className="shrink-0 text-[#7a2228]" /> : <FileText size={26} className="shrink-0 text-[#7a2228]" />) : <Upload size={26} className="shrink-0 text-slate-400" />}
+              className={`flex w-full items-center gap-3 rounded-xl border-2 border-dashed p-4 text-left transition ${drag ? 'border-[#a1a1aa] bg-[#fafafa]' : 'border-slate-300 hover:border-slate-400'}`}>
+              {file ? (handwritten ? <FileImage size={26} className="shrink-0 text-[#18181b]" /> : <FileText size={26} className="shrink-0 text-[#18181b]" />) : <Upload size={26} className="shrink-0 text-slate-400" />}
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium text-slate-800">{file ? file.name : 'Drag the bill here, or click to choose'}</span>
                 <span className="block text-xs text-slate-500">
@@ -104,7 +104,7 @@ export default function UploadBillDialog({ kind, onClose, onUpload }: {
             </button>
             {handwritten && (
               <button type="button" onClick={() => setScanning(true)}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#7a2228] bg-white px-4 py-2.5 text-sm font-semibold text-[#7a2228] hover:bg-[#fdf8ee]">
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#18181b] bg-white px-4 py-2.5 text-sm font-semibold text-[#18181b] hover:bg-[#fafafa]">
                 <ScanLine size={18} /> Scan with camera
                 <span className="font-normal text-slate-500">· takes the picture by itself</span>
               </button>

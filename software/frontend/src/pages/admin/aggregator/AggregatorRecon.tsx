@@ -59,13 +59,13 @@ export default function AggregatorRecon() {
     <Card title="Weekly statements" pad={false}>
       <Table head={['Week', 'Outlet', 'Zomato ID', 'Orders', 'Expected payable', 'Received', 'Difference', 'Recoverable', 'Status', '']}>
         {weeks.map((w) => (
-          <tr key={w.s.id} className={`cursor-pointer hover:bg-slate-50 ${open === w.s.id ? 'bg-[#fffaf0]' : ''}`} onClick={() => go('statements', w.s.id)} data-testid="week-row">
+          <tr key={w.s.id} className={`cursor-pointer hover:bg-slate-50 ${open === w.s.id ? 'bg-[#fafafa]' : ''}`} onClick={() => go('statements', w.s.id)} data-testid="week-row">
             <td>{w.s.date} – {w.s.weekEnd}</td><td className="font-medium text-slate-900">{branchName(w.s.branch)}</td><td className="font-mono text-xs">{w.s.zomato!.resId}</td><td>{w.s.zomato!.orders ?? '—'}</td>
             <td className="tabular-nums">{inrU(w.calc.statementPayout.amount)}</td><td className="tabular-nums">{inrU(w.received)}</td>
             <td className={`tabular-nums ${Math.abs(w.difference) > 10000 ? 'font-semibold text-rose-700' : 'text-emerald-700'}`}>{inrU(w.difference)}</td>
             <td className={`tabular-nums ${w.calc.recoverable ? 'text-rose-700' : 'text-slate-400'}`}>{w.calc.recoverable ? inrU(w.calc.recoverable) : '—'}</td>
             <td><Badge tone={STATUS_TONE[w.status]}>{w.statusLabel}</Badge>{w.s.finalised && <span className="ml-1 text-xs text-slate-400">final</span>}</td>
-            <td className="text-sm font-medium text-[#7a2228]">Open</td>
+            <td className="text-sm font-medium text-[#18181b]">Open</td>
           </tr>
         ))}
         {!weeks.length && <tr><td colSpan={10} className="!py-10 text-center text-slate-500">No Zomato statements{from || to || branch || status || q ? ' match these filters' : ' yet: import the weekly report under Statements'}.</td></tr>}
@@ -80,7 +80,7 @@ export default function AggregatorRecon() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {PARTNERS.map((p) => (
           <button key={p.id} disabled={!p.ready} title={p.ready ? '' : 'Statement rules for this partner are not set up yet'}
-            className={`rounded-full px-3 py-1.5 text-sm font-medium ${p.ready ? 'bg-[#7a2228] text-white' : 'cursor-not-allowed bg-slate-100 text-slate-400'}`}>{p.name}{!p.ready && ' (coming)'}</button>
+            className={`rounded-full px-3 py-1.5 text-sm font-medium ${p.ready ? 'bg-[#18181b] text-white' : 'cursor-not-allowed bg-slate-100 text-slate-400'}`}>{p.name}{!p.ready && ' (coming)'}</button>
         ))}
         <span className="mx-1 h-6 w-px bg-slate-200" />
         <label className="text-xs text-slate-500">From week <input type="date" aria-label="From week" className={inputCls + ' !w-auto !py-1'} value={from} onChange={(e) => setFrom(e.target.value)} /></label>

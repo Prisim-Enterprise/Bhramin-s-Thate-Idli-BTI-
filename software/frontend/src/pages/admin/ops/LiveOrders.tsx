@@ -11,7 +11,7 @@ function Panel({ title, rows }: { title: string; rows: Row[] }) {
   const amount = rows.reduce((s, r) => s + r.amount, 0)
   return (
     <div className="min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <p className="flex items-center gap-2 px-5 pb-2 pt-5 text-lg font-semibold text-slate-900"><span className="h-2.5 w-2.5 rounded-full bg-[#7a2228]" />{title}</p>
+      <p className="flex items-center gap-2 px-5 pb-2 pt-5 text-lg font-semibold text-slate-900"><span className="h-2.5 w-2.5 rounded-full bg-[#18181b]" />{title}</p>
       <div className="grid grid-cols-2 gap-3 px-5 pb-4">
         <div className="rounded-xl bg-slate-50 p-4 text-center"><p className="text-sm text-slate-500">Total orders</p><p className="mt-1 text-2xl font-semibold tabular-nums">{total}</p></div>
         <div className="rounded-xl bg-slate-50 p-4 text-center"><p className="text-sm text-slate-500">Total amount</p><p className="mt-1 text-2xl font-semibold tabular-nums">₹{amount.toFixed(2)}</p></div>

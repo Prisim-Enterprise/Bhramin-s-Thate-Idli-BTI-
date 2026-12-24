@@ -37,14 +37,14 @@ export function ReportHeader({ title, period, actions, onCsv }: { title: string;
 /** The "In simple words" box at the top of every report. */
 export function Summary({ points }: { points: ReactNode[] }) {
   return (
-    <section className="mb-5 rounded-2xl border border-[#ecd9b0] bg-[#fdf8ee] p-5">
-      <p className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-[#7a2228]">
+    <section className="mb-5 rounded-2xl border border-[#ecd9b0] bg-[#fafafa] p-5">
+      <p className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-[#18181b]">
         <Lightbulb size={16} /> In simple words
       </p>
       <ul className="space-y-2 text-[15px] leading-relaxed text-slate-800">
         {points.map((p, i) => (
           <li key={i} className="flex gap-2.5">
-            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#d9a441]" />
+            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#a1a1aa]" />
             <span>{p}</span>
           </li>
         ))}
@@ -73,7 +73,7 @@ export function Explain({ title, amount, children }: { title: string; amount?: s
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="flex items-start justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Info size={15} className="text-[#7a2228]" />{title}</p>
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Info size={15} className="text-[#18181b]" />{title}</p>
         {amount && <p className="text-sm font-semibold tabular-nums">{amount}</p>}
       </div>
       <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{children}</p>
@@ -82,7 +82,7 @@ export function Explain({ title, amount, children }: { title: string; amount?: s
 }
 
 /** Horizontal bar used in "where the money went" style lists. */
-export function ShareBar({ value, max, color = '#7a2228' }: { value: number; max: number; color?: string }) {
+export function ShareBar({ value, max, color = '#18181b' }: { value: number; max: number; color?: string }) {
   return (
     <span className="block h-2 w-full rounded bg-slate-100">
       <span className="block h-2 rounded" style={{ width: Math.max(2, (value / max) * 100) + '%', background: color }} />

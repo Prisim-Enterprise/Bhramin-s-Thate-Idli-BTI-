@@ -134,7 +134,7 @@ export default function Documents() {
         <div role="tablist" aria-label="Period" className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
           {(['day', 'week', 'month', 'all'] as Mode[]).map((m) => (
             <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium capitalize ${mode === m ? 'bg-[#7a2228] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>{m === 'all' ? 'All' : m}</button>
+              className={`rounded-md px-3 py-1.5 text-sm font-medium capitalize ${mode === m ? 'bg-[#18181b] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>{m === 'all' ? 'All' : m}</button>
           ))}
         </div>
         {mode !== 'all' && (
@@ -153,12 +153,12 @@ export default function Documents() {
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <button onClick={() => setType('')} className={`rounded-full px-3 py-1 text-sm ring-1 ring-inset ${!type ? 'bg-[#7a2228] text-white ring-[#7a2228]' : 'bg-white text-slate-700 ring-slate-200 hover:bg-slate-50'}`}>
+        <button onClick={() => setType('')} className={`rounded-full px-3 py-1 text-sm ring-1 ring-inset ${!type ? 'bg-[#18181b] text-white ring-[#18181b]' : 'bg-white text-slate-700 ring-slate-200 hover:bg-slate-50'}`}>
           All <span className="opacity-70">{inRange.filter((r) => !branch || r.branch === branch).length}</span>
         </button>
         {TYPES.map((t) => (
           <button key={t.id} onClick={() => setType(type === t.id ? '' : t.id)} aria-pressed={type === t.id}
-            className={`rounded-full px-3 py-1 text-sm ring-1 ring-inset ${type === t.id ? 'bg-[#7a2228] text-white ring-[#7a2228]' : 'bg-white text-slate-700 ring-slate-200 hover:bg-slate-50'}`}>
+            className={`rounded-full px-3 py-1 text-sm ring-1 ring-inset ${type === t.id ? 'bg-[#18181b] text-white ring-[#18181b]' : 'bg-white text-slate-700 ring-slate-200 hover:bg-slate-50'}`}>
             {t.label} <span className="opacity-70">{count(t.id)}</span>
           </button>
         ))}
@@ -191,11 +191,11 @@ export default function Documents() {
                     <span className="inline-flex items-center gap-3">
                       {r.file && (r.file.key || r.file.dataUrl) ? (
                         <>
-                          <button aria-label={`View ${r.title}`} title="View" className="text-[#7a2228] hover:text-[#5a1a1f]" onClick={() => openReceipt(r.file!)}><Eye size={16} /></button>
-                          <button aria-label={`Download ${r.title}`} title="Download" className="text-[#7a2228] hover:text-[#5a1a1f]" onClick={() => void download(r.file!)}><Download size={16} /></button>
+                          <button aria-label={`View ${r.title}`} title="View" className="text-[#18181b] hover:text-[#000000]" onClick={() => openReceipt(r.file!)}><Eye size={16} /></button>
+                          <button aria-label={`Download ${r.title}`} title="Download" className="text-[#18181b] hover:text-[#000000]" onClick={() => void download(r.file!)}><Download size={16} /></button>
                         </>
                       ) : <span className="text-xs text-slate-400">no file</span>}
-                      {r.link && <Link to={r.link} className="font-medium text-[#7a2228] hover:underline">Open</Link>}
+                      {r.link && <Link to={r.link} className="font-medium text-[#18181b] hover:underline">Open</Link>}
                     </span>
                   </td>
                 </tr>

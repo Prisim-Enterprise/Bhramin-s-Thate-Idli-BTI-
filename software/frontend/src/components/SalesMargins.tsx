@@ -96,8 +96,8 @@ export default function SalesMargins({ d, scope }: { d: Data; scope: Scope }) {
                 <YAxis yAxisId="p" orientation="right" fontSize={11} unit="%" width={45} />
                 <Tooltip formatter={(v: number, n: string) => (n === 'Food cost %' ? v.toFixed(1) + '%' : money(v, false))} />
                 <Legend />
-                <Bar yAxisId="r" dataKey="margin" name="Gross margin" fill="#7a2228" isAnimationActive={false} />
-                <Line yAxisId="p" dataKey="fc" name="Food cost %" stroke="#d9a441" strokeWidth={2} connectNulls isAnimationActive={false} />
+                <Bar yAxisId="r" dataKey="margin" name="Gross margin" fill="#18181b" isAnimationActive={false} />
+                <Line yAxisId="p" dataKey="fc" name="Food cost %" stroke="#a1a1aa" strokeWidth={2} connectNulls isAnimationActive={false} />
                 <ReferenceLine yAxisId="p" y={FOOD_COST_TARGET} stroke="#15803d" strokeDasharray="4 4" />
               </ComposedChart>
             </ResponsiveContainer>
@@ -127,7 +127,7 @@ export default function SalesMargins({ d, scope }: { d: Data; scope: Scope }) {
         </div>
         <p className="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">
           A single day's food cost jumps when a big stock-up is bought that day; the total for the period is the one to watch.
-          More detail per ingredient is in the <Link className="text-[#7a2228] underline" to="/admin/accounting/costing">Food Cost Report</Link>.
+          More detail per ingredient is in the <Link className="text-[#18181b] underline" to="/admin/accounting/costing">Food Cost Report</Link>.
           {scope.branch && <> Showing {branchName(scope.branch)} only.</>}
         </p>
       </Card>

@@ -83,7 +83,7 @@ export default function Purchases() {
             {!vendors.length && <tr><td colSpan={4} className="!py-6 text-center text-slate-500">No vendor ledgers yet. Posting a bill adds its vendor, or use “Add vendor”.</td></tr>}
           </Table>
           <p className="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">
-            Same list as the app's <Link to="/admin/accounting/vendors" className="font-medium text-[#7a2228] hover:underline">Vendors</Link> report. Purchase orders are raised in the app under Kitchen → Purchase Orders.
+            Same list as the app's <Link to="/admin/accounting/vendors" className="font-medium text-[#18181b] hover:underline">Vendors</Link> report. Purchase orders are raised in the app under Kitchen → Purchase Orders.
           </p>
         </Card>
       </div>

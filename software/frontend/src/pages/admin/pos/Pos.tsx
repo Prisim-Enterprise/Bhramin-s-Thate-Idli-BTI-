@@ -232,7 +232,7 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
     }
   }
 
-  const choice = (on: boolean) => `flex-1 rounded-lg px-3 py-2.5 text-sm font-medium ring-1 ${on ? 'bg-[#7a2228] text-white ring-[#7a2228]' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'}`
+  const choice = (on: boolean) => `flex-1 rounded-lg px-3 py-2.5 text-sm font-medium ring-1 ${on ? 'bg-[#18181b] text-white ring-[#18181b]' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'}`
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -244,17 +244,17 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
         {categories.length > 1 && (
           <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
             {['', ...categories].map((c) => (
-              <button key={c} onClick={() => setCategory(c)} className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium ${category === c ? 'bg-[#7a2228] text-white' : 'bg-white text-slate-700 ring-1 ring-slate-300'}`}>{c || 'All'}</button>
+              <button key={c} onClick={() => setCategory(c)} className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium ${category === c ? 'bg-[#18181b] text-white' : 'bg-white text-slate-700 ring-1 ring-slate-300'}`}>{c || 'All'}</button>
             ))}
           </div>
         )}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {shown.map((i) => (
             <button key={i.id} disabled={busy} onClick={() => change(i.id, 1)}
-              className={`relative flex min-h-24 flex-col justify-between rounded-xl border bg-white p-3 text-left shadow-sm transition active:scale-[0.98] ${qty[i.id] ? 'border-[#7a2228] ring-1 ring-[#7a2228]' : 'border-slate-200 hover:border-[#d9a441]'}`}>
+              className={`relative flex min-h-24 flex-col justify-between rounded-xl border bg-white p-3 text-left shadow-sm transition active:scale-[0.98] ${qty[i.id] ? 'border-[#18181b] ring-1 ring-[#18181b]' : 'border-slate-200 hover:border-[#a1a1aa]'}`}>
               <span className="pr-7 font-medium text-slate-900">{i.name}</span>
               <span className="text-sm tabular-nums text-slate-600">₹{rupees(i.price)}</span>
-              {qty[i.id] > 0 && <span className="absolute right-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-[#7a2228] px-1 text-xs font-bold text-white">{qty[i.id]}</span>}
+              {qty[i.id] > 0 && <span className="absolute right-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-[#18181b] px-1 text-xs font-bold text-white">{qty[i.id]}</span>}
             </button>
           ))}
         </div>
@@ -311,7 +311,7 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
               <div className="space-y-2 rounded-lg bg-slate-50 p-2.5" data-testid="pos-discount">
                 <div className="flex items-end gap-2">
                   <div className="flex overflow-hidden rounded-lg ring-1 ring-slate-300">
-                    {(['pct', 'amt'] as const).map((b) => <button key={b} aria-pressed={disc.by === b} onClick={() => setDisc({ ...disc, by: b })} className={`px-3 py-2 text-sm font-medium ${disc.by === b ? 'bg-[#7a2228] text-white' : 'bg-white text-slate-700'}`}>{b === 'pct' ? '%' : '₹'}</button>)}
+                    {(['pct', 'amt'] as const).map((b) => <button key={b} aria-pressed={disc.by === b} onClick={() => setDisc({ ...disc, by: b })} className={`px-3 py-2 text-sm font-medium ${disc.by === b ? 'bg-[#18181b] text-white' : 'bg-white text-slate-700'}`}>{b === 'pct' ? '%' : '₹'}</button>)}
                   </div>
                   <input aria-label="Discount" inputMode="decimal" className={inputCls + ' w-24'} value={disc.value} onChange={(e) => setDisc({ ...disc, value: e.target.value })} placeholder={disc.by === 'pct' ? 'e.g. 10' : 'e.g. 20'} />
                   <Button size="sm" variant="ghost" onClick={() => setDisc({ open: false, by: 'pct', value: '', note: '' })}>Remove</Button>
@@ -319,7 +319,7 @@ function Counter({ branch, config }: { branch: string; config: PosConfig }) {
                 <input aria-label="Reason for the discount" className={inputCls} maxLength={120} value={disc.note} onChange={(e) => setDisc({ ...disc, note: e.target.value })} placeholder="Reason (e.g. regular customer, staff meal)" />
                 <p className={`text-xs ${discTooBig ? 'text-rose-700' : 'text-slate-500'}`}>Up to {maxDisc / 100}% of the food{discTooBig ? ': this is more.' : '.'} GST is worked out after the discount.</p>
               </div>
-            ) : <button className="text-sm font-medium text-[#7a2228] hover:underline" onClick={() => setDisc({ ...disc, open: true })}>+ Add a discount</button>)}
+            ) : <button className="text-sm font-medium text-[#18181b] hover:underline" onClick={() => setDisc({ ...disc, open: true })}>+ Add a discount</button>)}
 
             <dl className="space-y-1 border-t border-slate-100 pt-3 text-sm [&>div]:flex [&>div]:justify-between [&_dd]:tabular-nums">
               <div className="text-slate-600"><dt>Item Amount (excl)</dt><dd>₹{rupees(t.taxable - t.container + t.discountExcl)}</dd></div>

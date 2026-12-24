@@ -20,7 +20,7 @@ export default function PurchasesReport() {
   if (!p.lines.length) {
     return <EmptyReport title="Purchases Report" period={R.hasData ? `${R.label} · no purchases yet` : 'Worked out from bills and Imprest Books'} icon={PackagePlus}
       actions={<>{R.hasData && picker}<AddEntryButtons disabled={!can('accounts', 'create')} /></>}
-      text={<>Bills posted from the <Link className="font-medium text-[#7a2228] underline" to="/admin/accounting/bills">OCR Bill Inbox</Link> and groceries, vegetables or milk paid from branch cash show up here automatically, with vendor totals, what is still owed and price changes.</>}>
+      text={<>Bills posted from the <Link className="font-medium text-[#18181b] underline" to="/admin/accounting/bills">OCR Bill Inbox</Link> and groceries, vegetables or milk paid from branch cash show up here automatically, with vendor totals, what is still owed and price changes.</>}>
       {p.waiting > 0 && <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">{p.waiting} bill(s) are waiting in the OCR Bill Inbox. Check and post them to see them here.</p>}
     </EmptyReport>
   }
@@ -71,7 +71,7 @@ export default function PurchasesReport() {
             {p.byLedger.map(({ k, v }) => (
               <li key={k} className="px-4 py-2.5">
                 <div className="mb-1.5 flex justify-between text-sm"><span>{k}</span><b className="tabular-nums">{money(v)}</b></div>
-                <ShareBar value={v} max={p.byLedger[0].v} color="#d9a441" />
+                <ShareBar value={v} max={p.byLedger[0].v} color="#a1a1aa" />
               </li>
             ))}
           </ul>
@@ -118,7 +118,7 @@ export default function PurchasesReport() {
               <td>{niceDate(l.date)}</td>
               <td className="font-medium text-slate-900">{branchName(l.branch)}</td>
               <td>{l.ledger}</td>
-              <td className="text-slate-500">{l.vendor ?? l.from}{l.billId && <Link className="ml-2 text-[#7a2228] hover:underline" to={`/admin/accounting/bills?id=${l.billId}`}>{l.billId}</Link>}</td>
+              <td className="text-slate-500">{l.vendor ?? l.from}{l.billId && <Link className="ml-2 text-[#18181b] hover:underline" to={`/admin/accounting/bills?id=${l.billId}`}>{l.billId}</Link>}</td>
               <td className="tabular-nums">{inr(l.amount)}</td>
             </tr>
           ))}

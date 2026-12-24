@@ -177,7 +177,7 @@ export default function Users() {
         </Table>
       </Card>
       <p className="mt-3 text-xs text-slate-500">
-        Central Kitchen logins work across every outlet, and Admin is its main account. An outlet login works in its own outlet only. What each role can do, and what each outlet may open, is set in <Link className="text-[#7a2228] underline" to="/control/roles">Roles &amp; Outlet Access</Link>.
+        Central Kitchen logins work across every outlet, and Admin is its main account. An outlet login works in its own outlet only. What each role can do, and what each outlet may open, is set in <Link className="text-[#18181b] underline" to="/control/roles">Roles &amp; Outlet Access</Link>.
         Passwords are never stored here; Supabase keeps them.
       </p>
     </>

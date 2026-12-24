@@ -2,14 +2,15 @@
 /* Pages and pieces shared from the BTI app (software/frontend/src) use Tailwind classes too. */
 @source "../../../software/frontend/src";
 
+/* PRISIM theme: black and white, like the logo. brand = main buttons, links and highlights. */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --color-brand-50: #eef6ff;
-  --color-brand-100: #d9eaff;
-  --color-brand-500: #2f6fed;
-  --color-brand-600: #1f57d1;
-  --color-brand-700: #1a46a8;
-  --color-ink-900: #0f172a;
+  --color-brand-50: #f4f4f5;
+  --color-brand-100: #e4e4e7;
+  --color-brand-500: #3f3f46;
+  --color-brand-600: #18181b;
+  --color-brand-700: #000000;
+  --color-ink-900: #09090b;
 }
 
 body { @apply bg-slate-50 text-slate-800 antialiased; }

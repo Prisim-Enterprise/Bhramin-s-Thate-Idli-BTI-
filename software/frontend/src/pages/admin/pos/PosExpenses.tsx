@@ -93,7 +93,7 @@ export default function PosExpenses({ branch }: { branch: string }) {
           {msg && <p role="status" className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>{msg.text}</p>}
           <div className="flex flex-wrap gap-2">
             {canSpend && <Button icon={Save} disabled={busy || !ledger.trim() || !(amt > 0) || !rec} onClick={() => void saveExpense()}>Save expense</Button>}
-            <Link to="/admin/misk" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><Mic size={15} className="text-[#7a2228]" /> Send a voice message (Misk)</Link>
+            <Link to="/admin/misk" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><Mic size={15} className="text-[#18181b]" /> Send a voice message (Misk)</Link>
           </div>
           <p className="text-xs text-slate-500">
             A voice message is required. <b>Save expense</b> puts it in the books now and sends the voice message to the Central Kitchen’s Misk: Dr {ledger.trim() || 'the expense'}, Cr {branchName(branch)} - Imprest (counter cash).
@@ -110,8 +110,8 @@ export default function PosExpenses({ branch }: { branch: string }) {
                 <li key={l.key} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
                   <span className="min-w-0 flex-1"><span className="font-medium text-slate-800">{l.ledger}</span><span className="block truncate text-xs text-slate-500">{time(l.at)} · {l.note}</span></span>
                   {l.voice && <VoiceClip file={l.voice} />}
-                  {l.voucherId && <button aria-label="Print voucher" title="Print Cash Payment Voucher" className="text-slate-400 hover:text-[#7a2228]" onClick={() => printSavedVoucher(l.voucherId!, branchName(l.branch))}><Printer size={15} /></button>}
-                  {l.receipt && <button aria-label="View bill" className="text-[#7a2228]" onClick={() => openReceipt(l.receipt!)}><Paperclip size={15} /></button>}
+                  {l.voucherId && <button aria-label="Print voucher" title="Print Cash Payment Voucher" className="text-slate-400 hover:text-[#18181b]" onClick={() => printSavedVoucher(l.voucherId!, branchName(l.branch))}><Printer size={15} /></button>}
+                  {l.receipt && <button aria-label="View bill" className="text-[#18181b]" onClick={() => openReceipt(l.receipt!)}><Paperclip size={15} /></button>}
                   <span className="w-20 text-right font-semibold tabular-nums">{inr(l.amount)}</span>
                 </li>
               ))}

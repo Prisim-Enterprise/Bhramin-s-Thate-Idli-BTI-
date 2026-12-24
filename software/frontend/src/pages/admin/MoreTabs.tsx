@@ -13,7 +13,7 @@ import { useSalesEntries } from '../../data/posDays'
 function Empty({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
   return (
     <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center shadow-sm">
-      <span className="grid h-12 w-12 place-items-center rounded-full bg-[#fbf3e4] text-[#7a2228]"><Icon size={22} /></span>
+      <span className="grid h-12 w-12 place-items-center rounded-full bg-[#f4f4f5] text-[#18181b]"><Icon size={22} /></span>
       <p className="mt-3 font-semibold text-slate-900">{title}</p>
       <p className="max-w-lg text-sm text-slate-500">{text}</p>
     </div>
@@ -59,7 +59,7 @@ export function MarketingPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {ideas.map(([Icon, t, d]) => (
           <div key={t} className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#fbf3e4] text-[#7a2228]"><Icon size={20} /></span>
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#f4f4f5] text-[#18181b]"><Icon size={20} /></span>
             <span><span className="block font-semibold text-slate-900">{t}</span><span className="text-sm text-slate-500">{d}</span><span className="mt-2 block"><Badge tone="slate">not set up</Badge></span></span>
           </div>
         ))}

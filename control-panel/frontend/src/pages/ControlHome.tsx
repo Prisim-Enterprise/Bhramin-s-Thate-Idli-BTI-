@@ -144,7 +144,7 @@ export default function ControlHome() {
         </Card>
       </div>
 
-      <Card title="Data from each branch" className="mt-4" pad={false} actions={<Link to={'/control/branches'} className="text-xs font-medium text-[#7a2228]">Branch Integrations →</Link>}>
+      <Card title="Data from each branch" className="mt-4" pad={false} actions={<Link to={'/control/branches'} className="text-xs font-medium text-[#18181b]">Branch Integrations →</Link>}>
         <Table head={['Branch', 'Imprest Books', 'POS days', 'Bills', 'Petty', 'Misk', 'ODC', 'CK cash', 'Last sent']}>
           {branches.map((x) => {
             const d = daysSince(x.lastAny)
@@ -167,7 +167,7 @@ export default function ControlHome() {
       </Card>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <Card title="Logins" pad={false} actions={can('users') && <Link to={'/control/users'} className="text-xs font-medium text-[#7a2228]">Manage →</Link>}>
+        <Card title="Logins" pad={false} actions={can('users') && <Link to={'/control/users'} className="text-xs font-medium text-[#18181b]">Manage →</Link>}>
           {logins ? (
             <Table head={['Name', 'Role · branch', 'Last signed in']}>
               {[...logins].sort((a, b) => (b.lastSignIn ?? '').localeCompare(a.lastSignIn ?? '')).map((l) => (
@@ -181,7 +181,7 @@ export default function ControlHome() {
           ) : <p className="p-4 text-sm text-slate-500">{API_ON ? 'Loading…' : 'Logins are managed on the cloud.'}</p>}
         </Card>
 
-        <Card title="Latest activity" pad={false} actions={<Link to={'/control/activity'} className="text-xs font-medium text-[#7a2228]">All activity →</Link>}>
+        <Card title="Latest activity" pad={false} actions={<Link to={'/control/activity'} className="text-xs font-medium text-[#18181b]">All activity →</Link>}>
           {events.length ? (
             <Table head={['When', 'Who', 'What']}>
               {events.slice(0, 12).map((e, i) => (
@@ -210,7 +210,7 @@ export default function ControlHome() {
           return (
             <Link key={n.to} to={n.to} className="group rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-500 hover:shadow">
               <div className="flex items-center gap-3">
-                <span className="rounded-lg bg-violet-50 p-2 text-violet-600"><Icon size={18} /></span>
+                <span className="rounded-lg bg-zinc-100 p-2 text-zinc-900"><Icon size={18} /></span>
                 <p className="font-medium text-slate-900 group-hover:text-brand-700">{n.label}</p>
               </div>
               <p className="mt-3 text-sm text-slate-500">{summary[n.to]}</p>

@@ -47,7 +47,7 @@ function CountDialog({ branch, date, onClose }: { branch: string; date: string; 
               ))}
             </tbody>
           </table>
-          <button className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-[#7a2228] hover:underline" onClick={() => setLines((ls) => [...ls, { item: '', unit: 'kg', qty: 0 }])}><Plus size={15} /> Add item</button>
+          <button className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-[#18181b] hover:underline" onClick={() => setLines((ls) => [...ls, { item: '', unit: 'kg', qty: 0 }])}><Plus size={15} /> Add item</button>
           {!lines.length && <p className="mt-2 text-sm text-slate-500">No raw materials known yet. Add items, or post bills first so their items are listed here.</p>}
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
@@ -111,7 +111,7 @@ export default function ClosingStock() {
             <thead className="border-y border-slate-200 bg-slate-50 text-xs text-slate-500">
               <tr><th className="px-5 py-3 text-left font-medium">Outlet</th>
                 {days.map((d) => (
-                  <th key={d} className={`px-2 text-center font-medium ${d === today ? 'bg-[#fbf3e4] text-[#7a2228]' : ''}`}>{fmt(d, { weekday: 'short' })}<span className="block text-sm font-semibold text-slate-800">{fmt(d, { day: 'numeric', month: 'short' })}</span></th>
+                  <th key={d} className={`px-2 text-center font-medium ${d === today ? 'bg-[#f4f4f5] text-[#18181b]' : ''}`}>{fmt(d, { weekday: 'short' })}<span className="block text-sm font-semibold text-slate-800">{fmt(d, { day: 'numeric', month: 'short' })}</span></th>
                 ))}
                 <th className="px-5 text-left font-medium">Updated (7d)</th></tr>
             </thead>
@@ -122,7 +122,7 @@ export default function ClosingStock() {
                   <tr key={b.id}>
                     <td className="px-5 py-3 font-medium text-slate-900">{b.name}<span className="block text-xs font-normal text-slate-400">{b.id}</span></td>
                     {days.map((d) => (
-                      <td key={d} className={`px-2 text-center ${d === today ? 'bg-[#fdf8ee]' : ''}`}>
+                      <td key={d} className={`px-2 text-center ${d === today ? 'bg-[#fafafa]' : ''}`}>
                         <button disabled={!canCount} onClick={() => setOpen({ branch: b.id, date: d })} aria-label={`${b.name} ${d}`}
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset disabled:cursor-default ${done(b.id, d) ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-rose-50 text-rose-600 ring-rose-200 hover:bg-rose-100'}`}>
                           {done(b.id, d) ? <CheckCircle2 size={13} /> : <Clock size={13} />} {done(b.id, d) ? 'Updated' : 'Pending'}
@@ -135,7 +135,7 @@ export default function ClosingStock() {
               })}
               <tr className="bg-slate-50 text-center text-xs text-slate-600">
                 <td className="px-5 py-3 text-left text-sm">Outlets updated</td>
-                {days.map((d) => { const k = BRANCHES.filter((b) => done(b.id, d)).length; return <td key={d} className={d === today ? 'bg-[#fbf3e4]' : ''}><b className="block text-sm text-slate-800">{k}/{BRANCHES.length}</b>{Math.round((k / BRANCHES.length) * 100)}%</td> })}
+                {days.map((d) => { const k = BRANCHES.filter((b) => done(b.id, d)).length; return <td key={d} className={d === today ? 'bg-[#f4f4f5]' : ''}><b className="block text-sm text-slate-800">{k}/{BRANCHES.length}</b>{Math.round((k / BRANCHES.length) * 100)}%</td> })}
                 <td className="px-5 text-left text-sm font-semibold">{updates}/{BRANCHES.length * 7}</td>
               </tr>
             </tbody>

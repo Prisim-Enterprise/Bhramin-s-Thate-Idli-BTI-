@@ -47,7 +47,7 @@ function Lines({ lines, setLines, stock, withRate, showStock }: {
           })}
         </tbody>
       </table>
-      <button className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-[#7a2228] hover:underline" onClick={() => setLines([...lines, { item: '', unit: 'kg', qty: 0, rate: 0 }])}><Plus size={15} /> Add item</button>
+      <button className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-[#18181b] hover:underline" onClick={() => setLines([...lines, { item: '', unit: 'kg', qty: 0, rate: 0 }])}><Plus size={15} /> Add item</button>
     </div>
   )
 }

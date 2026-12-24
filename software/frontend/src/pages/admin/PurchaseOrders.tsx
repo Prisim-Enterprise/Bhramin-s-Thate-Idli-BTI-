@@ -201,7 +201,7 @@ export default function PurchaseOrders() {
               {['draft', 'pending', 'approved', 'sent'].includes(sel.status) && editor && sel.status !== 'draft' && (
                 <Button variant="ghost" icon={Ban} onClick={() => { if (confirm(`Cancel ${sel.id}?`)) save(step(sel, 'cancelled', by), `${sel.id} cancelled.`) }}>Cancel PO</Button>
               )}
-              {sel.status === 'billed' && sel.billId && <Link className="text-sm font-medium text-[#7a2228] hover:underline" to={`/admin/accounting/bills?id=${sel.billId}`}>Open bill {sel.billId} →</Link>}
+              {sel.status === 'billed' && sel.billId && <Link className="text-sm font-medium text-[#18181b] hover:underline" to={`/admin/accounting/bills?id=${sel.billId}`}>Open bill {sel.billId} →</Link>}
             </div>
           </div>
 

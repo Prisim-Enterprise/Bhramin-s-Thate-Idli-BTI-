@@ -30,8 +30,8 @@ export default function Hub({ id, stats, action, children }: {
           const st = stats[i.to]
           return (
             <Link key={i.to} to={i.to}
-              className="group flex min-h-[200px] flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#d9a441] hover:shadow-md">
-              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[#7a2228] text-[#f6e3b8] transition group-hover:bg-[#5a1a1f]">
+              className="group flex min-h-[200px] flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#a1a1aa] hover:shadow-md">
+              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[#18181b] text-[#e4e4e7] transition group-hover:bg-[#000000]">
                 <i.icon size={28} strokeWidth={2} />
               </span>
               <span className="mt-4 text-lg font-semibold text-slate-900">{i.label}</span>
@@ -43,7 +43,7 @@ export default function Hub({ id, stats, action, children }: {
                     <span className="block text-xs text-slate-500">{st.caption}</span>
                   </span>
                 ) : <span />}
-                <ArrowRight size={20} className="shrink-0 text-[#7a2228] transition group-hover:translate-x-1" />
+                <ArrowRight size={20} className="shrink-0 text-[#18181b] transition group-hover:translate-x-1" />
               </span>
             </Link>
           )

@@ -100,7 +100,7 @@ export default function PartnerPayouts({ partner }: { partner: Exclude<PartnerId
     ...rows.map((r) => [r.week, branchName(r.branch), r.books, r.gross ?? '', r.discount ?? '', r.commission, r.ads, r.charges, r.net ?? '', r.received ?? '', r.s?.receivedOn ?? '', r.receiptDiff ?? '', STATUS[r.status].text]),
   ])
   const picker = <ScopePicker months={months} month={month} setMonth={setMonth} branch={branch} setBranch={setBranch} monthName={monthName} branches={BRANCHES.filter((b) => b.id !== 'CK')} />
-  const upload = <Link to="/admin/accounting/reconcile" className="inline-flex items-center rounded-xl bg-[#7a2228] px-4 py-2 text-sm font-semibold text-white hover:bg-[#5a1a1f]">Upload {P} statement</Link>
+  const upload = <Link to="/admin/accounting/reconcile" className="inline-flex items-center rounded-xl bg-[#18181b] px-4 py-2 text-sm font-semibold text-white hover:bg-[#000000]">Upload {P} statement</Link>
   const label = month ? monthName(month) : ''
 
   if (!months.length) return <EmptyReport title={`${P} Payouts`} period="" icon={partner === 'rapido' ? Bike : Store} actions={upload} text={`Nothing for ${P} yet. Its sales appear once Imprest Books are uploaded, its weekly statements once they are uploaded on Reconcile, and its payouts once the bank statement is uploaded.`} />
@@ -183,7 +183,7 @@ export default function PartnerPayouts({ partner }: { partner: Exclude<PartnerId
                   <td className="tabular-nums">{r.received != null ? <>{inr(r.received)}<span className="block text-xs text-slate-400">{r.s?.receivedOn ? niceDate(r.s.receivedOn) : ''}{r.s?.receivedFrom ? ` · ${r.s.receivedFrom.replace(/ A\/c.*$/, '')}` : ''}</span></> : <span className="text-slate-400">—</span>}</td>
                   <td className={`tabular-nums ${r.receiptDiff != null && Math.abs(r.receiptDiff) > TOLERANCE ? 'font-semibold text-rose-600' : ''}`}>{r.receiptDiff != null ? inr(r.receiptDiff) : ''}</td>
                   <td><Badge tone={STATUS[r.status].tone}>{STATUS[r.status].text}</Badge></td>
-                  <td><Link className="font-medium text-[#7a2228] hover:underline" to={`/admin/accounting/reconcile?week=${r.week}${r.s ? `&open=${encodeURIComponent(r.s.id)}` : ''}`}>{r.s ? 'Open' : 'Upload'}</Link></td>
+                  <td><Link className="font-medium text-[#18181b] hover:underline" to={`/admin/accounting/reconcile?week=${r.week}${r.s ? `&open=${encodeURIComponent(r.s.id)}` : ''}`}>{r.s ? 'Open' : 'Upload'}</Link></td>
                 </tr>
               ))}
               {!rows.length && <tr><td colSpan={13} className="!py-8 text-center text-slate-500">No {P} weeks in {label}.</td></tr>}
@@ -211,7 +211,7 @@ export default function PartnerPayouts({ partner }: { partner: Exclude<PartnerId
                     <td className="whitespace-nowrap">{l.ledger.replace(/ A\/c.*$/, '')}</td>
                     <td className="text-xs text-slate-600">{l.narration}{l.ref ? <span className="block text-slate-400">Ref {l.ref}</span> : null}</td>
                     <td className="tabular-nums font-medium">{inr(l.deposit)}</td>
-                    <td>{s ? <Link className="text-[#7a2228] hover:underline" to={`/admin/accounting/reconcile?week=${s.date}&open=${encodeURIComponent(s.id)}`}>{branchName(s.branch)}, week of {niceDate(s.date)}</Link> : <Badge tone="amber">not matched</Badge>}</td>
+                    <td>{s ? <Link className="text-[#18181b] hover:underline" to={`/admin/accounting/reconcile?week=${s.date}&open=${encodeURIComponent(s.id)}`}>{branchName(s.branch)}, week of {niceDate(s.date)}</Link> : <Badge tone="amber">not matched</Badge>}</td>
                   </tr>
                 )
               })}

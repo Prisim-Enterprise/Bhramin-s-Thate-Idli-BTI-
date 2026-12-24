@@ -40,7 +40,7 @@ export default function ExpensesReport() {
                   <span className="block text-xs text-slate-500">{x.n} payment line(s)</span></span>
                 <span className="flex items-center gap-3">
                   <b className="tabular-nums">{money(x.v)}</b>
-                  <button onClick={() => R.setMonth(x.m)} className="rounded-lg bg-[#7a2228] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#651b20]">Show</button>
+                  <button onClick={() => R.setMonth(x.m)} className="rounded-lg bg-[#18181b] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#000000]">Show</button>
                 </span>
               </li>
             ))}
