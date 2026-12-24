@@ -14,7 +14,7 @@ import { usePosBooksSync } from '../data/posBooks'
 import { IS_DEMO } from '../config'
 import Logo from './Logo'
 import { hotelOpens } from '../data/hotel'
-import { branchName, type ModuleId } from '../data/mock'
+import { ALL_BRANCHES, branchName, type ModuleId } from '../data/mock'
 
 export type NavItem = {
   to: string; label: string; icon: LucideIcon; module: ModuleId
@@ -99,29 +99,27 @@ export default function Layout({ children }: { children: ReactNode }) {
   // An outlet login sees its own outlet's name; the Central Kitchen sees the full dashboard's.
   const p = outlet ? { ...PORTALS.admin, name: `${branchName(outlet)} Dashboard` } : PORTALS.admin
   const close = () => setOpen(false)
+  // The hotel's short name (a long one shows as its code, e.g. BTI) and where this login works.
+  const shortName = hotel ? (hotel.name.length <= 14 ? hotel.name : hotel.id.toUpperCase()) : 'BTI'
+  const place = outlet ? branchName(outlet) : ALL_BRANCHES.some((b) => b.id === 'CK') ? 'Centre Kitchen' : 'Head Office'
 
   return (
     <div className="flex min-h-screen">
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-64 transform flex-col overflow-y-auto px-3 py-4 transition-all duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${slim ? 'lg:w-[76px] lg:px-2' : ''} ${p.aside} ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-        {/* Slide the panel in or out (desktop). */}
-        <button onClick={() => setSlim(!slim)} aria-label={slim ? 'Show the side panel' : 'Hide the side panel'} title={slim ? 'Show the side panel' : 'Hide the side panel'}
-          className={`mb-2 hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-300 ring-1 ring-white/15 hover:bg-white/10 hover:text-white lg:grid ${slim ? 'mx-auto' : 'ml-auto'}`}>
-          {slim ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-        </button>
-        {slim ? (
-          <Link to={p.home} className="mb-5 hidden justify-center border-b border-white/10 pb-4 lg:flex" title={p.name}>
-            <Logo size={48} />
+        {/* Logo, the hotel and the place, and the button that slides the panel in or out (desktop). */}
+        <div className={`mb-5 flex items-center gap-2.5 border-b border-white/10 pb-4 ${slim ? 'lg:flex-col lg:gap-3' : ''}`}>
+          <Link to={p.home} className="flex min-w-0 flex-1 items-center gap-2.5" title={hotel?.name ?? p.name}>
+            <Logo size={slim ? 40 : 44} />
+            <span className={`min-w-0 ${slim ? 'lg:hidden' : ''}`}>
+              <span className="block truncate text-lg font-bold leading-tight text-white">{shortName}</span>
+              <span className="block truncate text-xs text-zinc-400">{place}</span>
+            </span>
           </Link>
-        ) : null}
-        <div className={slim ? 'lg:hidden' : ''}>
-          {/* Big centred PRISIM logo for the Centre Kitchen Dashboard. */}
-          <div className="relative mb-6 border-b border-white/10 pb-5">
-            <button className="absolute right-0 top-0 text-slate-400 lg:hidden" onClick={close} aria-label="Close menu"><X size={18} /></button>
-            <Link to={p.home} className="flex flex-col items-center text-center">
-              <Logo size={128} />
-              <p className="mt-3 text-base font-semibold text-white">{p.name}</p>
-            </Link>
-          </div>
+          <button onClick={() => setSlim(!slim)} aria-label={slim ? 'Show the side panel' : 'Hide the side panel'} title={slim ? 'Show the side panel' : 'Hide the side panel'}
+            className="hidden h-8 w-8 shrink-0 place-items-center rounded-lg text-zinc-300 ring-1 ring-white/15 hover:bg-white/10 hover:text-white lg:grid">
+            {slim ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
+          <button className="text-slate-400 lg:hidden" onClick={close} aria-label="Close menu"><X size={18} /></button>
         </div>
 
         <AdminNav slim={slim} onPick={close} />
@@ -139,7 +137,6 @@ export default function Layout({ children }: { children: ReactNode }) {
         {role === 'admin' && <DashboardsOffBanner />}
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-2.5 backdrop-blur lg:px-6">
           <button className="text-slate-600 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
-          {hotel && <span className="truncate text-sm font-semibold text-slate-900" title="Your hotel">{hotel.name}</span>}
           <span className={`hidden rounded-md px-2 py-0.5 text-xs font-semibold sm:inline ${p.chip}`}>{p.name}</span>
           <span className="hidden text-sm text-slate-500 md:inline">
             {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}

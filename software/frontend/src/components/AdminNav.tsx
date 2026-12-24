@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import {
   Boxes, Briefcase, Calculator, ChefHat, ChevronDown, ChevronRight, Clock, ClipboardCheck, Contact, FileBarChart, Globe, LayoutDashboard,
   LayoutGrid, ListChecks, Wallet, Megaphone, PackageSearch, Receipt, Store, UtensilsCrossed, type LucideIcon,
-  PackageCheck, Settings2, Mic, ShoppingBag, Truck, CookingPot,
+  PackageCheck, Settings2, Mic, ShoppingBag, Truck, CookingPot, ScanLine,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { accountingOnly, type ModuleId } from '../data/mock'
@@ -14,7 +14,7 @@ import { hotelOpens } from '../data/hotel'
 export type SideLink = { to: string; label: string; icon: LucideIcon; module: ModuleId; anyOf?: ModuleId[]; central?: boolean; badge?: string }
 export type SideEntry =
   | ({ kind: 'link' } & SideLink)
-  | { kind: 'section'; label: string; items: SideLink[] }
+  | { kind: 'heading'; label: string } // a section title, shown only when something under it is
   | { kind: 'group'; label: string; icon: LucideIcon; items: SideLink[] }
 
 const hubItems = (id: 'accounting' | 'kitchen', overview: string): SideLink[] => [
@@ -23,28 +23,22 @@ const hubItems = (id: 'accounting' | 'kitchen', overview: string): SideLink[] =>
 ]
 
 // Built on first use: this file and Layout import each other, so HUBS isn't ready while files are still loading.
+// Sections: Operations (selling), Inventory & Supply (buying and stock), Finance (money and reports), Growth.
 let cached: SideEntry[] | null = null
 export const adminSidebar = (): SideEntry[] => (cached ??= [
   { kind: 'link', to: '/admin', label: 'Dashboard', icon: LayoutDashboard, module: 'dashboard' },
   { kind: 'link', to: '/admin/branches', label: 'Branch Dashboards', icon: Store, module: 'dashboard' },
-  { kind: 'section', label: 'Daily Operations', items: [
-    { to: '/admin/pos', label: 'POS Billing', icon: Calculator, module: 'sales' },
-    { to: '/admin/pos/setup', label: 'POS Setup', icon: Settings2, module: 'settings', central: true },
-    { to: '/admin/pos/food-cost', label: 'POS Food Cost', icon: CookingPot, module: 'sales', anyOf: ['sales', 'indent'], central: true },
-    { to: '/admin/live-orders', label: 'Live Orders', icon: Clock, module: 'sales' },
-    { to: '/admin/online-orders', label: 'Online Orders', icon: Globe, module: 'sales' },
-    { to: '/admin/store-actions', label: 'Menu & Store Actions', icon: Receipt, module: 'sales' },
-  ] },
-  { kind: 'group', label: 'Expenses', icon: Wallet, items: [
-    { to: '/admin/petty-expenses', label: 'Petty Expenses', icon: Receipt, module: 'expenses' },
-    { to: '/admin/misk', label: 'Misk (voice messages)', icon: Mic, module: 'expenses', anyOf: ['expenses', 'sales'] },
-    { to: '/admin/accounting/purchases', label: 'Purchases', icon: ShoppingBag, module: 'purchase' },
-    { to: '/admin/accounting/vendors', label: 'Vendors', icon: Truck, module: 'purchase' },
-  ] },
-  // Purchases and Vendors sit under Expenses (above), so they are left out of the Accounting group here.
-  { kind: 'group', label: 'Accounting', icon: Calculator, items: hubItems('accounting', 'All accounting').filter((i) => !/\/accounting\/(purchases|vendors)$/.test(i.to)) },
-  { kind: 'group', label: 'Kitchen Manager', icon: ChefHat, items: hubItems('kitchen', 'Kitchen overview') },
+  { kind: 'heading', label: 'Operations' },
+  { kind: 'link', to: '/admin/pos', label: 'POS Billing', icon: Calculator, module: 'sales' },
+  { kind: 'link', to: '/admin/pos/setup', label: 'POS Setup', icon: Settings2, module: 'settings', central: true },
+  { kind: 'link', to: '/admin/pos/food-cost', label: 'POS Food Cost', icon: CookingPot, module: 'sales', anyOf: ['sales', 'indent'], central: true },
+  { kind: 'link', to: '/admin/live-orders', label: 'Live Orders', icon: Clock, module: 'sales' },
+  { kind: 'link', to: '/admin/online-orders', label: 'Online Orders', icon: Globe, module: 'sales' },
+  { kind: 'heading', label: 'Inventory & Supply' },
+  { kind: 'link', to: '/admin/store-actions', label: 'Menu & Store Actions', icon: Receipt, module: 'sales' },
   { kind: 'link', to: '/admin/menu', label: 'Menu', icon: UtensilsCrossed, module: 'sales' },
+  { kind: 'group', label: 'Indents & Kitchen', icon: ChefHat, items: hubItems('kitchen', 'Kitchen overview') },
+  { kind: 'link', to: '/admin/accounting/bills', label: 'Vendor Bills', icon: ScanLine, module: 'ocr' },
   { kind: 'group', label: 'Inventory', icon: Boxes, items: [
     { to: '/admin/inventory/items', label: 'Inventory Items', icon: PackageCheck, module: 'indent', anyOf: ['indent', 'purchase'] },
     { to: '/admin/inventory/stock', label: 'Stock Summary', icon: PackageSearch, module: 'indent', anyOf: ['indent', 'purchase'] },
@@ -52,14 +46,26 @@ export const adminSidebar = (): SideEntry[] => (cached ??= [
     { to: '/admin/inventory/po-approval', label: 'Purchase Order Approval', icon: ClipboardCheck, module: 'purchase' },
     { to: '/admin/inventory/pending-purchases', label: 'Pending Purchases', icon: Receipt, module: 'ocr', anyOf: ['ocr', 'purchase'] },
   ] },
+  { kind: 'heading', label: 'Finance' },
+  { kind: 'group', label: 'Expenses', icon: Wallet, items: [
+    { to: '/admin/petty-expenses', label: 'Petty Expenses', icon: Receipt, module: 'expenses' },
+    { to: '/admin/misk', label: 'Misk (voice messages)', icon: Mic, module: 'expenses', anyOf: ['expenses', 'sales'] },
+    { to: '/admin/accounting/purchases', label: 'Purchases', icon: ShoppingBag, module: 'purchase' },
+    { to: '/admin/accounting/vendors', label: 'Vendors', icon: Truck, module: 'purchase' },
+  ] },
+  // Purchases, Vendors (under Expenses) and Vendor Bills (above) are left out of the Accounting group here.
+  { kind: 'group', label: 'Accounting', icon: Calculator, items: hubItems('accounting', 'All accounting').filter((i) => !/\/accounting\/(purchases|vendors|bills)$/.test(i.to)) },
+  { kind: 'group', label: 'Reports & Analysis', icon: FileBarChart, items: [
+    { to: '/admin/reports', label: 'Reports', icon: FileBarChart, module: 'dashboard' },
+    { to: '/admin/management', label: 'Management', icon: Briefcase, module: 'dashboard' },
+  ] },
+  { kind: 'heading', label: 'Growth' },
   { kind: 'link', to: '/admin/marketing', label: 'Marketing Automation', icon: Megaphone, module: 'sales', badge: 'New' },
-  { kind: 'link', to: '/admin/reports', label: 'Reports', icon: FileBarChart, module: 'dashboard' },
-  { kind: 'link', to: '/admin/management', label: 'Management', icon: Briefcase, module: 'dashboard' },
   { kind: 'link', to: '/admin/crm', label: 'CRM', icon: Contact, module: 'sales' },
 ])
 
 /** Every link in the sidebar, in order (used to find a role's first page after sign-in). */
-export const allSideLinks = (): SideLink[] => adminSidebar().flatMap((e) => (e.kind === 'link' ? [e] : e.items))
+export const allSideLinks = (): SideLink[] => adminSidebar().flatMap((e) => (e.kind === 'link' ? [e] : e.kind === 'group' ? e.items : []))
 
 /** May this login open the link? Company-wide pages stay with the Central Kitchen. */
 export const canOpen = (l: SideLink, can: (m: ModuleId) => boolean, outlet: string | null) =>
@@ -87,21 +93,26 @@ export default function AdminNav({ slim, onPick }: { slim: boolean; onPick: () =
     </NavLink>
   )
 
+  // An accounting-only login sees the Accounting group, and the bill inbox it works from.
+  const entries = adminSidebar().filter((e) => !accountingOnly(role) || (e.kind === 'group' && e.label === 'Accounting') || (e.kind === 'link' && e.to === '/admin/accounting/bills'))
+  const shown = entries.map((e) => (e.kind === 'group' ? { ...e, items: e.items.filter((i) => canOpen(i, allowed, outlet)) } : e))
+    .filter((e) => (e.kind === 'link' ? canOpen(e, allowed, outlet) : e.kind === 'group' ? e.items.length > 0 : true))
+    // A heading stays only when something under it is shown.
+    .filter((e, i, all) => e.kind !== 'heading' || (all[i + 1] && all[i + 1].kind !== 'heading'))
+
   return (
     <nav className="flex-1 space-y-0.5" aria-label="Dashboard">
-      {adminSidebar().filter((e) => !accountingOnly(role) || (e.kind === 'group' && e.label === 'Accounting')).map((e) => {
-        if (e.kind === 'link') return canOpen(e, allowed, outlet) ? link(e) : null
-        const items = e.items.filter((i) => canOpen(i, allowed, outlet))
-        if (!items.length) return null
-        if (e.kind === 'section') {
+      {shown.map((e) => {
+        if (e.kind === 'link') return link(e)
+        if (e.kind === 'heading') {
           return (
-            <div key={e.label} className="pt-3">
+            <div key={'h-' + e.label} className="pt-4">
               <p className={`px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#a1a1aa]/80 ${slim ? 'lg:hidden' : ''}`}>{e.label}</p>
               {slim && <div className="mx-3 mb-1 hidden border-t border-white/10 lg:block" />}
-              <div className="space-y-0.5">{items.map((i) => link(i))}</div>
             </div>
           )
         }
+        const items = e.items
         const isOpen = !!open[e.label]
         const here = inGroup(items)
         return (

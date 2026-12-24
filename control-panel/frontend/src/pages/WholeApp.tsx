@@ -41,14 +41,15 @@ export default function WholeApp() {
   const records = useMemo(() => pageRecords(R.d, voices, settlements), [R.d, voices, settlements])
 
   const sections = useMemo(() => {
-    // Single sidebar links go together under "Main pages"; each section or group keeps its own card.
-    const main: SideLink[] = []
-    const out: { section: string; links: SideLink[] }[] = [{ section: 'Main pages', links: main }]
+    // Single links go under the sidebar heading above them ("Main pages" before the first); each group keeps its own card.
+    let here: { section: string; links: SideLink[] } = { section: 'Main pages', links: [] }
+    const out = [here]
     for (const e of adminSidebar()) {
-      if (e.kind === 'link') main.push(e)
+      if (e.kind === 'heading') { here = { section: e.label, links: [] }; out.push(here) }
+      else if (e.kind === 'link') here.links.push(e)
       else out.push({ section: e.label, links: e.items })
     }
-    return out
+    return out.filter((x) => x.links.length)
   }, [])
   const roleCan = (r: string, l: SideLink) => (l.anyOf ?? [l.module]).some((m) => permissions[r as keyof typeof permissions]?.[m]?.includes('view'))
   const match = (l: SideLink, s: string) => !q.trim() || `${l.label} ${s}`.toLowerCase().includes(q.trim().toLowerCase())
