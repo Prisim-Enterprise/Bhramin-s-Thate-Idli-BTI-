@@ -1,0 +1,38 @@
+# Local-only config for the hotel isolation tests (scripts/test-hotels.mjs). Nothing here is deployed or touches Cloudflare:
+# every database and bucket below is an empty, in-memory copy made for the test run.
+name = "prisim-hotels-test"
+main = "../src/index.ts"
+compatibility_date = "2026-10-01"
+
+[vars]
+SUPABASE_URL = "https://supabase.test"
+SUPABASE_PUBLISHABLE_KEY = "test-publishable"
+SUPABASE_SECRET_KEY = "test-secret"
+ALLOWED_ORIGINS = "http://localhost"
+
+[[d1_databases]]
+binding = "PLATFORM"
+database_name = "test-platform"
+database_id = "00000000-0000-4000-8000-000000000000"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "test-bti"
+database_id = "00000000-0000-4000-8000-000000000001"
+
+[[d1_databases]]
+binding = "DB_DEMO"
+database_name = "test-demo"
+database_id = "00000000-0000-4000-8000-000000000002"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "test-files-bti"
+
+[[r2_buckets]]
+binding = "FILES_DEMO"
+bucket_name = "test-files-demo"
+
+[[r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "test-backups"

@@ -2,13 +2,16 @@ import {
   DEFAULT_MATRIX, ROLES, cleanMatrix, cleanOutletAccess, effectiveRole, rightsFor, type Matrix, type OutletAccess, type Role,
 } from './permissions'
 
-// Shared by both Workers: the BTI app API (software/backend) and the Control Panel API (control-panel/backend).
+// Shared by both Workers: the PRISIM app API (software/backend) and the Control Panel API (control-panel/backend).
 // Sign-in check, settings (permissions, outlet access, dashboards on/off), CORS, JSON replies and the audit log.
-// Every request must carry the Supabase login token; the role and branch come from the user's app_metadata.
+// Every request must carry the Supabase login token; the hotel, role and branch come from the user's app_metadata.
+// Each hotel has its own database: after sign-in, hotels.ts enterHotel() narrows Env so DB and FILES are that hotel's.
 
 export interface Env {
-  DB: D1Database
-  FILES: R2Bucket
+  DB: D1Database // the hotel's own database (BTI's binding; narrowed to the login's hotel per request)
+  FILES: R2Bucket // the hotel's own bill files (likewise)
+  PLATFORM?: D1Database // PRISIM's list of hotels (platform-migrations/)
+  HOTEL?: string // set by enterHotel(): the hotel this Env is narrowed to
   BACKUPS?: R2Bucket // the BTI app API only: daily backups (src/backup.ts), a bucket the app never serves
   SUPABASE_URL: string
   SUPABASE_PUBLISHABLE_KEY: string
@@ -18,7 +21,10 @@ export interface Env {
 }
 
 // branch: 'CK' (Central Kitchen) or 'HO' = every outlet; otherwise the one outlet this login works in.
-export type User = { id: string; email: string; role: Role; branch: string }
+export type User = { id: string; email: string; role: Role; branch: string; hotel: string }
+
+// Logins made before PRISIM served several hotels have no hotel in their app_metadata: they are BTI's.
+export const DEFAULT_HOTEL = 'bti'
 
 // Handwritten bills read by Sarvam per day, whole company (India time). Above this, bills are typed in.
 export const HANDWRITTEN_PER_DAY = 10
@@ -50,7 +56,7 @@ export async function userFrom(req: Request, env: Env): Promise<User | null> {
     headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_PUBLISHABLE_KEY },
   })
   if (!res.ok) return null
-  const u = (await res.json()) as { id?: string; email?: string; banned_until?: string | null; app_metadata?: { role?: string; branch?: string } }
+  const u = (await res.json()) as { id?: string; email?: string; banned_until?: string | null; app_metadata?: { role?: string; branch?: string; hotel?: string } }
   // A login turned off in the Control Panel can't use the API, even with a token issued earlier.
   if (u.banned_until && new Date(u.banned_until).getTime() > Date.now()) return null
   const r = u.app_metadata?.role as Role
@@ -60,6 +66,8 @@ export async function userFrom(req: Request, env: Env): Promise<User | null> {
     email: u.email ?? 'unknown',
     role: effectiveRole(ROLES.includes(r) ? r : 'auditor', branch),
     branch,
+    // app_metadata can only be set with the secret key (Control Panel), so a login can't move itself to another hotel.
+    hotel: typeof u.app_metadata?.hotel === 'string' && u.app_metadata.hotel ? u.app_metadata.hotel : DEFAULT_HOTEL,
   }
   if (cache.size > 500) cache.clear()
   cache.set(token, { user, until: Date.now() + 60_000 })
@@ -71,12 +79,15 @@ export async function userFrom(req: Request, env: Env): Promise<User | null> {
 export type SystemState = { off: boolean; message: string; at: string | null; by: string | null }
 const settingsCache = new Map<string, { row: { value: string; updated_at: string; updated_by: string } | null; until: number }>()
 
+// Cached per hotel: the same key (e.g. 'permissions') is a different row in every hotel's database.
+const settingKey = (env: Env, key: string) => `${env.HOTEL ?? DEFAULT_HOTEL}:${key}`
+
 export async function setting(env: Env, key: string) {
-  const hit = settingsCache.get(key)
+  const hit = settingsCache.get(settingKey(env, key))
   if (hit && hit.until > Date.now()) return hit.row
   const row = await env.DB.prepare('SELECT value, updated_at, updated_by FROM settings WHERE key = ?').bind(key)
     .first<{ value: string; updated_at: string; updated_by: string }>()
-  settingsCache.set(key, { row: row ?? null, until: Date.now() + 5_000 })
+  settingsCache.set(settingKey(env, key), { row: row ?? null, until: Date.now() + 5_000 })
   return row ?? null
 }
 
@@ -85,7 +96,7 @@ export async function saveSetting(env: Env, key: string, value: unknown, by: str
     `INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?)
      ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
   ).bind(key, JSON.stringify(value), new Date().toISOString(), by).run()
-  settingsCache.delete(key)
+  settingsCache.delete(settingKey(env, key))
 }
 
 export async function systemState(env: Env): Promise<SystemState> {

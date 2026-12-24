@@ -1,25 +1,31 @@
 import { cleanMatrix, cleanOutletAccess } from '../../../software/backend/src/permissions'
 import { UserError, createLogin, listLogins, updateLogin } from '../../../software/backend/src/users'
 import { audit, cache, cors, json, matrix, outletAccess, saveSetting, setting, systemState, userFrom, type Env } from '../../../software/backend/src/core'
+import { enterHotel } from '../../../software/backend/src/hotels'
 
 export type { Env } from '../../../software/backend/src/core'
 
-// Prisim Control Panel API: logins, the permission matrix, what each outlet may open, the dashboards switch,
-// and the activity log. Central Kitchen admins only. It uses the same D1 database as the BTI app API
+// PRISIM Control Panel API: logins, the permission matrix, what each outlet may open, the dashboards switch,
+// and the activity log. Central Kitchen admins only. It uses the same per-hotel databases as the PRISIM app API
 // (software/backend), and the sign-in check, settings and audit log from software/backend/src/core.ts.
+// Every request works inside the admin's own hotel (hotels.ts enterHotel); this Worker has no file buckets.
 
-async function handle(req: Request, env: Env): Promise<Response> {
+async function handle(req: Request, platformEnv: Env): Promise<Response> {
   const url = new URL(req.url)
   const parts = url.pathname.split('/').filter(Boolean) // ["api", ...]
   if (parts[0] !== 'api') return json({ error: 'Not found' }, 404)
 
   if (parts[1] === 'health') return json({ ok: true })
 
-  const user = await userFrom(req, env)
+  const user = await userFrom(req, platformEnv)
   if (!user) return json({ error: 'Please sign in again.' }, 401)
 
+  const entered = await enterHotel(platformEnv, user, false)
+  if (entered instanceof Response) return entered
+  const { env, hotel } = entered
+
   // GET /api/me
-  if (parts[1] === 'me') return json(user)
+  if (parts[1] === 'me') return json({ ...user, hotelName: hotel.name })
 
   // Everything else is for Central Kitchen admins (an admin login tied to an outlet works as that outlet's manager).
   if (user.role !== 'admin') return json({ error: 'The Control Panel is for admins only.' }, 403)
@@ -65,9 +71,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
   // Logins: GET /api/users, POST /api/users, PATCH /api/users/:id
   if (parts[1] === 'users') {
     try {
-      if (req.method === 'GET' && !parts[2]) return json(await listLogins(env))
+      if (req.method === 'GET' && !parts[2]) return json(await listLogins(env, user.hotel))
       if (req.method === 'POST' && !parts[2]) {
-        const login = await createLogin(env, (await req.json()) as Record<string, unknown>)
+        const login = await createLogin(env, (await req.json()) as Record<string, unknown>, user.hotel)
         await audit(env, user.email, 'login-create', 'login', `${login.email} (${login.role})`)
         return json(login)
       }
@@ -78,7 +84,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
         if (id === user.id && ((('role' in input) && input.role !== 'admin') || input.active === false)) {
           return json({ error: "You can't remove your own admin access or turn off your own login." }, 400)
         }
-        const login = await updateLogin(env, id, input)
+        const login = await updateLogin(env, id, input, user.hotel)
         const what = Object.keys(input).map((k) => (k === 'password' ? 'password' : k === 'active' ? (input.active ? 'turned on' : 'turned off') : `${k}=${String(input[k])}`))
         await audit(env, user.email, 'login-change', 'login', `${login.email}: ${what.join(', ')}`)
         // Role or access changes apply here at once. The app API notices within a minute (its sign-in check is cached that long).

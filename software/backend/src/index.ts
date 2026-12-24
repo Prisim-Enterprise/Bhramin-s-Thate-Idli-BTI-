@@ -1,6 +1,7 @@
 import { runBackup } from './backup'
 import { readBillWithSarvam, readStatementWithSarvam } from './sarvam'
 import { DEFAULT_PO_RULES, FILE_RULE, KIND_RULES, READ_BILL_RULE, OUTLET_READS_SHARED, OUTLET_WRITES_SHARED, allowed, canRead, outletOf, poChangeRefused, settlementChangeRefused, type PoRules } from './permissions'
+import { enterHotel } from './hotels'
 import { posRoute } from './pos'
 import { UserError, listLogins } from './users'
 import {
@@ -9,25 +10,31 @@ import {
 
 export type { Env } from './core'
 
-// BTI API (the software): dashboard records in D1, bill files in R2.
-// Every request must carry the Supabase login token; the role and branch come from the user's app_metadata.
+// PRISIM app API: dashboard records in D1, bill files in R2, one database and one bucket per hotel.
+// Every request must carry the Supabase login token; the hotel, role and branch come from the user's app_metadata.
+// After sign-in the request enters its hotel (hotels.ts): from there on env.DB and env.FILES are that hotel's only.
 // Logins, permission changes, outlet access, the dashboards switch and activity are in the Control Panel API (control-panel/backend).
 
 /* ---------- Routes ---------- */
 
-async function handle(req: Request, env: Env): Promise<Response> {
+async function handle(req: Request, platformEnv: Env): Promise<Response> {
   const url = new URL(req.url)
   const parts = url.pathname.split('/').filter(Boolean) // ["api", ...]
   if (parts[0] !== 'api') return json({ error: 'Not found' }, 404)
 
   if (parts[1] === 'health') return json({ ok: true })
 
-  const user = await userFrom(req, env)
+  const user = await userFrom(req, platformEnv)
   if (!user) return json({ error: 'Please sign in again.' }, 401)
   const isAdmin = user.role === 'admin'
 
+  // Everything below reads and writes this hotel's own database and files, and nothing else.
+  const entered = await enterHotel(platformEnv, user)
+  if (entered instanceof Response) return entered
+  const { env, hotel } = entered
+
   // GET /api/me
-  if (parts[1] === 'me') return json(user)
+  if (parts[1] === 'me') return json({ ...user, hotelName: hotel.name })
 
   // GET /api/system -> are the dashboards turned off? (switched in the Control Panel)
   if (parts[1] === 'system') {
@@ -98,7 +105,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
     if (!isAdmin) return json({ error: 'Only admins can see logins.' }, 403)
     if (req.method !== 'GET' || parts[2]) return json({ error: 'Manage logins in the Control Panel.' }, 405)
     try {
-      return json(await listLogins(env))
+      return json(await listLogins(env, user.hotel))
     } catch (e) {
       if (e instanceof UserError) return json({ error: e.message }, e.status)
       throw e
@@ -258,10 +265,13 @@ async function handle(req: Request, env: Env): Promise<Response> {
       if (!allowed(await rightsOf(env, user), FILE_RULE)) return json({ error: `Your role (${user.role}) can only view.` }, 403)
       const size = Number(req.headers.get('Content-Length') ?? 0)
       if (size > MAX_FILE) return json({ error: 'File is over 20 MB.' }, 413)
+      // Read whole (20 MB at most) so the limit is checked on the real size, not only the size the browser states.
+      const bytes = await req.arrayBuffer()
+      if (bytes.byteLength > MAX_FILE) return json({ error: 'File is over 20 MB.' }, 413)
       const name = decodeURIComponent(req.headers.get('X-File-Name') ?? 'bill').replace(/[^\w.\- ]+/g, '_').slice(0, 120)
       const type = req.headers.get('Content-Type') ?? 'application/octet-stream'
       const key = `bills/${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}-${name}`
-      await env.FILES.put(key, req.body, { httpMetadata: { contentType: type }, customMetadata: { uploadedBy: user.email, name } })
+      await env.FILES.put(key, bytes, { httpMetadata: { contentType: type }, customMetadata: { uploadedBy: user.email, name } })
       await audit(env, user.email, 'upload', 'file', key)
       return json({ key })
     }
@@ -293,7 +303,8 @@ export default {
     }
   },
 
-  // Daily backup (cron in wrangler.toml). A failure is written to the activity log so it can be seen in the Control Panel.
+  // Daily backup of every hotel (cron in wrangler.toml). Each hotel's result or failure is in its own activity log;
+  // a failure before any hotel is reached (e.g. the hotel list) is written to BTI's (the DB binding).
   // Awaited, not passed to waitUntil: a cron run may take up to 15 minutes, waitUntil only ~30 seconds after the handler returns.
   async scheduled(_event: ScheduledController, env: Env): Promise<void> {
     try {

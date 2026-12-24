@@ -16,3 +16,9 @@ ALLOWED_ORIGINS = "https://bhramin-s-thate-idli-bti-frontend.vercel.app,https://
 binding = "DB"
 database_name = "bti-db"
 database_id = "07121c41-e4d1-451e-a2d1-97c88cb614dd"
+
+# PRISIM's list of hotels (software/backend/platform-migrations/). Each hotel's own data is in its own database: BTI's is DB above.
+[[d1_databases]]
+binding = "PLATFORM"
+database_name = "prisim-platform"
+database_id = "105e3f98-f1e7-4e64-bd4a-4b197e515aeb"

@@ -1,7 +1,10 @@
 // Logins, managed from the Control Panel through Supabase's admin API.
+// All hotels share one Supabase project, so every login is tagged with its hotel (app_metadata.hotel)
+// and every function here works within one hotel: other hotels' logins are neither listed nor changeable.
 // Needs the Worker secret SUPABASE_SECRET_KEY (npx wrangler secret put SUPABASE_SECRET_KEY).
 // The key stays on Cloudflare; the browser never sees it.
 
+import { DEFAULT_HOTEL } from './core'
 import { ROLES, outletOf, type Role } from './permissions'
 
 type Cfg = { SUPABASE_URL: string; SUPABASE_SECRET_KEY?: string }
@@ -12,7 +15,7 @@ type SbUser = {
   created_at?: string
   last_sign_in_at?: string | null
   banned_until?: string | null
-  app_metadata?: { role?: string; branch?: string }
+  app_metadata?: { role?: string; branch?: string; hotel?: string }
   user_metadata?: { name?: string }
 }
 
@@ -44,6 +47,7 @@ async function sb(env: Cfg, path: string, init: RequestInit = {}) {
   return body
 }
 
+const hotelOf = (u: SbUser) => (typeof u.app_metadata?.hotel === 'string' && u.app_metadata.hotel) || DEFAULT_HOTEL
 const isBanned = (u: SbUser) => !!u.banned_until && new Date(u.banned_until).getTime() > Date.now()
 
 function toLogin(u: SbUser): Login {
@@ -60,12 +64,12 @@ function toLogin(u: SbUser): Login {
   }
 }
 
-export async function listLogins(env: Cfg): Promise<Login[]> {
+export async function listLogins(env: Cfg, hotel: string): Promise<Login[]> {
   const out: Login[] = []
   for (let page = 1; page <= 10; page++) {
     const body = (await sb(env, `/users?page=${page}&per_page=200`)) as { users?: SbUser[] }
     const users = body.users ?? []
-    out.push(...users.map(toLogin))
+    out.push(...users.filter((u) => hotelOf(u) === hotel).map(toLogin))
     if (users.length < 200) break
   }
   return out.sort((a, b) => a.email.localeCompare(b.email))
@@ -91,7 +95,7 @@ function checkPassword(p: unknown): string {
   return p
 }
 
-export async function createLogin(env: Cfg, input: Record<string, unknown>): Promise<Login> {
+export async function createLogin(env: Cfg, input: Record<string, unknown>, hotel: string): Promise<Login> {
   const email = String(input.email ?? '').trim().toLowerCase()
   if (!EMAIL.test(email)) throw new UserError('Type a valid email address.')
   const role = cleanRole(input.role), branch = cleanBranch(input.branch)
@@ -102,7 +106,7 @@ export async function createLogin(env: Cfg, input: Record<string, unknown>): Pro
       email,
       password: checkPassword(input.password),
       email_confirm: true,
-      app_metadata: { role, branch },
+      app_metadata: { role, branch, hotel },
       user_metadata: { name: String(input.name ?? '').trim().slice(0, 80) },
     }),
   })
@@ -110,9 +114,10 @@ export async function createLogin(env: Cfg, input: Record<string, unknown>): Pro
 }
 
 /** Change a login's name, role, branch, active state or password. */
-export async function updateLogin(env: Cfg, id: string, input: Record<string, unknown>): Promise<Login> {
+export async function updateLogin(env: Cfg, id: string, input: Record<string, unknown>, hotel: string): Promise<Login> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new UserError('Unknown login.', 404)
   const current = (await sb(env, `/users/${id}`)) as SbUser
+  if (hotelOf(current) !== hotel) throw new UserError('Unknown login.', 404) // another hotel's login: not even its existence is shown
   const patch: Record<string, unknown> = {}
   if ('role' in input || 'branch' in input) {
     const next = {

@@ -11,27 +11,47 @@ What the frontend needs from it (today it uses sample data in `frontend/src/data
 - **Money** – sales, expenses, deductions rules, salary / payroll
 - **Settings** – OCR on/off per branch, integrations, AI models
 
+## Hotels (one database per hotel)
+
+PRISIM serves several hotels. Each hotel has its own D1 database and its own R2 bucket, bound to both Workers
+(this one and control-panel/backend). Brahmins' Thatte Idli (`bti`) is hotel #1 on the original `DB` and `FILES`;
+later hotels get `DB_<ID>` and `FILES_<ID>`.
+
+- **prisim-platform** (binding `PLATFORM`, migrations in `platform-migrations/`) lists the hotels: name, status
+  (`setup`, `active`, `suspended`), which bindings hold its data, and its details.
+- Every login carries its hotel in Supabase `app_metadata.hotel` (only the secret key can set it). Logins without one are BTI's.
+- After sign-in, `src/hotels.ts` `enterHotel()` narrows the request to that hotel: from there on `env.DB` and `env.FILES`
+  are the hotel's own, so no route can read another hotel's data. A suspended hotel gets 403, one still being set up 503.
+- Settings cached in memory are keyed by hotel (`core.ts`), and logins are listed and changed only within the admin's hotel (`users.ts`).
+
+Tests: `npm test` runs both Workers locally against in-memory databases for two hotels (and a suspended one, one being
+set up, and unknown ones) and checks that nothing crosses between them (`scripts/test-hotels.mjs`, `tests/wrangler.test.toml`).
+
 ## Daily backup
 
 Every night at 02:00 India time the Worker's cron (`[triggers]` in `wrangler.toml`, code in `src/backup.ts`) backs up into the R2 bucket **bti-backups**:
 
-- `db/YYYY-MM-DD.sql`: the whole database. Daily copies are kept 35 days; the copy made on the 1st of each month is kept for good.
-- `files/<key>`: a copy of every bill file, added as new files arrive.
+- `hotels/<hotel>/db/YYYY-MM-DD.sql`: each hotel's whole database (suspended hotels too).
+- `hotels/<hotel>/files/<key>`: a copy of each hotel's bill files, added as new files arrive.
+- `platform/YYYY-MM-DD.sql`: the list of hotels.
+- Daily copies are kept 35 days; the copy made on the 1st of each month is kept for good.
+- Copies made before PRISIM served several hotels (BTI only, up to 2026-12-24) are under `db/` and `files/`.
 
-Each run writes a line to the activity log: action `backup` when it worked, `backup-failed` with the error when it did not.
-bti-backups is a separate bucket on purpose: the app's file download only reads the bills bucket, so no login can fetch a backup.
+Each run writes a line to each hotel's activity log: action `backup` when it worked, `backup-failed` with the error when it did not.
+One hotel failing does not stop the others.
+bti-backups is a separate bucket on purpose: the app's file download only reads the hotel's own bills bucket, so no login can fetch a backup.
 
-Check the last runs:
+Check the last runs (BTI's database; use another hotel's database name for that hotel):
 
     npx wrangler d1 execute bti-db --remote --command "SELECT at, action, id FROM audit_log WHERE kind='backup' ORDER BY at DESC LIMIT 7"
 
-Restore the database (replaces every table's contents with the copy):
+Restore a hotel's database (replaces every table's contents with the copy):
 
-    npx wrangler r2 object get bti-backups/db/2026-12-23.sql --remote --file restore.sql
+    npx wrangler r2 object get bti-backups/hotels/bti/db/2026-12-25.sql --remote --file restore.sql
     npx wrangler d1 export bti-db --remote --output before-restore.sql      # keep what is there now, just in case
     npx wrangler d1 execute bti-db --remote --file restore.sql
 
 To restore into a new, empty database, first run `npx wrangler d1 migrations apply <database> --remote`, then the execute line.
-Restore one bill file: `npx wrangler r2 object get bti-backups/files/<key> --remote --file f`, then `npx wrangler r2 object put bhraminsthateidli/<key> --remote --file f`.
+Restore one bill file: `npx wrangler r2 object get bti-backups/hotels/<hotel>/files/<key> --remote --file f`, then put it back into that hotel's bucket.
 
 Run a backup now (same code, live data): `npx wrangler dev --remote --test-scheduled`, then open `http://localhost:8787/__scheduled`.
