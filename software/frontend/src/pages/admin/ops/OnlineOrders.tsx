@@ -47,7 +47,7 @@ export default function OnlineOrders() {
     <div className="mx-auto max-w-7xl">
       <OpsHeader title="Online Orders Activity">
         <label className={selCls + ' inline-flex items-center gap-2'}>
-          <TrendingUp size={15} className="text-[#18181b]" />
+          <TrendingUp size={15} className="text-[#7a5232]" />
           <select aria-label="Period" className="bg-transparent font-medium outline-none" value={period} onChange={(e) => setPeriod(e.target.value)}>
             {PERIODS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
@@ -57,11 +57,11 @@ export default function OnlineOrders() {
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         {/* App tabs */}
         <div className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3">
-          <button onClick={() => setApp('all')} className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold ${app === 'all' ? 'border-[#18181b] text-[#18181b]' : 'border-transparent text-slate-600'}`}>
+          <button onClick={() => setApp('all')} className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold ${app === 'all' ? 'border-[#7a5232] text-[#7a5232]' : 'border-transparent text-slate-600'}`}>
             <LayoutGrid size={18} /> All
           </button>
           {APPS.map((a) => (
-            <button key={a.id} onClick={() => setApp(a.id)} className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold ${app === a.id ? 'border-[#18181b] text-[#18181b]' : 'border-transparent text-slate-600'}`}>
+            <button key={a.id} onClick={() => setApp(a.id)} className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold ${app === a.id ? 'border-[#7a5232] text-[#7a5232]' : 'border-transparent text-slate-600'}`}>
               <AppMark name={a.name} color={a.color} size={22} /> {a.name}
             </button>
           ))}
@@ -84,14 +84,14 @@ export default function OnlineOrders() {
             <span className="relative mt-1 block"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input className={selCls + ' w-full pl-9'} value={orderNo} onChange={(e) => setOrderNo(e.target.value)} /></span>
           </label>
-          <button className="self-end rounded-lg border border-[#18181b] px-5 py-2 text-sm font-semibold text-[#18181b] hover:bg-[#f4f4f5]" onClick={() => setApplied({ outlet, status, orderNo })}>Apply</button>
+          <button className="self-end rounded-lg border border-[#7a5232] px-5 py-2 text-sm font-semibold text-[#7a5232] hover:bg-[#f8f1e8]" onClick={() => setApplied({ outlet, status, orderNo })}>Apply</button>
           <button className="self-end rounded-lg border border-slate-300 px-5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" onClick={() => { setOutlet(''); setStatus('all'); setOrderNo(''); setApplied({ outlet: '', status: 'all', orderNo: '' }) }}>Show All</button>
         </div>
 
         {/* Order-by-order list */}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] text-sm">
-            <thead className="bg-[#f4f4f5] text-left text-xs font-semibold text-slate-700">
+            <thead className="bg-[#f8f1e8] text-left text-xs font-semibold text-slate-700">
               <tr>{['Order No.', 'Outlet / From', 'Order Type / Rider', 'Customer', 'OTP', 'Date Time', 'Total', 'Status', 'Actions'].map((h) => <th key={h} className="px-4 py-3">{h}</th>)}</tr>
             </thead>
             <tbody>
@@ -110,7 +110,7 @@ export default function OnlineOrders() {
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3">
             <p className="font-semibold text-slate-900">Day totals from the Imprest Books {grand ? <span className="font-normal text-slate-500">· {inr(Math.round(grand))}</span> : null}</p>
-            {rows.length > 0 && <button className="text-sm font-medium text-[#18181b] hover:underline" onClick={csv}>Export</button>}
+            {rows.length > 0 && <button className="text-sm font-medium text-[#7a5232] hover:underline" onClick={csv}>Export</button>}
           </div>
           {noDayTotals ? (
             <p className="px-5 py-6 text-sm text-slate-500">The Imprest Book has no separate line for {APPS.find((a) => a.id === app)?.name}, so there are no day totals for it yet.</p>

@@ -70,14 +70,14 @@ function StatementEditor({ row, terms, canEdit, canApprove, by, onClose, onUploa
   }
 
   return (
-    <div className="mt-5 rounded-2xl border-2 border-[#18181b]/20 bg-white shadow-sm" data-testid="statement-editor">
+    <div className="mt-5 rounded-2xl border-2 border-[#7a5232]/20 bg-white shadow-sm" data-testid="statement-editor">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3">
         <div>
           <p className="font-semibold text-slate-900">{partnerName(row.partner)} · {branchName(row.branch)}</p>
           <p className="text-xs text-slate-500">Week {niceDate(row.week)} – {niceDate(weekEndOf(row.week))}{s.updatedBy && <> · last changed by {s.updatedBy} {s.updatedAt && fmtDateTime(s.updatedAt)}</>}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {s.file && <button onClick={() => openReceipt(s.file!)} className="inline-flex items-center gap-1 text-sm font-medium text-[#18181b] hover:underline"><FileText size={14} /> View statement</button>}
+          {s.file && <button onClick={() => openReceipt(s.file!)} className="inline-flex items-center gap-1 text-sm font-medium text-[#7a5232] hover:underline"><FileText size={14} /> View statement</button>}
           {canEdit && <Button icon={ScanLine} onClick={onUpload}>{s.file ? 'Upload again' : 'Upload statement'}</Button>}
           <Badge tone={STATUS[row.status][0]}>{STATUS[row.status][1]}</Badge><button onClick={onClose} className="text-sm text-slate-500 hover:text-slate-800">Close</button>
         </div>
@@ -129,7 +129,7 @@ function StatementEditor({ row, terms, canEdit, canApprove, by, onClose, onUploa
           {canEdit && (
             <div className="mt-2 flex flex-wrap gap-3">
               {(['commission', 'ads', 'gateway', 'gst', 'tds', 'other'] as DeductionKind[]).map((k) => (
-                <button key={k} onClick={() => add(k)} className="inline-flex items-center gap-1 text-xs font-medium text-[#18181b] hover:underline"><Plus size={12} />{DEDUCTION_KINDS[k]}</button>
+                <button key={k} onClick={() => add(k)} className="inline-flex items-center gap-1 text-xs font-medium text-[#7a5232] hover:underline"><Plus size={12} />{DEDUCTION_KINDS[k]}</button>
               ))}
             </div>
           )}
@@ -215,7 +215,7 @@ function TermsPanel({ all, canEdit, by, onClose }: { all: PartnerTerms[]; canEdi
   }
   const num = (v: string) => (v === '' ? null : Math.max(0, +v))
   return (
-    <div className="mb-5 rounded-2xl border-2 border-[#18181b]/20 bg-white shadow-sm" data-testid="partner-terms">
+    <div className="mb-5 rounded-2xl border-2 border-[#7a5232]/20 bg-white shadow-sm" data-testid="partner-terms">
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
         <div>
           <p className="font-semibold text-slate-900">Partner terms</p>
@@ -409,12 +409,12 @@ export default function WeeklyStatement() {
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1100px] text-left text-sm">
-            <thead className="bg-[#f4f4f5] text-xs text-slate-700">
+            <thead className="bg-[#f8f1e8] text-xs text-slate-700">
               <tr>{['Partner', 'Outlet', 'Sales (books)', 'Gross (statement)', 'Commission', 'Advertisement', 'Other charges', 'Net receipts', 'Received', 'Difference', 'Status', ''].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 font-semibold">{h}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-slate-100 [&_td]:px-3 [&_td]:py-2.5">
               {rows.map((r) => (
-                <tr key={r.id} className={`cursor-pointer hover:bg-slate-50 ${open === r.id ? 'bg-[#fafafa]' : ''}`} onClick={() => setOpen(open === r.id ? null : r.id)}>
+                <tr key={r.id} className={`cursor-pointer hover:bg-slate-50 ${open === r.id ? 'bg-[#fcf8f3]' : ''}`} onClick={() => setOpen(open === r.id ? null : r.id)}>
                   <td className="font-medium text-slate-900">{partnerName(r.partner)}</td>
                   <td>{branchName(r.branch)}</td>
                   <td className="tabular-nums">{inr(r.books)}</td>
@@ -426,7 +426,7 @@ export default function WeeklyStatement() {
                   <td className="tabular-nums">{amt(r.received)}</td>
                   <td className="tabular-nums">{diffCell(r.receiptDiff)}</td>
                   <td><Badge tone={STATUS[r.status][0]}>{STATUS[r.status][1]}{r.pending ? ` (${r.pending})` : ''}</Badge></td>
-                  <td className="whitespace-nowrap text-right text-sm font-medium text-[#18181b]">{r.s ? 'Open' : canEdit ? 'Enter statement' : 'View'}</td>
+                  <td className="whitespace-nowrap text-right text-sm font-medium text-[#7a5232]">{r.s ? 'Open' : canEdit ? 'Enter statement' : 'View'}</td>
                 </tr>
               ))}
               {!rows.length && <tr><td colSpan={12} className="!py-10 text-center text-slate-500">No partner sales in this week. Pick another week, or upload that week's Imprest Books.</td></tr>}

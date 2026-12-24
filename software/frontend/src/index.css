@@ -1,14 +1,39 @@
 @import "tailwindcss";
 
-/* PRISIM theme: black and white, like the logo. brand = main buttons, links and highlights. */
+/* PRISIM theme: light brown. brand = main buttons, links and highlights; the sidebar is dark coffee (Layout.tsx).
+   The greys (slate, zinc) are warmed to match, so text, borders and light fills sit well on the cream page.
+   Charts take their browns from the same scale (pages/admin/Overview.tsx). */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --color-brand-50: #f4f4f5;
-  --color-brand-100: #e4e4e7;
-  --color-brand-500: #3f3f46;
-  --color-brand-600: #18181b;
-  --color-brand-700: #000000;
-  --color-ink-900: #09090b;
+  --color-brand-50: #f8f1e8;
+  --color-brand-100: #efe2d1;
+  --color-brand-200: #e2cdb2;
+  --color-brand-300: #cfae8a;
+  --color-brand-400: #b88d65;
+  --color-brand-500: #9a6f4a;
+  --color-brand-600: #7a5232;
+  --color-brand-700: #5e3d24;
+  --color-brand-800: #452d1b;
+  --color-brand-900: #2f1f13;
+  --color-ink-900: #2a1d13;
+
+  --color-slate-50: #faf6f0;
+  --color-slate-100: #f3ece2;
+  --color-slate-200: #e8ddcf;
+  --color-slate-300: #d8c9b7;
+  --color-slate-400: #a8998a;
+  --color-slate-500: #7d6f62;
+  --color-slate-600: #5f5348;
+  --color-slate-700: #493f36;
+  --color-slate-800: #342c25;
+  --color-slate-900: #231d18;
+  --color-slate-950: #16120e;
+
+  --color-zinc-100: #f3ece2;
+  --color-zinc-200: #e8ddcf;
+  --color-zinc-300: #d8c9b7;
+  --color-zinc-400: #a8998a;
+  --color-zinc-900: #2f1f13;
 }
 
 body { @apply bg-slate-50 text-slate-800 antialiased; }

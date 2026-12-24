@@ -263,10 +263,10 @@ export default function MisReport({ d, scope }: { d: Data; scope: Scope }) {
         actions={<div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-lg ring-1 ring-slate-300" role="radiogroup" aria-label="P&L view">
             {([['mis', 'MIS (fixed / variable)'], ['nature', 'By nature (Direct / Indirect / Finance)']] as const).map(([v, l]) => (
-              <button key={v} role="radio" aria-checked={view === v} onClick={() => pickView(v)} className={`px-2.5 py-1 text-xs font-medium first:rounded-l-lg last:rounded-r-lg ${view === v ? 'bg-[#18181b] text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}>{l}</button>
+              <button key={v} role="radio" aria-checked={view === v} onClick={() => pickView(v)} className={`px-2.5 py-1 text-xs font-medium first:rounded-l-lg last:rounded-r-lg ${view === v ? 'bg-[#7a5232] text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}>{l}</button>
             ))}
           </div>
-          <button className="text-xs font-medium text-[#18181b] hover:underline" onClick={csv}>Download</button>
+          <button className="text-xs font-medium text-[#7a5232] hover:underline" onClick={csv}>Download</button>
         </div>}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm" style={{ minWidth: 560 + cols.length * 120 }}>
@@ -282,9 +282,9 @@ export default function MisReport({ d, scope }: { d: Data; scope: Scope }) {
               {rows.map((r, i) => (
                 <Fragment key={i}>
                   {r.kind === 'head' ? (
-                    <tr><td colSpan={3 + cols.length} className="px-4 pb-1 pt-4 text-xs font-bold uppercase tracking-wide text-[#18181b]">{r.label}</td></tr>
+                    <tr><td colSpan={3 + cols.length} className="px-4 pb-1 pt-4 text-xs font-bold uppercase tracking-wide text-[#7a5232]">{r.label}</td></tr>
                   ) : (
-                    <tr className={r.kind === 'grand' ? 'bg-[#fafafa] text-base font-bold' : r.kind === 'total' ? 'border-t border-slate-300 bg-slate-50 font-bold' : r.kind === 'sub' ? 'border-t border-slate-200 font-semibold' : r.indent === 1 && r.minus && rows[i + 1]?.indent === 2 ? 'font-medium' : ''}>
+                    <tr className={r.kind === 'grand' ? 'bg-[#fcf8f3] text-base font-bold' : r.kind === 'total' ? 'border-t border-slate-300 bg-slate-50 font-bold' : r.kind === 'sub' ? 'border-t border-slate-200 font-semibold' : r.indent === 1 && r.minus && rows[i + 1]?.indent === 2 ? 'font-medium' : ''}>
                       <td className={`sticky left-0 bg-inherit px-4 py-1.5 ${r.indent === 2 ? 'pl-12 text-slate-500' : r.indent === 1 ? 'pl-8 text-slate-700' : ''}`}>{r.label}</td>
                       <td className={`px-4 text-right tabular-nums ${(r.kind === 'total' || r.kind === 'grand') && r.get(all) < 0 ? 'text-rose-600' : ''}`}>{cell(r.get(all), r)}</td>
                       <td className="px-4 text-right tabular-nums text-slate-500">{r.get(all) ? pct(Math.abs(r.get(all)), all.sales) : ''}</td>

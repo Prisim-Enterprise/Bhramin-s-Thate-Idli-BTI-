@@ -32,7 +32,7 @@ function Breakdown({ l, testid }: { l: Line; testid?: string }) {
 
 const Section = ({ n, title, children }: { n: number; title: string; children: React.ReactNode }) => (
   <section className="border-t border-slate-100 pt-4">
-    <p className="mb-2 text-sm font-semibold text-slate-900"><span className="mr-1.5 inline-grid h-5 w-5 place-items-center rounded-full bg-[#18181b] text-[11px] text-white">{n}</span>{title}</p>
+    <p className="mb-2 text-sm font-semibold text-slate-900"><span className="mr-1.5 inline-grid h-5 w-5 place-items-center rounded-full bg-[#7a5232] text-[11px] text-white">{n}</span>{title}</p>
     {children}
   </section>
 )
@@ -67,14 +67,14 @@ export default function WeekDetail({ w, R, by, canEdit, canApprove, onClose }: {
             <dt className="text-slate-500">Restaurant</dt><dd>{st.resName} · Zomato ID {st.resId}{st.gstin ? ` · GSTIN ${st.gstin}` : ''}</dd>
             <dt className="text-slate-500">Period on statement</dt><dd>{st.from} to {st.to}{st.orders ? ` · ${st.orders} orders` : ''}</dd>
             <dt className="text-slate-500">Imported</dt><dd>{s.import ? `${s.import.fileName} (${s.import.source}) by ${s.import.by}, ${s.import.at.slice(0, 16).replace('T', ' ')}` : '—'}
-              {s.file && (s.file.key || s.file.dataUrl) && <button className="ml-2 inline-flex items-center gap-1 text-[#18181b] hover:underline" onClick={() => openReceipt(s.file!)}><FileText size={13} />Open file</button>}</dd>
+              {s.file && (s.file.key || s.file.dataUrl) && <button className="ml-2 inline-flex items-center gap-1 text-[#7a5232] hover:underline" onClick={() => openReceipt(s.file!)}><FileText size={13} />Open file</button>}</dd>
             <dt className="text-slate-500">Zomato's settlement</dt><dd>{st.settled != null ? `settled ${inrU(st.settled)}` : ''}{st.pending != null ? ` · pending ${inrU(st.pending)}` : ''}{st.utrs.length ? ` · UTR ${st.utrs.map((u) => u.utr).join(', ')}` : ' · no UTR on the statement yet'}</dd>
           </dl>
         </Section>
 
         <Section n={2} title="Values read from the statement (Payout breakup)">
           <details>
-            <summary className="cursor-pointer text-sm text-[#18181b]">Show all {st.rows.length} rows</summary>
+            <summary className="cursor-pointer text-sm text-[#7a5232]">Show all {st.rows.length} rows</summary>
             <div className="mt-2 overflow-x-auto">
               <table className="w-full min-w-[560px] text-xs tabular-nums" data-testid="statement-rows">
                 <thead className="text-left text-slate-500"><tr><th className="py-1">S.no.</th><th>Particular</th><th className="text-right">Delivered</th><th className="text-right">Cancelled</th><th className="text-right">Total</th></tr></thead>
@@ -121,7 +121,7 @@ export default function WeekDetail({ w, R, by, canEdit, canApprove, onClose }: {
             ) : !canApprove ? <p className="text-xs text-slate-500">Only someone who can approve accounts can approve advertisement.</p> : null}
           </div>
           {(s.adApprovals?.length ?? 0) > 0 && (
-            <details className="mt-2 text-xs"><summary className="cursor-pointer text-[#18181b]">Approval history ({s.adApprovals!.length})</summary>
+            <details className="mt-2 text-xs"><summary className="cursor-pointer text-[#7a5232]">Approval history ({s.adApprovals!.length})</summary>
               <ul className="mt-1 space-y-0.5 text-slate-600" data-testid="ads-history">{s.adApprovals!.map((a) => <li key={a.id}>{a.at.slice(0, 16).replace('T', ' ')} · {a.by} approved {inrU(a.amount)}{a.mode === 'pct' ? ` (${a.value}%)` : ''}{a.note ? ` · ${a.note}` : ''}{a.revoked ? ` · withdrawn by ${a.revoked.by}: ${a.revoked.reason}` : ''}</li>)}</ul>
             </details>
           )}

@@ -65,7 +65,7 @@ export default function AccountMenu({ switchTo }: { switchTo?: { label: string; 
           </div>
 
           <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2">
-            <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-800"><ShieldCheck size={15} className="text-[#18181b]" /> {roleInfo?.name}</p>
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-800"><ShieldCheck size={15} className="text-[#7a5232]" /> {roleInfo?.name}</p>
             <p className="text-xs text-slate-500">{roleInfo?.desc}</p>
             <p className="mt-1 text-xs font-medium text-slate-700">{outlet ? `${branchName(outlet)} only` : 'Central Kitchen · every outlet'}</p>
             {viewOnly && <p className="mt-1 text-xs text-amber-700">View only. Ask an admin if you need to add or change records.</p>}
@@ -94,7 +94,7 @@ export default function AccountMenu({ switchTo }: { switchTo?: { label: string; 
 
           {role === 'admin' && other && (
             <a href={other.href} onClick={() => setOpen(false)}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-[#18181b] px-3 py-2 text-sm font-medium text-white hover:bg-[#000000]">
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-[#7a5232] px-3 py-2 text-sm font-medium text-white hover:bg-[#5e3d24]">
               <ArrowLeftRight size={15} /> {other.label}
             </a>
           )}

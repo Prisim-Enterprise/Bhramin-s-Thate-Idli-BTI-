@@ -72,7 +72,7 @@ export default function Deductions() {
             {advances.map((s) => <tr key={s.id}><td>{s.name}</td><td>{branchName(s.branch)}</td><td className="tabular-nums">{inr(s.advance)}</td></tr>)}
             {!advances.length && <tr><td colSpan={3} className="!py-6 text-center text-slate-500">No advances to recover.</td></tr>}
           </Table>
-          <p className="p-4 text-xs text-slate-500">Advances are entered on each person under <Link to="/control/salary" className="font-medium text-[#18181b] hover:underline">Salary</Link>, recovered in the next payroll, and cleared when that payroll is marked paid.</p>
+          <p className="p-4 text-xs text-slate-500">Advances are entered on each person under <Link to="/control/salary" className="font-medium text-[#7a5232] hover:underline">Salary</Link>, recovered in the next payroll, and cleared when that payroll is marked paid.</p>
         </Card>
       </div>
     </>

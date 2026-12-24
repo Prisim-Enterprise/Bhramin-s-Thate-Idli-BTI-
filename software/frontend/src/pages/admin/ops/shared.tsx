@@ -46,5 +46,5 @@ export function NeedsConnection({ what }: { what: string }) {
   )
 }
 
-export const tabCls = (on: boolean) => `rounded-md px-4 py-1.5 text-sm font-medium ${on ? 'bg-[#f4f4f5] text-[#18181b]' : 'text-slate-600 hover:text-slate-900'}`
+export const tabCls = (on: boolean) => `rounded-md px-4 py-1.5 text-sm font-medium ${on ? 'bg-[#f8f1e8] text-[#7a5232]' : 'text-slate-600 hover:text-slate-900'}`
 export const selCls = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700'

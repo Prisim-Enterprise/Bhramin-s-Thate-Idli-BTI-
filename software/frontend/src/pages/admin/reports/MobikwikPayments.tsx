@@ -179,7 +179,7 @@ export default function MobikwikPayments() {
   const upload = editable && (
     <>
       <button onClick={() => fileInput.current?.click()} disabled={reading}
-        className="inline-flex items-center gap-2 rounded-xl bg-[#18181b] px-4 py-2 text-sm font-semibold text-white hover:bg-[#000000] disabled:opacity-50">
+        className="inline-flex items-center gap-2 rounded-xl bg-[#7a5232] px-4 py-2 text-sm font-semibold text-white hover:bg-[#5e3d24] disabled:opacity-50">
         {reading ? <Loader2 size={16} className="animate-spin" /> : <FileUp size={16} />} {reading ? 'Reading…' : 'Upload Mobikwik report'}
       </button>
       <input ref={fileInput} type="file" accept=".xlsx,.xls,.csv,.pdf,application/pdf" hidden aria-label="Mobikwik report" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onReport(f) }} />

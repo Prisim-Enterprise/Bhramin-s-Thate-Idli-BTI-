@@ -91,7 +91,7 @@ function StaffOnly({ children }: { children: ReactNode }) {
         <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 text-center shadow-2xl">
           <h1 className="text-lg font-semibold text-slate-900">PRISIM Control Panel</h1>
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800"><b>{auth.email}</b> can't open the Control Panel. {error}</p>
-          <a href={APP_URL} className="block text-sm font-medium text-[#18181b] hover:underline">Open the PRISIM app instead</a>
+          <a href={APP_URL} className="block text-sm font-medium text-[#7a5232] hover:underline">Open the PRISIM app instead</a>
           <button onClick={() => auth.signOut()} className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800"><LogOut size={14} /> Sign out</button>
         </div>
       </div>

@@ -151,7 +151,7 @@ export default function PettyExpenses() {
             <p className="font-medium">No petty expenses in {monthName(R.month)}{R.branch ? ` for ${branchName(R.branch)}` : ''}. They are in:</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {other.map((x) => (
-                <button key={x.m} onClick={() => R.setMonth(x.m)} className="rounded-lg bg-[#18181b] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#000000]">
+                <button key={x.m} onClick={() => R.setMonth(x.m)} className="rounded-lg bg-[#7a5232] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#5e3d24]">
                   {monthName(x.m)} · {money(x.v)} · {x.n} entr{x.n === 1 ? 'y' : 'ies'}
                 </button>
               ))}
@@ -171,7 +171,7 @@ export default function PettyExpenses() {
       {/* Voice messages are on Misk; a pointer when some are waiting. */}
       {(() => { const n = voices.filter((v) => v.status === 'new' && (!myBranch || v.branch === myBranch)).length; return n ? (
         <Link to="/admin/misk" data-testid="misk-waiting" className="mt-5 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 hover:bg-amber-100">
-          <Mic size={15} className="text-[#18181b]" /><b>{n} voice message{n === 1 ? '' : 's'}</b> from the outlets waiting in <b className="underline">Misk</b>
+          <Mic size={15} className="text-[#7a5232]" /><b>{n} voice message{n === 1 ? '' : 's'}</b> from the outlets waiting in <b className="underline">Misk</b>
         </Link>) : null })()}
 
       {/* Each branch */}
@@ -179,8 +179,8 @@ export default function PettyExpenses() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {branches.filter((x) => !R.branch || x.b.id === R.branch).map(({ b, total: t, n, last }) => (
           <button key={b.id} onClick={() => R.setBranch(R.branch === b.id ? '' : b.id)}
-            className={`rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:border-[#a1a1aa] ${R.branch === b.id ? 'border-[#18181b] ring-2 ring-[#18181b]/15' : 'border-slate-200'}`}>
-            <p className="flex items-center gap-2 text-sm font-semibold text-slate-900"><Wallet size={15} className="text-[#18181b]" />{b.name}</p>
+            className={`rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:border-[#cfae8a] ${R.branch === b.id ? 'border-[#7a5232] ring-2 ring-[#7a5232]/15' : 'border-slate-200'}`}>
+            <p className="flex items-center gap-2 text-sm font-semibold text-slate-900"><Wallet size={15} className="text-[#7a5232]" />{b.name}</p>
             <p className="mt-2 text-xl font-semibold tabular-nums">{n ? money(t) : '—'}</p>
             <p className="mt-1 text-xs text-slate-500">{n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'nothing reported'}</p>
             {last && <p className="mt-1 truncate text-xs text-slate-500">Last: {nameOf(last.by)} · {fmtDateTime(last.at)}</p>}
@@ -218,8 +218,8 @@ export default function PettyExpenses() {
               <td><Badge tone={l.from === 'Petty journal' ? 'violet' : 'slate'}>{l.from === 'Petty journal' ? 'journal' : 'imprest book'}</Badge></td>
               <td className="whitespace-nowrap text-right">
                 {l.voice && <span className="mr-2 inline-block align-middle"><VoiceClip file={l.voice} /></span>}
-                {l.receipt && (l.receipt.key || l.receipt.dataUrl) && <button aria-label="View receipt" className="mr-2 text-[#18181b]" onClick={() => openReceipt(l.receipt!)}><Paperclip size={15} /></button>}
-                {l.voucherId && <button aria-label="Print voucher" title="Print Cash Payment Voucher" className="mr-2 text-slate-400 hover:text-[#18181b]" onClick={() => printSavedVoucher(l.voucherId!, branchName(l.branch))}><Printer size={15} /></button>}
+                {l.receipt && (l.receipt.key || l.receipt.dataUrl) && <button aria-label="View receipt" className="mr-2 text-[#7a5232]" onClick={() => openReceipt(l.receipt!)}><Paperclip size={15} /></button>}
+                {l.voucherId && <button aria-label="Print voucher" title="Print Cash Payment Voucher" className="mr-2 text-slate-400 hover:text-[#7a5232]" onClick={() => printSavedVoucher(l.voucherId!, branchName(l.branch))}><Printer size={15} /></button>}
                 {l.voucherId && (can('accounts', 'delete') || (l.by === auth.email && can('expenses', 'edit'))) && (
                   <button aria-label="Delete entry" className="text-slate-400 hover:text-rose-600" onClick={() => { if (confirm(`Delete ${inr(l.amount)} for ${l.ledger}?`)) deleteManualVoucher(l.voucherId!) }}><Trash2 size={15} /></button>
                 )}
@@ -246,11 +246,11 @@ export function VoiceMessages({ notes, show, setShow, canMake, canEdit, canDelet
   const waiting = notes.filter((v) => v.status === 'new').length
   const list = notes.filter((v) => show === 'all' || v.status === show).sort((a, b) => b.at.localeCompare(a.at))
   const chip = (id: typeof show, label: string) => (
-    <button onClick={() => setShow(id)} className={`rounded-full px-3 py-1 text-xs font-medium ${show === id ? 'bg-[#18181b] text-white' : 'bg-white text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50'}`}>{label}</button>
+    <button onClick={() => setShow(id)} className={`rounded-full px-3 py-1 text-xs font-medium ${show === id ? 'bg-[#7a5232] text-white' : 'bg-white text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50'}`}>{label}</button>
   )
   return (
     <section id="voice" className="mt-6 scroll-mt-20" data-testid="voice-messages">
-      <Card pad={false} title={<span className="inline-flex items-center gap-2"><Mic size={15} className="text-[#18181b]" />Voice messages from the outlets {waiting > 0 && <Badge tone="amber">{`${waiting} waiting`}</Badge>}</span>}
+      <Card pad={false} title={<span className="inline-flex items-center gap-2"><Mic size={15} className="text-[#7a5232]" />Voice messages from the outlets {waiting > 0 && <Badge tone="amber">{`${waiting} waiting`}</Badge>}</span>}
         actions={<div className="flex gap-1.5">{chip('new', 'Waiting')}{chip('done', 'Entered')}{chip('all', 'All')}</div>}>
         <Table head={['Outlet', 'When', 'From', 'Message', 'Note / amount', 'Status', '']}>
           {list.map((v) => (

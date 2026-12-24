@@ -128,7 +128,7 @@ export default function StockAlerts() {
             {reconPop.length > 4 && <li className="px-4 py-2 text-xs text-slate-500">+{reconPop.length - 4} more, see the bell</li>}
           </ul>
           <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5">
-            <Link to={reconPop.length === 1 ? reconLink(reconPop[0]) : `/admin/accounting/reconcile?week=${reconPop[0].week}`} onClick={() => setReconPop([])} className="text-sm font-medium text-[#18181b] hover:underline">Check reconcile</Link>
+            <Link to={reconPop.length === 1 ? reconLink(reconPop[0]) : `/admin/accounting/reconcile?week=${reconPop[0].week}`} onClick={() => setReconPop([])} className="text-sm font-medium text-[#7a5232] hover:underline">Check reconcile</Link>
             <span className="text-xs text-slate-400">Saved under the bell</span>
           </div>
           <Bar items={reconPop} tone="bg-amber-400" />
@@ -154,7 +154,7 @@ export default function StockAlerts() {
             {stockPop.length > 6 && <li className="px-4 py-2 text-xs text-slate-500">+{stockPop.length - 6} more, see the bell</li>}
           </ul>
           <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5">
-            <Link to="/admin/inventory/items?tab=low" onClick={() => setStockPop([])} className="text-sm font-medium text-[#18181b] hover:underline">View items</Link>
+            <Link to="/admin/inventory/items?tab=low" onClick={() => setStockPop([])} className="text-sm font-medium text-[#7a5232] hover:underline">View items</Link>
             <span className="text-xs text-slate-400">Saved under the bell</span>
           </div>
           <Bar items={stockPop} tone="bg-rose-400" />
@@ -222,7 +222,7 @@ export default function StockAlerts() {
           </div>
           {showRecon && (
             <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-2.5 text-xs">
-              <button aria-label={sound ? 'Turn alert sound off' : 'Turn alert sound on'} className="inline-flex items-center gap-1.5 font-medium text-[#18181b] hover:underline"
+              <button aria-label={sound ? 'Turn alert sound off' : 'Turn alert sound on'} className="inline-flex items-center gap-1.5 font-medium text-[#7a5232] hover:underline"
                 onClick={() => { const next = !sound; setSoundOn(next); setSound(next); if (next) playAlertSound(true) }}>
                 {sound ? <Volume2 size={14} /> : <VolumeX size={14} />} Alert sound {sound ? 'on' : 'off'}
               </button>
@@ -233,7 +233,7 @@ export default function StockAlerts() {
             <div className="border-t border-slate-100 bg-slate-50 px-4 py-2.5 text-xs">
               {perm === 'denied'
                 ? <span className="text-slate-500">Pop-up alerts are blocked in this browser's site settings.</span>
-                : <button className="font-medium text-[#18181b] hover:underline" onClick={() => Notification.requestPermission().then(setPerm)}>Turn on pop-up alerts on this device</button>}
+                : <button className="font-medium text-[#7a5232] hover:underline" onClick={() => Notification.requestPermission().then(setPerm)}>Turn on pop-up alerts on this device</button>}
             </div>
           )}
         </div>

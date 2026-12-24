@@ -44,7 +44,7 @@ export default function Sales() {
         <Tile label="Sales without GST" value={inr(noGst)} note="e.g. ODC entered without GST" />
       </div>
 
-      <Card title="By outlet" pad={false} className="mb-4" actions={<Link to="/admin/accounting/sales-entry" className="inline-flex items-center gap-1 text-xs font-medium text-[#18181b]">Sales Entry <ExternalLink size={12} /></Link>}>
+      <Card title="By outlet" pad={false} className="mb-4" actions={<Link to="/admin/accounting/sales-entry" className="inline-flex items-center gap-1 text-xs font-medium text-[#7a5232]">Sales Entry <ExternalLink size={12} /></Link>}>
         <Table head={['Outlet', 'Billing', 'Taxable', 'CGST 2.5%', 'SGST 2.5%', 'With GST', 'GST from Imprest Book', 'from POS', 'from ODC', 'Without GST']}>
           {rows.map(({ b, g, gst: og }) => (
             <tr key={b.id} data-testid="ctl-sales-row">
@@ -65,7 +65,7 @@ export default function Sales() {
         </Table>
       </Card>
 
-      <Card title="POS rules in force" actions={<Link to="/admin/pos/setup" className="inline-flex items-center gap-1 text-xs font-medium text-[#18181b]">Change on POS Setup <ExternalLink size={12} /></Link>}>
+      <Card title="POS rules in force" actions={<Link to="/admin/pos/setup" className="inline-flex items-center gap-1 text-xs font-medium text-[#7a5232]">Change on POS Setup <ExternalLink size={12} /></Link>}>
         {config ? (
           <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div><dt className="text-xs text-slate-500">GST on bills</dt><dd className="font-medium">{config.gstMode === 'included' ? 'Included in prices' : config.gstMode === 'added' ? 'Added on top' : 'Not chosen yet (no bills)'}</dd></div>

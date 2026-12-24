@@ -136,7 +136,7 @@ export default function ControlHome() {
                   <XAxis dataKey="label" fontSize={11} />
                   <YAxis fontSize={11} width={32} allowDecimals={false} />
                   <Tooltip />
-                  <Bar dataKey="n" name="Actions" fill="#7c3aed" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="n" name="Actions" fill="#7a5232" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -144,7 +144,7 @@ export default function ControlHome() {
         </Card>
       </div>
 
-      <Card title="Data from each branch" className="mt-4" pad={false} actions={<Link to={'/control/branches'} className="text-xs font-medium text-[#18181b]">Branch Integrations →</Link>}>
+      <Card title="Data from each branch" className="mt-4" pad={false} actions={<Link to={'/control/branches'} className="text-xs font-medium text-[#7a5232]">Branch Integrations →</Link>}>
         <Table head={['Branch', 'Imprest Books', 'POS days', 'Bills', 'Petty', 'Misk', 'ODC', 'CK cash', 'Last sent']}>
           {branches.map((x) => {
             const d = daysSince(x.lastAny)
@@ -167,7 +167,7 @@ export default function ControlHome() {
       </Card>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <Card title="Logins" pad={false} actions={can('users') && <Link to={'/control/users'} className="text-xs font-medium text-[#18181b]">Manage →</Link>}>
+        <Card title="Logins" pad={false} actions={can('users') && <Link to={'/control/users'} className="text-xs font-medium text-[#7a5232]">Manage →</Link>}>
           {logins ? (
             <Table head={['Name', 'Role · branch', 'Last signed in']}>
               {[...logins].sort((a, b) => (b.lastSignIn ?? '').localeCompare(a.lastSignIn ?? '')).map((l) => (
@@ -181,7 +181,7 @@ export default function ControlHome() {
           ) : <p className="p-4 text-sm text-slate-500">{API_ON ? 'Loading…' : 'Logins are managed on the cloud.'}</p>}
         </Card>
 
-        <Card title="Latest activity" pad={false} actions={<Link to={'/control/activity'} className="text-xs font-medium text-[#18181b]">All activity →</Link>}>
+        <Card title="Latest activity" pad={false} actions={<Link to={'/control/activity'} className="text-xs font-medium text-[#7a5232]">All activity →</Link>}>
           {events.length ? (
             <Table head={['When', 'Who', 'What']}>
               {events.slice(0, 12).map((e, i) => (

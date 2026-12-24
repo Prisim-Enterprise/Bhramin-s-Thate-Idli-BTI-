@@ -65,19 +65,19 @@ export default function StockSummary() {
             <select className={selCls + ' mt-1 w-full'} value={outlet} onChange={(e) => setOutlet(e.target.value)}><option value="">All</option>{BRANCHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
           <label className="text-xs font-semibold text-slate-600">From Date<input type="date" className={selCls + ' mt-1 w-full'} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
           <label className="text-xs font-semibold text-slate-600">To Date<input type="date" className={selCls + ' mt-1 w-full'} value={to} onChange={(e) => setTo(e.target.value)} /></label>
-          <button className="self-end rounded-lg border border-[#18181b] px-5 py-2 text-sm font-semibold text-[#18181b] hover:bg-[#f4f4f5]" onClick={() => setApplied({ from, to, outlet })}>Search</button>
+          <button className="self-end rounded-lg border border-[#7a5232] px-5 py-2 text-sm font-semibold text-[#7a5232] hover:bg-[#f8f1e8]" onClick={() => setApplied({ from, to, outlet })}>Search</button>
           <button className="self-end rounded-lg border border-slate-300 px-5 py-2 text-sm font-medium hover:bg-slate-50" onClick={() => { setQ(''); setCat(''); setOutlet(''); setApplied({ from, to, outlet: '' }) }}>Clear</button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1080px] text-sm">
-            <thead className="bg-[#f4f4f5] text-xs text-slate-700">
+            <thead className="bg-[#f8f1e8] text-xs text-slate-700">
               <tr>
                 <th className={th}><button className="inline-flex items-center gap-1" onClick={() => setAsc(!asc)}>Raw Material <ArrowUp size={13} className={asc ? '' : 'rotate-180'} /></button></th>
                 <th className={th + ' text-right'}>Opening (A)</th>
                 <th className={th + ' text-right'}>Bought (B)</th>
-                <th className={th + ' bg-[#e4e4e7] text-right'}>Total (A+B)</th>
+                <th className={th + ' bg-[#efe2d1] text-right'}>Total (A+B)</th>
                 <th className={th + ' text-right'}>Closing Stock</th>
-                <th className={th + ' bg-[#e4e4e7] text-right'}>Used</th>
+                <th className={th + ' bg-[#efe2d1] text-right'}>Used</th>
                 <th className={th + ' text-right'}>On hand now</th>
                 <th className={th + ' text-right'}>Bought value</th>
                 <th className={th + ' text-right'}>Last rate</th>
@@ -89,9 +89,9 @@ export default function StockSummary() {
                   <td className="px-3 py-3"><span className="font-medium text-slate-900">{r.item}</span> <span className="text-slate-500">[{r.unit || 'N/A'}]</span>{r.ledger && <span className="block text-xs text-slate-400">{r.ledger}</span>}</td>
                   <td className="px-3 text-right tabular-nums">{n3(r.opening)}</td>
                   <td className="px-3 text-right tabular-nums text-emerald-700">{n3(r.bought)}</td>
-                  <td className="bg-[#fafafa] px-3 text-right font-semibold tabular-nums">{n3(r.total)}</td>
+                  <td className="bg-[#fcf8f3] px-3 text-right font-semibold tabular-nums">{n3(r.total)}</td>
                   <td className="px-3 text-right tabular-nums">{n3(r.closing)}</td>
-                  <td className={`bg-[#fafafa] px-3 text-right font-semibold tabular-nums ${r.used != null && r.used < 0 ? 'text-rose-600' : ''}`}>{n3(r.used)}</td>
+                  <td className={`bg-[#fcf8f3] px-3 text-right font-semibold tabular-nums ${r.used != null && r.used < 0 ? 'text-rose-600' : ''}`}>{n3(r.used)}</td>
                   <td className="px-3 text-right tabular-nums">{(() => {
                     const s = now.get(itemKey(r.item, r.unit))
                     if (!s) return '—'
@@ -109,7 +109,7 @@ export default function StockSummary() {
       <p className="mt-3 flex items-start gap-1.5 text-xs text-slate-500">
         <Info size={14} className="mt-0.5 shrink-0" />
         <span>Opening = last closing count before the From date. Bought = posted bills (for one outlet, also goods sent from the Centre Kitchen). On hand now = last count + bills + goods from the Centre Kitchen − goods sent out; the bell warns when an item runs low. Used = total − closing count (blank until a closing count is entered in the{' '}
-        <Link to="/admin/inventory/closing" className="text-[#18181b] underline">Closing Stock Tracker</Link>). A red Used figure means the count is higher than what was bought plus opening; check the count or a missing bill.</span>
+        <Link to="/admin/inventory/closing" className="text-[#7a5232] underline">Closing Stock Tracker</Link>). A red Used figure means the count is higher than what was bought plus opening; check the count or a missing bill.</span>
       </p>
     </div>
   )

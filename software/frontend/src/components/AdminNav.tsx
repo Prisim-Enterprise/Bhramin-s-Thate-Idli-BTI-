@@ -107,7 +107,7 @@ export default function AdminNav({ slim, onPick }: { slim: boolean; onPick: () =
         if (e.kind === 'heading') {
           return (
             <div key={'h-' + e.label} className="pt-4">
-              <p className={`px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#a1a1aa]/80 ${slim ? 'lg:hidden' : ''}`}>{e.label}</p>
+              <p className={`px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#cfae8a]/80 ${slim ? 'lg:hidden' : ''}`}>{e.label}</p>
               {slim && <div className="mx-3 mb-1 hidden border-t border-white/10 lg:block" />}
             </div>
           )

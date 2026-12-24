@@ -72,7 +72,7 @@ export default function AccountBooks() {
         <div className="flex gap-2 pb-1">
           {[...(OWN_OUTLET ? [] : [{ id: 'ALL', name: 'All branches', n: all.length + manualAll.length }]), ...BRANCHES.map((b) => ({ id: b.id, name: b.name, n: counts[b.id] }))].map((b) => (
             <button key={b.id} onClick={() => setBranch(b.id)}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${branch === b.id ? 'bg-[#18181b] text-white' : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-[#f4f4f5]'}`}>
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${branch === b.id ? 'bg-[#7a5232] text-white' : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-[#f8f1e8]'}`}>
               {b.name}{b.n ? <span className={`ml-1.5 text-xs ${branch === b.id ? 'text-white/80' : 'text-slate-400'}`}>{b.n}</span> : null}
             </button>
           ))}
@@ -90,7 +90,7 @@ export default function AccountBooks() {
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:block">
                   {g.items.map((i) => (
                     <button key={i.id} onClick={() => setBook(i.id)}
-                      className={`block w-full rounded-md px-2 py-1.5 text-left text-sm ${book === i.id ? 'bg-[#a1a1aa] font-semibold text-slate-900' : 'text-slate-700 hover:bg-slate-100'}`}>
+                      className={`block w-full rounded-md px-2 py-1.5 text-left text-sm ${book === i.id ? 'bg-[#cfae8a] font-semibold text-slate-900' : 'text-slate-700 hover:bg-slate-100'}`}>
                       {i.label}
                     </button>
                   ))}
@@ -104,7 +104,7 @@ export default function AccountBooks() {
           {!all.length && !manualAll.length && book !== 'ledger' ? (
             <Card>
               <EmptyState icon={BookText} title="No books yet"
-                text={<>Books fill in from day entries. Add one from <Link to="/admin/accounting" className="font-medium text-[#18181b] underline">Accounting</Link> with <b>Enter manually</b> or <b>Upload PDF</b>.</>} />
+                text={<>Books fill in from day entries. Add one from <Link to="/admin/accounting" className="font-medium text-[#7a5232] underline">Accounting</Link> with <b>Enter manually</b> or <b>Upload PDF</b>.</>} />
             </Card>
           ) : (
             <Card title={`${LABEL[book]} · ${scope}`} pad={false}>
@@ -161,7 +161,7 @@ function MoneyBook({ name, opening, vouchers, onBack }: { name: string; opening:
     <div data-testid="money-book">
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2 text-sm">
         <b className="text-slate-900">{name}</b>
-        <button className="font-medium text-[#18181b] hover:underline" onClick={onBack}>← All cash and bank books</button>
+        <button className="font-medium text-[#7a5232] hover:underline" onClick={onBack}>← All cash and bank books</button>
       </div>
       {!m.length ? <Empty text={`No entries in ${name} yet.`} /> : (
         <T head={['Date', 'Particulars', 'Vch Type', 'Vch No.', 'Debit', 'Credit', 'Balance']} right={[3, 4, 5, 6]}>
@@ -209,7 +209,7 @@ function CashBook({ branch, entries, vouchers, onBranch, custom, pick, setPick }
         {money.map((l) => {
           const s = sums(l.name)
           return (
-            <tr key={'m:' + l.name} data-testid="money-row" onClick={() => setPick(l.name)} className="cursor-pointer hover:bg-[#f4f4f5]">
+            <tr key={'m:' + l.name} data-testid="money-row" onClick={() => setPick(l.name)} className="cursor-pointer hover:bg-[#f8f1e8]">
               <td className="font-medium text-slate-900">{l.name}<span className="ml-2 text-xs font-normal text-slate-400">{l.group === 'cash' ? 'Cash Book' : l.group === 'bankOD' ? 'Bank OD' : 'Bank'}</span></td>
               <td className={R}>{s.n || '—'}</td><td className={R}>{drCr(l.opening)}</td>
               <td className={R}>{amt(s.d)}</td><td className={R}>{amt(s.c)}</td>
@@ -224,7 +224,7 @@ function CashBook({ branch, entries, vouchers, onBranch, custom, pick, setPick }
           const d = m.reduce((s, x) => s + x.p.dr, 0)
           const c = m.reduce((s, x) => s + x.p.cr, 0)
           return (
-            <tr key={b.id} onClick={() => onBranch(b.id)} className="cursor-pointer hover:bg-[#f4f4f5]">
+            <tr key={b.id} onClick={() => onBranch(b.id)} className="cursor-pointer hover:bg-[#f8f1e8]">
               <td className="font-medium text-slate-900">{imprestLedger(b.id)}</td>
               <td className={R}>{m.length || '—'}</td>
               <td className={R}>{m.length ? amt(open) : ''}</td>
@@ -329,7 +329,7 @@ function LedgerBook({ vouchers, allVouchers, custom, branch, ledger, setLedger }
           {shown.map((n) => (
             <li key={n}>
               <button onClick={() => pickLedger(n)}
-                className={`block w-full truncate rounded-md px-2 py-1.5 text-left text-sm ${n === current ? 'bg-[#a1a1aa] font-semibold text-slate-900' : 'text-slate-700 hover:bg-slate-100'}`}>
+                className={`block w-full truncate rounded-md px-2 py-1.5 text-left text-sm ${n === current ? 'bg-[#cfae8a] font-semibold text-slate-900' : 'text-slate-700 hover:bg-slate-100'}`}>
                 {n}
               </button>
             </li>
@@ -337,7 +337,7 @@ function LedgerBook({ vouchers, allVouchers, custom, branch, ledger, setLedger }
           {!shown.length && (
             <li className="px-2 py-3 text-sm text-slate-500">
               No ledger matches &ldquo;{q}&rdquo;.{' '}
-              <button className="font-medium text-[#18181b] underline" onClick={guard(() => setAdding(true))}>Add it</button>
+              <button className="font-medium text-[#7a5232] underline" onClick={guard(() => setAdding(true))}>Add it</button>
             </li>
           )}
         </ul>
@@ -402,7 +402,7 @@ function LedgerBook({ vouchers, allVouchers, custom, branch, ledger, setLedger }
                           <td className="whitespace-nowrap px-2 py-1.5 text-right font-semibold tabular-nums sm:px-4">{amt(p.cr)}</td>
                         </tr>
                         {isOpen && (
-                          <tr className="bg-[#fafafa]">
+                          <tr className="bg-[#fcf8f3]">
                             <td className="hidden sm:table-cell" />
                             <td colSpan={5} className="px-2 pb-3 pt-1 text-xs text-slate-600 sm:px-4">
                               {v.postings.map((x, i) => <span key={i} className="block font-mono">{x.dr ? 'Dr' : '  Cr'} {x.ledger} · {amt(x.dr || x.cr)}</span>)}
@@ -412,12 +412,12 @@ function LedgerBook({ vouchers, allVouchers, custom, branch, ledger, setLedger }
                               <span className="mt-2 flex gap-3">
                                 {v.receipt && (
                                   <button disabled={!v.receipt.dataUrl} onClick={(e) => { e.stopPropagation(); if (v.receipt) openReceipt(v.receipt) }}
-                                    className="inline-flex items-center gap-1 font-medium text-[#18181b] hover:underline disabled:text-slate-400 disabled:no-underline">
+                                    className="inline-flex items-center gap-1 font-medium text-[#7a5232] hover:underline disabled:text-slate-400 disabled:no-underline">
                                     <Paperclip size={14} /> {v.receipt.dataUrl ? 'View receipt' : `${v.receipt.name} (not stored)`}
                                   </button>
                                 )}
-                                {v.entryId && <Link to={`/admin/accounting/entry/${v.entryId}`} className="font-medium text-[#18181b] hover:underline">Open day entry</Link>}
-                                {v.billId && <Link to={`/admin/accounting/bills?id=${v.billId}`} className="font-medium text-[#18181b] hover:underline">Open bill</Link>}
+                                {v.entryId && <Link to={`/admin/accounting/entry/${v.entryId}`} className="font-medium text-[#7a5232] hover:underline">Open day entry</Link>}
+                                {v.billId && <Link to={`/admin/accounting/bills?id=${v.billId}`} className="font-medium text-[#7a5232] hover:underline">Open bill</Link>}
                                 {v.manualId && can('accounts', 'delete') && (
                                   <button onClick={(e) => { e.stopPropagation(); if (confirm(`Delete ${v.type} voucher ${v.no}?`)) deleteManualVoucher(v.manualId!) }}
                                     className="inline-flex items-center gap-1 font-medium text-rose-600 hover:underline"><Trash2 size={14} /> Delete voucher</button>
@@ -478,7 +478,7 @@ function GroupSummary({ vouchers, onLedger }: { vouchers: Voucher[]; onLedger: (
     <T head={['Particulars', 'Debit', 'Credit', 'Closing Balance']} right={[1, 2, 3]}>
       {groups.map(({ g, list }) => (
         <Fragment key={g}>
-          <tr onClick={() => setOpen(open === g ? null : g)} className="cursor-pointer font-semibold hover:bg-[#f4f4f5]">
+          <tr onClick={() => setOpen(open === g ? null : g)} className="cursor-pointer font-semibold hover:bg-[#f8f1e8]">
             <td><span className="inline-flex items-center gap-1">{open === g ? <ChevronDown size={14} /> : <ChevronRight size={14} />}{GROUPS[g]}</span></td>
             <td className={R}>{amt(list.reduce((s, x) => s + x.dr, 0))}</td><td className={R}>{amt(list.reduce((s, x) => s + x.cr, 0))}</td><td className={R}>{drCr(net(list))}</td>
           </tr>
@@ -542,7 +542,7 @@ function Register({ type, vouchers, showBranch }: { type: VchType; vouchers: Vou
     <T head={head} right={[n - 3, n - 2, n - 1]}>
       {list.map((v) => (
         <Fragment key={v.id}>
-          <tr onClick={() => setOpen(open === v.id ? null : v.id)} className="cursor-pointer hover:bg-[#f4f4f5]">
+          <tr onClick={() => setOpen(open === v.id ? null : v.id)} className="cursor-pointer hover:bg-[#f8f1e8]">
             <td>{niceDate(v.date)}</td>
             {showBranch && <td>{branchName(v.branch)}</td>}
             <td className="font-medium text-slate-900"><span className="inline-flex items-center gap-1">{open === v.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}{particulars(v)}</span></td>
@@ -585,7 +585,7 @@ function Clarify({ entries, all }: { entries: DayEntry[]; all: DayEntry[] }) {
         <li key={i} className="flex items-start gap-3 px-4 py-3 text-sm">
           <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />
           <span className="flex-1"><b>{branchName(e.branch)} · {niceDate(e.date)}</b> — {text}</span>
-          <Link to={`/admin/accounting/entry/${e.id}`} className="shrink-0 font-medium text-[#18181b] hover:underline">Open</Link>
+          <Link to={`/admin/accounting/entry/${e.id}`} className="shrink-0 font-medium text-[#7a5232] hover:underline">Open</Link>
         </li>
       ))}
     </ul>

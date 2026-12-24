@@ -27,10 +27,10 @@ export default function VendorRecon() {
   ])
 
   return (
-    <Card className="mt-6" pad={false} title={<span className="flex items-center gap-2"><Scale size={16} className="text-[#18181b]" />Vendor ledger reconciliation</span>}
+    <Card className="mt-6" pad={false} title={<span className="flex items-center gap-2"><Scale size={16} className="text-[#7a5232]" />Vendor ledger reconciliation</span>}
       actions={<div className="flex flex-wrap items-center gap-2">
         <label className="text-xs text-slate-500">As on <input aria-label="As on" type="date" className="ml-1 rounded-md border border-slate-300 px-2 py-1 text-xs" value={asOn} onChange={(e) => e.target.value && setAsOn(e.target.value)} /></label>
-        <button className="text-xs font-medium text-[#18181b] hover:underline" onClick={csv}>Download</button>
+        <button className="text-xs font-medium text-[#7a5232] hover:underline" onClick={csv}>Download</button>
       </div>}>
       <p className="px-4 pt-3 text-sm text-slate-500">Every vendor ledger, from the books: bills (purchase vouchers, posted bills) and payments (bank, cash, Cash Book). Payments clear the oldest bills first. Type the balance on the vendor’s own statement to see the difference.</p>
       <div className="overflow-x-auto">

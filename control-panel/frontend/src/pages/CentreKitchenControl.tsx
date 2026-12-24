@@ -65,7 +65,7 @@ export default function CentreKitchenControl() {
             {months.map((x) => <option key={x} value={x}>{monthLabel(x)}</option>)}<option value="">All months</option>
           </select>
           <button onClick={csv} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">Download</button>
-          <Link to="/admin/kitchen/centre" className="inline-flex items-center gap-1.5 rounded-lg bg-[#18181b] px-3 py-2 text-sm font-semibold text-white"><ChefHat size={15} /> Open kitchen screen</Link>
+          <Link to="/admin/kitchen/centre" className="inline-flex items-center gap-1.5 rounded-lg bg-[#7a5232] px-3 py-2 text-sm font-semibold text-white"><ChefHat size={15} /> Open kitchen screen</Link>
         </>} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
@@ -82,7 +82,7 @@ export default function CentreKitchenControl() {
             <div className="h-64"><ResponsiveContainer><BarChart data={days}>
               <CartesianGrid strokeDasharray="3 3" stroke="#eee" /><XAxis dataKey="label" fontSize={11} /><YAxis fontSize={11} tickFormatter={(v: number) => money(v)} width={60} />
               <Tooltip formatter={(v: number) => inr(v)} /><Legend />
-              <Bar dataKey="in" name="Came in" fill="#15803d" isAnimationActive={false} /><Bar dataKey="out" name="Went out" fill="#18181b" isAnimationActive={false} />
+              <Bar dataKey="in" name="Came in" fill="#15803d" isAnimationActive={false} /><Bar dataKey="out" name="Went out" fill="#7a5232" isAnimationActive={false} />
             </BarChart></ResponsiveContainer></div>
           ) : <p className="text-sm text-slate-500">Nothing came in or went out in this period.</p>}
         </Card>

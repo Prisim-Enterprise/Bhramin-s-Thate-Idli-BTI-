@@ -55,10 +55,10 @@ export function IncomeReport({ d, scope }: { d: Data; scope: Scope }) {
         <Tile label="GST collected" value={money(s.gst)} note="Not income · owed to government" />
       </div>
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card title="Income statement" pad={false} actions={<button className="text-xs font-medium text-[#18181b] hover:underline" onClick={csv}>Download</button>}>
+        <Card title="Income statement" pad={false} actions={<button className="text-xs font-medium text-[#7a5232] hover:underline" onClick={csv}>Download</button>}>
           <table className="w-full text-sm"><tbody>
             {lines.map((l) => <tr key={l.label} className="border-b border-slate-100"><td className="px-4 py-2.5">{l.label}</td><td className={`px-4 text-right tabular-nums ${l.v < 0 ? 'text-rose-600' : ''}`}>{money(l.v, false)}</td></tr>)}
-            <tr className="bg-[#fafafa] font-bold"><td className="px-4 py-3">Net income</td><td className="px-4 text-right tabular-nums">{money(p.income, false)}</td></tr>
+            <tr className="bg-[#fcf8f3] font-bold"><td className="px-4 py-3">Net income</td><td className="px-4 text-right tabular-nums">{money(p.income, false)}</td></tr>
           </tbody></table>
         </Card>
         <Card title="How customers paid (total billed, with GST)" pad={false}>
@@ -66,7 +66,7 @@ export function IncomeReport({ d, scope }: { d: Data; scope: Scope }) {
             {how.map((h) => (
               <li key={h.label} className="px-4 py-2.5">
                 <div className="mb-1.5 flex justify-between text-sm"><span>{h.label}</span><span className="tabular-nums"><b>{money(h.v, false)}</b> <span className="text-xs text-slate-500">{billed ? Math.round((h.v / billed) * 100) : 0}%</span></span></div>
-                <ShareBar value={h.v} max={Math.max(...how.map((x) => x.v))} color="#a1a1aa" />
+                <ShareBar value={h.v} max={Math.max(...how.map((x) => x.v))} color="#cfae8a" />
               </li>
             ))}
             {!how.length && <li className="px-4 py-3 text-sm text-slate-500">No sales in this period.</li>}
@@ -119,10 +119,10 @@ export function ExpensesTab({ d, scope }: { d: Data; scope: Scope }) {
         <Tile label="Running costs" value={money(p.running)} note={p.sales.food ? `${per100(p.running, p.sales.food)} of ₹100 sold` : undefined} />
         <Tile label="Staff" value={money(p.staff)} note={p.sales.food ? `${per100(p.staff, p.sales.food)} of ₹100 sold` : undefined} />
       </div>
-      <Card title="Expenses statement" className="mt-4" pad={false} actions={<button className="text-xs font-medium text-[#18181b] hover:underline" onClick={csv}>Download</button>}>
+      <Card title="Expenses statement" className="mt-4" pad={false} actions={<button className="text-xs font-medium text-[#7a5232] hover:underline" onClick={csv}>Download</button>}>
         {sections.map((s) => (
           <div key={s.title} className="border-b border-slate-100">
-            <p className="flex justify-between px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-[#18181b]"><span>{s.title}</span><span className="tabular-nums">{money(s.sum, false)}</span></p>
+            <p className="flex justify-between px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-[#7a5232]"><span>{s.title}</span><span className="tabular-nums">{money(s.sum, false)}</span></p>
             {s.items.map((i) => (
               <div key={i.k} className="px-4 py-2 pl-8">
                 <div className="mb-1 flex justify-between text-sm"><span>{i.k}</span><b className="tabular-nums">{money(i.v, false)}</b></div>
@@ -132,7 +132,7 @@ export function ExpensesTab({ d, scope }: { d: Data; scope: Scope }) {
             {!s.items.length && <p className="px-8 pb-3 text-sm text-slate-400">None in this period.</p>}
           </div>
         ))}
-        <p className="flex justify-between bg-[#fafafa] px-4 py-3 font-bold"><span>Total expenses</span><span className="tabular-nums">{money(total, false)}</span></p>
+        <p className="flex justify-between bg-[#fcf8f3] px-4 py-3 font-bold"><span>Total expenses</span><span className="tabular-nums">{money(total, false)}</span></p>
       </Card>
       {outlets.length > 0 && (
         <Card title="Expenses by outlet" className="mt-4" pad={false}>
@@ -185,7 +185,7 @@ export function TrialBalance({ d, scope }: { d: Data; scope: Scope }) {
 
   return (
     <Card title={`Trial Balance · as on ${until === '9999-12-31' ? 'today' : new Date(until + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}${scope.branch ? ` · ${branchName(scope.branch)}` : ''}`} pad={false}
-      actions={<button className="text-xs font-medium text-[#18181b] hover:underline" onClick={csv}>Download</button>}>
+      actions={<button className="text-xs font-medium text-[#7a5232] hover:underline" onClick={csv}>Download</button>}>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
           <thead className="border-b border-slate-300 text-xs font-semibold text-slate-600"><tr><th className="px-4 py-2 text-left">Particulars</th><th className="px-4 text-right">Debit</th><th className="px-4 text-right">Credit</th></tr></thead>
@@ -261,8 +261,8 @@ export function BalanceSheet({ d, scope }: { d: Data; scope: Scope }) {
         <Side title="Assets (what we have)" list={assets} />
       </div>
       <div className="mt-2 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <p className="flex justify-between rounded-xl bg-[#fafafa] px-4 py-3 font-bold"><span>Total</span><span className="tabular-nums">{amt(totL + (Math.abs(diff) >= 0.01 ? diff : 0))}</span></p>
-        <p className="flex justify-between rounded-xl bg-[#fafafa] px-4 py-3 font-bold"><span>Total</span><span className="tabular-nums">{amt(totA)}</span></p>
+        <p className="flex justify-between rounded-xl bg-[#fcf8f3] px-4 py-3 font-bold"><span>Total</span><span className="tabular-nums">{amt(totL + (Math.abs(diff) >= 0.01 ? diff : 0))}</span></p>
+        <p className="flex justify-between rounded-xl bg-[#fcf8f3] px-4 py-3 font-bold"><span>Total</span><span className="tabular-nums">{amt(totA)}</span></p>
       </div>
       <p className="mt-3 text-xs text-slate-500">
         Built from Account Books. Cash in hand includes each branch's opening cash from its first Imprest Book day; the matching opening entry (capital) isn't recorded yet,

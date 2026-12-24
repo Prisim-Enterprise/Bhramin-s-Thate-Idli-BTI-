@@ -79,7 +79,7 @@ export const ADMIN_NAV: NavGroup[] = [{ section: '', get items() { return allSid
 const PORTALS = {
   admin: {
     name: 'Centre Kitchen Dashboard', home: '/admin', nav: ADMIN_NAV,
-    aside: 'bg-[#0a0a0a]', logo: 'bg-[#18181b]', active: 'bg-white/15 text-white', chip: 'bg-[#f4f4f5] text-[#18181b]',
+    aside: 'bg-[#2f1f13]', logo: 'bg-[#7a5232]', active: 'bg-white/15 text-white', chip: 'bg-[#f8f1e8] text-[#7a5232]',
   },
 
 }

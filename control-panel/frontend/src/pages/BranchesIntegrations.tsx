@@ -93,7 +93,7 @@ export default function BranchesIntegrations() {
               {branches.map((b) => {
                 const ai = AI_IDS.filter((k) => info[b.id]?.integrations[k]?.on).length
                 return (
-                  <tr key={b.id} onClick={() => { setSel(b.id); setForm(null) }} className={`cursor-pointer ${sel === b.id ? 'bg-[#f4f4f5]' : 'hover:bg-slate-50'}`}>
+                  <tr key={b.id} onClick={() => { setSel(b.id); setForm(null) }} className={`cursor-pointer ${sel === b.id ? 'bg-[#f8f1e8]' : 'hover:bg-slate-50'}`}>
                     <td className="py-2.5 pl-4 pr-3">
                       <span className="flex items-center gap-2 font-medium">
                         {isCK(b.id) ? <ChefHat size={15} className="text-amber-600" /> : <Store size={15} className="text-slate-400" />}
@@ -135,12 +135,12 @@ export default function BranchesIntegrations() {
           ) : (
             <ul className="space-y-3 text-sm">
               <li className="flex gap-2.5">
-                <MapPin size={16} className="mt-0.5 shrink-0 text-[#18181b]" />
+                <MapPin size={16} className="mt-0.5 shrink-0 text-[#7a5232]" />
                 <span>
                   {branch.address ? <span className="block">{branch.address}</span> : <span className="block text-slate-400">Address not entered</span>}
                   <span className="block">{branch.area}, {branch.city} {branch.pincode}</span>
                   {branch.address && (
-                    <a href={mapUrl(branch)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#18181b]">
+                    <a href={mapUrl(branch)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#7a5232]">
                       Open in Google Maps <ExternalLink size={12} />
                     </a>
                   )}
@@ -161,7 +161,7 @@ export default function BranchesIntegrations() {
             if (!items.length && !showOcr) return null
             return (
               <div key={g} className="border-b border-slate-100 last:border-0">
-                <p className="px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-[#18181b]">{g}</p>
+                <p className="px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-[#7a5232]">{g}</p>
                 <ul>
                   {items.map((i) => {
                     const x = info[branch.id]?.integrations[i.id]

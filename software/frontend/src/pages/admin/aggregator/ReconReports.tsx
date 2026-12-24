@@ -52,7 +52,7 @@ export default function ReconReports({ R, weeks, period }: { R: Recon; weeks: We
       <Button size="sm" icon={Download} onClick={() => downloadXlsx(`PRISIM-Zomato-Reconciliation-${period}.xlsx`, book(Object.keys(NAMES) as Rep[]))}>All reports (Excel)</Button>
     </div>}>
       <div className="mb-3 flex flex-wrap gap-2">
-        {(Object.keys(NAMES) as Rep[]).map((k) => <button key={k} onClick={() => setRep(k)} className={`rounded-full px-3 py-1 text-xs font-medium ${rep === k ? 'bg-[#18181b] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>{NAMES[k]}</button>)}
+        {(Object.keys(NAMES) as Rep[]).map((k) => <button key={k} onClick={() => setRep(k)} className={`rounded-full px-3 py-1 text-xs font-medium ${rep === k ? 'bg-[#7a5232] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>{NAMES[k]}</button>)}
       </div>
       <Table head={rows[0].map(String)}>
         {rows.slice(1).map((x, i) => <tr key={i} data-testid="report-row">{x.map((v, j) => <td key={j} className={typeof v === 'number' ? 'tabular-nums' : 'max-w-[280px] truncate'} title={typeof v === 'string' ? v : undefined}>{typeof v === 'number' ? v.toLocaleString('en-IN', { minimumFractionDigits: j === 4 && rep === 'weekly' ? 0 : 2, maximumFractionDigits: 2 }) : v ?? '—'}</td>)}</tr>)}

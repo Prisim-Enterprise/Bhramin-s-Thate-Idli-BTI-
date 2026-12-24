@@ -125,7 +125,7 @@ export default function DeductionsReport() {
       </div>
 
       <Card title="Deductions per person" className="mt-4" pad={false}
-        actions={can('deductions', 'edit') && <Link to="/admin/deductions" className="text-xs font-medium text-[#18181b]">Change the rules →</Link>}>
+        actions={can('deductions', 'edit') && <Link to="/admin/deductions" className="text-xs font-medium text-[#7a5232]">Change the rules →</Link>}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500">

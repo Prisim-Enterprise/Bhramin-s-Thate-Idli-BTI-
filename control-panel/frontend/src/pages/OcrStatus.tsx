@@ -54,15 +54,15 @@ export default function OcrStatus() {
 
         <Card title="How bills are read">
           <ul className="space-y-3 text-sm">
-            <li className="flex gap-2"><PenLine size={16} className="mt-0.5 shrink-0 text-[#18181b]" />
+            <li className="flex gap-2"><PenLine size={16} className="mt-0.5 shrink-0 text-[#7a5232]" />
               <span><b>Handwritten / scanned</b> (English, Kannada): read by <b>Sarvam</b>. Limit <b>{usage?.limit ?? 10} a day</b> for the whole company, checked by the server. Each PDF page counts as one.</span></li>
-            <li className="flex gap-2"><FileText size={16} className="mt-0.5 shrink-0 text-[#18181b]" />
+            <li className="flex gap-2"><FileText size={16} className="mt-0.5 shrink-0 text-[#7a5232]" />
               <span><b>Printed PDF</b>: read from the text inside the PDF. Free and exact, no limit.</span></li>
-            <li className="flex gap-2"><Keyboard size={16} className="mt-0.5 shrink-0 text-[#18181b]" />
+            <li className="flex gap-2"><Keyboard size={16} className="mt-0.5 shrink-0 text-[#7a5232]" />
               <span><b>Manual entry</b>: for anything else, or after the daily limit. The vendor's usual items and rates fill in.</span></li>
           </ul>
           <p className="mt-4 text-xs text-slate-500">The Sarvam key is kept as a hidden secret on the server. Check credits in your Sarvam dashboard.</p>
-          <Link to="/admin/accounting/bills" className="mt-3 inline-block text-sm font-medium text-[#18181b] hover:underline">Open the OCR Bill Inbox →</Link>
+          <Link to="/admin/accounting/bills" className="mt-3 inline-block text-sm font-medium text-[#7a5232] hover:underline">Open the OCR Bill Inbox →</Link>
         </Card>
       </div>
     </>

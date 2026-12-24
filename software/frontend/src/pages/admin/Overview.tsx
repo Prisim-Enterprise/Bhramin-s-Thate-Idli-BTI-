@@ -1,22 +1,25 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Area, AreaChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import {
-  ArrowDown, ArrowRight, ArrowUp, BarChart3, ChefHat, ClipboardList, Download, FileText, FileWarning, Layers, PackageOpen,
-  ReceiptText, ScanLine, ShoppingBag, ShoppingCart, UtensilsCrossed, Wallet, Zap, type LucideIcon,
+  ArrowDown, ArrowRight, ArrowUp, BarChart3, BellRing, CalendarDays, CheckCircle2, ChefHat, ClipboardList, Download, FileText, FileWarning, Layers,
+  PackageOpen, PackageX, ReceiptText, ScanLine, ShoppingBag, ShoppingCart, Store, Target, UtensilsCrossed, Wallet, Zap, type LucideIcon,
 } from 'lucide-react'
 import { downloadCsv } from '../../components/report'
 import { useApp } from '../../context/AppContext'
+import { useAuth } from '../../context/AuthContext'
 import { BRANCHES, branchName, inr } from '../../data/mock'
 import { billTotal, niceDate, type DayEntry } from '../../data/entries'
 import { FOOD_COST_TARGET, daily, profitLoss, purchases, useReportData, type Data } from '../../data/analytics'
 import { billSums } from '../../data/billStore'
 import { useCentreKitchen } from '../../data/kitchen'
+import { itemSales } from '../../data/posStore'
 import { hotelOpens } from '../../data/hotel'
 
 // The Centre Kitchen Dashboard's home: sales, costs and profit for a period (today, this week, month, quarter or any
-// dates), each against the period before; where the money went; each outlet; orders, indents and vendor bills;
-// the latest bills; and shortcuts. Every figure comes from the books (Imprest Books, POS, vouchers and posted bills).
+// dates), each against the period before; how the money built up and where it went; each outlet; best-selling items
+// (POS); food cost week by week; what needs doing; orders, indents and vendor bills; the latest bills; shortcuts.
+// Every figure comes from the books (Imprest Books, POS, vouchers and posted bills).
 // An outlet login sees its own outlet only. Each section shows only when the login may open what it is about.
 
 /* ---------- Periods ---------- */
@@ -32,16 +35,20 @@ const toDate = (s: string) => new Date(s + 'T00:00:00Z')
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 const addDays = (s: string, n: number) => iso(new Date(toDate(s).getTime() + n * DAY))
 const daysBetween = (a: string, b: string) => Math.round((toDate(b).getTime() - toDate(a).getTime()) / DAY)
+const mondayOf = (s: string) => addDays(s, -((toDate(s).getUTCDay() + 6) % 7))
 /** Today in India. */
 const todayIst = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
 const istDay = (at?: string) => (at ? new Date(new Date(at).getTime() + 330 * 60_000).toISOString().slice(0, 10) : '')
 const monthStart = (s: string, back = 0) => { const d = toDate(s.slice(0, 7) + '-01'); d.setUTCMonth(d.getUTCMonth() - back); return iso(d) }
+const monthEnd = (s: string) => { const d = toDate(monthStart(s)); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return iso(d) }
+const dayLabel = (s: string) => toDate(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const monthShort = (s: string) => toDate(s.slice(0, 7) + '-01').toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' })
 
 /** The period picked, and the one just before it of the same length (to compare with). */
 function rangesFor(p: Period, today: string, custom: Range): { cur: Range; prev: Range; vs: string } {
   if (p === 'today') return { cur: { from: today, to: today }, prev: { from: addDays(today, -1), to: addDays(today, -1) }, vs: 'vs yesterday' }
   if (p === 'week') {
-    const from = addDays(today, -((toDate(today).getUTCDay() + 6) % 7)) // weeks start on Monday
+    const from = mondayOf(today) // weeks start on Monday
     return { cur: { from, to: today }, prev: { from: addDays(from, -7), to: addDays(today, -7) }, vs: 'vs last week' }
   }
   if (p === 'month' || p === 'quarter') {
@@ -76,27 +83,31 @@ const short = (n: number) => {
 /** Running totals: how a figure builds up over the period (smoother than day by day, when salaries land on one day). */
 const running = (xs: number[]) => { let t = 0; return xs.map((x) => (t += x)) }
 const pct = (cur: number, prev: number) => (prev ? ((cur - prev) / Math.abs(prev)) * 100 : null)
-const monthShort = (m: string) => toDate(m + '-01').toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' })
-const GREYS = ['#09090b', '#3f3f46', '#71717a', '#a1a1aa', '#d4d4d8', '#e4e4e7']
+
+// The theme's browns (index.css), for the charts, which need colour codes.
+const C = { dark: '#452d1b', main: '#7a5232', mid: '#b88d65', soft: '#cfae8a', light: '#e2cdb2', faint: '#efe2d1' }
+const SLICES = [C.dark, C.main, C.mid, C.soft, C.light, C.faint]
+const axis = { fontSize: 11, fill: '#7d6f62' }
 
 /* ---------- Pieces ---------- */
 
 const card = 'min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm'
 
-function Tile({ icon: Icon, dark }: { icon: LucideIcon; dark?: boolean }) {
-  return <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${dark ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-900'}`}><Icon size={21} /></span>
+function Tile({ icon: Icon, small }: { icon: LucideIcon; small?: boolean }) {
+  return <span className={`grid shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 ${small ? 'h-9 w-9' : 'h-11 w-11'}`}><Icon size={small ? 18 : 21} /></span>
 }
 
-/** "▲ 14.2% vs last month". good: whether going up is good news (sales) or bad (expenses). unit: % change or points. */
-function Change({ v, vs, good = 'up', unit = '%' }: { v: number | null; vs: string; good?: 'up' | 'down'; unit?: '%' | ' pts' }) {
-  if (v == null || !isFinite(v)) return <p className="mt-1 text-xs text-slate-400">No figures {vs.replace(/^vs /, 'for ')}</p>
+/** "▲ +14.2%" in a green or red pill, then "vs last month". good: whether going up is good news (sales) or bad (costs). */
+function Change({ v, vs, good = 'up', unit = '%' }: { v: number | null; vs?: string; good?: 'up' | 'down'; unit?: '%' | ' pts' }) {
+  if (v == null || !isFinite(v)) return <p className="whitespace-nowrap text-xs text-slate-400">{vs ? `No figures ${vs.replace(/^vs /, 'for ')}` : 'No figures before'}</p>
   const up = v > 0.05, down = v < -0.05
   const nice = up ? good === 'up' : down ? good === 'down' : true
   const Arrow = up ? ArrowUp : down ? ArrowDown : null
+  const tone = !up && !down ? 'bg-slate-100 text-slate-600' : nice ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'
   return (
-    <p className="mt-1 flex items-center gap-1 whitespace-nowrap text-xs text-slate-500">
-      <span className={`inline-flex items-center gap-0.5 font-semibold ${up || down ? (nice ? 'text-emerald-700' : 'text-rose-600') : 'text-slate-500'}`}>
-        {Arrow && <Arrow size={13} strokeWidth={2.75} />}{up ? '+' : ''}{v.toFixed(1)}{unit}
+    <p className="flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-500">
+      <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-semibold ${tone}`}>
+        {Arrow && <Arrow size={12} strokeWidth={2.75} />}{up ? '+' : ''}{v.toFixed(1)}{unit}
       </span>
       {vs}
     </p>
@@ -109,8 +120,8 @@ function Spark({ data }: { data: number[] }) {
     <div className="h-10 min-w-0 max-w-24 flex-1" aria-hidden>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data.map((v, i) => ({ i, v }))} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-          <defs><linearGradient id="spark" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#18181b" stopOpacity={0.18} /><stop offset="100%" stopColor="#18181b" stopOpacity={0} /></linearGradient></defs>
-          <Area type="monotone" dataKey="v" stroke="#18181b" strokeWidth={2} fill="url(#spark)" isAnimationActive={false} />
+          <defs><linearGradient id="spark" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={C.main} stopOpacity={0.25} /><stop offset="100%" stopColor={C.main} stopOpacity={0} /></linearGradient></defs>
+          <Area type="monotone" dataKey="v" stroke={C.main} strokeWidth={2} fill="url(#spark)" isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -119,13 +130,13 @@ function Spark({ data }: { data: number[] }) {
 
 function Kpi({ icon, title, value, spark, change, to }: { icon: LucideIcon; title: string; value: string; spark: number[]; change: ReactNode; to: string }) {
   return (
-    <Link to={to} className={`${card} transition hover:border-zinc-400`}>
+    <Link to={to} className={`${card} transition hover:border-brand-300`}>
       <div className="flex items-center gap-3">
         <Tile icon={icon} />
         <p className="text-sm font-medium text-slate-600">{title}</p>
       </div>
       <p className="mt-3 whitespace-nowrap text-2xl font-bold tabular-nums text-slate-900 sm:text-[26px]">{value}</p>
-      <div className="flex items-end justify-between gap-2">
+      <div className="mt-1 flex items-end justify-between gap-2">
         {change}
         <Spark data={spark} />
       </div>
@@ -137,7 +148,7 @@ function Panel({ title, icon, action, children, className = '' }: { title: strin
   return (
     <section className={`${card} ${className}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">{icon && <Tile icon={icon} />}{title}</h2>
+        <h2 className="flex items-center gap-2.5 whitespace-nowrap text-base font-bold text-slate-900">{icon && <Tile icon={icon} small />}{title}</h2>
         {action}
       </div>
       {children}
@@ -146,11 +157,25 @@ function Panel({ title, icon, action, children, className = '' }: { title: strin
 }
 
 const Empty = ({ children }: { children: ReactNode }) => <p className="grid h-40 place-items-center text-center text-sm text-slate-400">{children}</p>
+const ViewAll = ({ to, children = 'View all' }: { to: string; children?: ReactNode }) => (
+  <Link to={to} className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-medium text-brand-700 hover:underline">{children}<ArrowRight size={14} /></Link>
+)
+/** A row of panels, as many columns as there are panels shown (up to three). */
+function Row({ children }: { children: ReactNode[] }) {
+  const shown = children.filter(Boolean)
+  if (!shown.length) return null
+  const cols = ['', '', 'md:grid-cols-2', 'md:grid-cols-2 xl:grid-cols-3'][Math.min(shown.length, 3)]
+  return <div className={`grid gap-4 ${cols}`}>{shown}</div>
+}
+
+type TopItem = { name: string; qty: number; value: number }
+type Alert = { icon: LucideIcon; title: string; detail: string; to: string; action: string; tone: 'amber' | 'rose' | 'brand' }
 
 /* ---------- The page ---------- */
 
 export default function Overview() {
   const { can, outlet: own } = useApp()
+  const auth = useAuth()
   const ck = useCentreKitchen()
   const R = useReportData()
   const today = todayIst()
@@ -162,19 +187,44 @@ export default function Overview() {
   const branch = outlet || undefined
   const { cur, prev, vs } = rangesFor(period, today, custom)
 
+  const showMoney = can('accounts')
+  const showSales = can('sales') || can('accounts')
+
   const f = useMemo(() => {
     const d = R.d
-    const pl = profitLoss(within(d, cur), { branch })
-    const before = profitLoss(within(d, prev), { branch })
+    const at = (r: Range) => profitLoss(within(d, r), { branch })
+    const pl = at(cur)
+    const before = at(prev)
     const costs = (p: typeof pl) => p.food + p.running + p.staff
     // Trend lines: the days of the period (at least the last 7).
-    const sparkFrom = cur.from < addDays(cur.to, -6) ? cur.from : addDays(cur.to, -6)
-    const days = daily(within(d, { from: sparkFrom, to: cur.to }), { branch })
-    // The last six months up to the period's end.
-    const months = Array.from({ length: 6 }, (_, i) => monthStart(cur.to, 5 - i).slice(0, 7)).map((m) => {
-      const p = profitLoss(d, { month: m, branch })
-      return { m: monthShort(m), revenue: Math.round(p.income), expenses: Math.round(costs(p)), food: p.foodPct != null ? Math.round(p.foodPct * 10) / 10 : null }
-    })
+    const trendFrom = cur.from < addDays(cur.to, -6) ? cur.from : addDays(cur.to, -6)
+    const days = daily(within(d, { from: trendFrom, to: cur.to }), { branch })
+    const sold = running(days.map((x) => x.food))
+    const foodSpark = running(days.map((x) => x.bought)).map((b, i) => (sold[i] ? (b / sold[i]) * 100 : 0))
+    // Revenue vs expenses: day by day as running totals for up to two months; month by month for longer.
+    const span = daysBetween(trendFrom, cur.to) + 1
+    const byDay = span <= 62
+    const trend: { label: string; revenue: number; expenses: number }[] = []
+    if (byDay) {
+      const each = Array.from({ length: span }, (_, i) => { const day = addDays(trendFrom, i); const p = at({ from: day, to: day }); return { day, rev: p.income, exp: costs(p) } })
+      const rev = running(each.map((x) => x.rev)), exp = running(each.map((x) => x.exp))
+      each.forEach((x, i) => trend.push({ label: dayLabel(x.day), revenue: Math.round(rev[i]), expenses: Math.round(exp[i]) }))
+    } else {
+      for (let m = monthStart(cur.from); m <= cur.to; m = addDays(monthEnd(m), 1)) {
+        const p = at({ from: m < cur.from ? cur.from : m, to: monthEnd(m) > cur.to ? cur.to : monthEnd(m) })
+        trend.push({ label: monthShort(m), revenue: Math.round(p.income), expenses: Math.round(costs(p)) })
+      }
+    }
+    // Food cost week by week (Monday to Sunday): the weeks of the period, at least the last four, at most thirteen.
+    const lastWeek = mondayOf(cur.to)
+    let firstWeek = mondayOf(cur.from)
+    if (daysBetween(firstWeek, lastWeek) < 21) firstWeek = addDays(lastWeek, -21)
+    if (daysBetween(firstWeek, lastWeek) > 7 * 12) firstWeek = addDays(lastWeek, -7 * 12)
+    const weeks: { label: string; food: number | null }[] = []
+    for (let w = firstWeek; w <= lastWeek; w = addDays(w, 7)) {
+      const p = at({ from: w, to: addDays(w, 6) > cur.to ? cur.to : addDays(w, 6) })
+      weeks.push({ label: dayLabel(w), food: p.foodPct != null ? Math.round(p.foodPct * 10) / 10 : null })
+    }
     // Where the money went: ingredients, staff, the three biggest running costs, the rest.
     const ledgers = pl.expensesByLedger
     const slices = [
@@ -182,9 +232,11 @@ export default function Overview() {
       ...ledgers.slice(0, 3).map((x) => ({ name: x.k, v: x.v })),
       { name: 'Other', v: ledgers.slice(3).reduce((s, x) => s + x.v, 0) },
     ].filter((x) => x.v > 0.5)
-    // Each outlet's sales in the period.
+    // Each outlet's sales in the period, against the period before.
+    const curBooks = within(d, cur), prevBooks = within(d, prev)
     const perOutlet = BRANCHES.filter((b) => b.id !== 'CK' && (!outlet || b.id === outlet))
-      .map((b) => ({ b, v: profitLoss(within(d, cur), { branch: b.id }).income })).sort((a, b) => b.v - a.v)
+      .map((b) => ({ b, v: profitLoss(curBooks, { branch: b.id }).income, was: profitLoss(prevBooks, { branch: b.id }).income }))
+      .sort((a, b) => b.v - a.v)
     // Orders: POS bills counted, and how sales split between the apps and the counter.
     const scoped = (r: Range) => d.entries.filter((e) => e.date >= r.from && e.date <= r.to && (!outlet || e.branch === outlet))
     const orderStats = (list: DayEntry[]) => {
@@ -194,10 +246,28 @@ export default function Overview() {
     }
     const ordersNow = orderStats(scoped(cur)), ordersBefore = orderStats(scoped(prev))
     const ordersByDay = days.map((x) => scoped({ from: x.day, to: x.day }).reduce((s, e) => s + (e.posBills ?? 0), 0))
-    const sold = running(days.map((x) => x.food))
-    const foodSpark = running(days.map((x) => x.bought)).map((b, i) => (sold[i] ? (b / sold[i]) * 100 : 0))
-    return { pl, before, costs, days, foodSpark, months, slices, perOutlet, ordersNow, ordersBefore, ordersByDay }
+    return { pl, before, costs, days, foodSpark, trend, trendFrom, byDay, weeks, slices, perOutlet, ordersNow, ordersBefore, ordersByDay }
   }, [R.d, cur.from, cur.to, prev.from, prev.to, branch, outlet]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Best-selling items: from the bills made on PRISIM's POS (sales typed in from Imprest Books have no items).
+  const posOn = showSales && hotelOpens('/admin/pos')
+  const [top, setTop] = useState<TopItem[] | null>(null)
+  useEffect(() => {
+    if (!posOn) { setTop(null); return }
+    let live = true
+    itemSales(cur.from, cur.to, outlet || null).then((rows) => {
+      if (!live) return
+      const m = new Map<string, TopItem>()
+      for (const r of rows) {
+        if (outlet && r.branch !== outlet) continue
+        const t = m.get(r.name) ?? { name: r.name, qty: 0, value: 0 }
+        t.qty += r.qty; t.value += r.value
+        m.set(r.name, t)
+      }
+      setTop([...m.values()].filter((t) => t.value > 0).sort((a, b) => b.value - a.value).slice(0, 5))
+    }, () => { if (live) setTop(null) })
+    return () => { live = false }
+  }, [posOn, cur.from, cur.to, outlet])
 
   const { pl, before, costs } = f
   const inCur = (x: string) => x >= cur.from && x <= cur.to
@@ -215,47 +285,239 @@ export default function Overview() {
   const billsNow = billsHere.filter((b) => inCur(b.date))
   const latest = [...billsHere].sort((a, b) => (b.uploadedAt || b.date || '').localeCompare(a.uploadedAt || a.date || '')).slice(0, 5)
 
-  // What needs doing (all periods).
-  const allPur = purchases(R.d, {})
-  const missing = period === 'today' && !own && can('sales') && can('accounts')
-    ? BRANCHES.filter((b) => b.id !== 'CK' && !R.d.entries.some((e) => e.date === today && e.branch === b.id)) : []
-  const todos = [
-    can('ocr') && allPur.waiting > 0 && { icon: ScanLine, to: '/admin/accounting/bills', text: `${allPur.waiting} bill(s) waiting in Vendor Bills: check and post them so they count` },
-    missing.length > 0 && { icon: FileWarning, to: '/admin/accounting/sales', text: `${missing.length} outlet(s) have no sales for today yet: ${missing.map((m) => m.name).join(', ')}` },
-    can('accounts') && pl.foodPct != null && pl.foodPct > FOOD_COST_TARGET && { icon: ReceiptText, to: '/admin/accounting/costing', text: `Food cost is ${pl.foodPct.toFixed(1)}%, above the ${FOOD_COST_TARGET}% target` },
-    can('purchase') && allPur.owedTotal > 0 && { icon: Wallet, to: '/admin/accounting/purchases', text: `${money(allPur.owedTotal)} owed to vendors` },
-  ].filter(Boolean) as { icon: LucideIcon; to: string; text: string }[]
+  // What needs doing, whatever the period.
+  const waiting = billsHere.filter((b) => !posted(b))
+  const allPur = purchases(R.d, { branch })
+  const yesterday = addDays(today, -1)
+  const missing = !own && can('sales') && can('accounts') && hotelOpens('/admin/accounting/sales')
+    ? BRANCHES.filter((b) => b.id !== 'CK' && !R.d.entries.some((e) => e.date === yesterday && e.branch === b.id)) : []
+  const lowStock = can('indent') && hotelOpens('/admin/inventory/items') && (!outlet || outlet === 'CK') ? ck.low : []
+  const names = (xs: string[]) => xs.slice(0, 3).join(', ') + (xs.length > 3 ? ` and ${xs.length - 3} more` : '')
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+  const alerts = ([
+    can('ocr') && hotelOpens('/admin/accounting/bills') && waiting.length > 0 && { icon: ScanLine, tone: 'amber', title: `${plural(waiting.length, 'vendor bill')} waiting`, detail: `Total ${money(waiting.reduce((s, b) => s + billSums(b).total, 0))}: check and post them so they count`, to: '/admin/accounting/bills', action: 'Review' },
+    lowStock.length > 0 && { icon: PackageX, tone: 'rose', title: `${plural(lowStock.length, 'item')} running low`, detail: names(lowStock.map((s) => s.item)), to: '/admin/inventory/items?tab=low', action: 'Restock' },
+    showMoney && pl.foodPct != null && pl.foodPct > FOOD_COST_TARGET && { icon: UtensilsCrossed, tone: 'rose', title: `Food cost ${pl.foodPct.toFixed(1)}%`, detail: `Above the ${FOOD_COST_TARGET}% target for ${rangeLabel(cur)}`, to: '/admin/accounting/costing', action: 'Analyse' },
+    missing.length > 0 && { icon: FileWarning, tone: 'amber', title: `${plural(missing.length, 'outlet')} without sales for ${niceDate(yesterday)}`, detail: names(missing.map((m) => m.name)), to: '/admin/accounting/sales', action: 'Enter' },
+    can('purchase') && allPur.owedTotal > 0 && { icon: Wallet, tone: 'brand', title: `${money(allPur.owedTotal)} owed to vendors`, detail: `${plural(allPur.owedList.length, 'vendor')} to pay`, to: '/admin/accounting/purchases', action: 'Pay' },
+  ].filter(Boolean) as Alert[])
 
   const csv = () => downloadCsv(`PRISIM-Outlets-${cur.from}-to-${cur.to}.csv`, [
-    ['Outlet', `Sales ${cur.from} to ${cur.to}`], ...f.perOutlet.map((x) => [x.b.name, Math.round(x.v)]),
+    ['Outlet', `Sales ${cur.from} to ${cur.to}`, `Sales ${prev.from} to ${prev.to}`], ...f.perOutlet.map((x) => [x.b.name, Math.round(x.v), Math.round(x.was)]),
   ])
 
-  const showMoney = can('accounts')
-  const showSales = can('sales') || can('accounts')
-  const maxOutlet = Math.max(1, ...f.perOutlet.map((x) => x.v))
   const actions = [
     { icon: ClipboardList, label: 'Create Indent', to: '/admin/kitchen/indents', ok: can('indent', 'create') },
     { icon: ScanLine, label: 'Add Vendor Bill', to: '/admin/accounting/bills', ok: can('ocr', 'create') },
     { icon: BarChart3, label: 'View Reports', to: '/admin/reports', ok: can('dashboard') },
     { icon: PackageOpen, label: 'Manage Inventory', to: '/admin/inventory/items', ok: can('indent') || can('purchase') },
   ].filter((a) => a.ok && hotelOpens(a.to))
-  const tab = (on: boolean) => `rounded-full px-3.5 py-1.5 text-sm font-medium transition ${on ? 'bg-zinc-900 text-white shadow' : 'text-slate-600 hover:text-slate-900'}`
+  const tab = (on: boolean) => `rounded-full px-3.5 py-1.5 text-sm font-medium transition ${on ? 'bg-brand-600 text-white shadow' : 'text-slate-600 hover:text-slate-900'}`
+  const who = (auth.session?.user?.user_metadata?.full_name as string | undefined) || (auth.session?.user?.user_metadata?.name as string | undefined) || ''
+  const first = who.trim().split(/\s+/)[0]
+  const tones = { amber: 'bg-amber-50 text-amber-700', rose: 'bg-rose-50 text-rose-600', brand: 'bg-brand-50 text-brand-700' }
+  const legend = (color: string, label: string) => <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />{label}</span>
+  const maxItem = Math.max(1, ...(top ?? []).map((t) => t.value))
+
+  /* ----- Panels ----- */
+
+  const revenuePanel = showMoney && (
+    <Panel key="rev" title="Revenue vs Expenses" className={own ? 'lg:col-span-7' : 'lg:col-span-5'}
+      action={<span className="flex gap-3 text-xs text-slate-600">{legend(C.main, 'Revenue')}{legend(C.soft, 'Expenses')}</span>}>
+      <p className="-mt-2 mb-2 text-xs text-slate-500">{f.byDay ? `Running totals, ${dayLabel(f.trendFrom)} to ${dayLabel(cur.to)}` : 'Month by month'}</p>
+      {f.trend.some((m) => m.revenue || m.expenses) ? (
+        <div className="h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={f.trend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <defs>
+                <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={C.main} stopOpacity={0.28} /><stop offset="100%" stopColor={C.main} stopOpacity={0} /></linearGradient>
+                <linearGradient id="exp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={C.soft} stopOpacity={0.22} /><stop offset="100%" stopColor={C.soft} stopOpacity={0} /></linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke={C.faint} vertical={false} />
+              <XAxis dataKey="label" tick={axis} axisLine={false} tickLine={false} minTickGap={18} />
+              <YAxis tickFormatter={short} tick={axis} axisLine={false} tickLine={false} width={52} />
+              <Tooltip formatter={(v: number) => money(v)} />
+              <Area type="monotone" dataKey="revenue" name="Revenue" stroke={C.main} strokeWidth={2.5} fill="url(#rev)" dot={false} activeDot={{ r: 4 }} />
+              <Area type="monotone" dataKey="expenses" name="Expenses" stroke={C.soft} strokeWidth={2} fill="url(#exp)" dot={false} activeDot={{ r: 4 }} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      ) : <Empty>No sales or expenses in {rangeLabel(cur)}.</Empty>}
+    </Panel>
+  )
+
+  const breakdownPanel = showMoney && (
+    <Panel key="exp" title="Expense Breakdown" className={own ? 'lg:col-span-5' : 'lg:col-span-4'}>
+      {costs(pl) > 0 ? (
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="relative h-40 w-40 shrink-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={f.slices} dataKey="v" nameKey="name" innerRadius="62%" outerRadius="100%" stroke="#fff" strokeWidth={2} isAnimationActive={false}>
+                  {f.slices.map((_, i) => <Cell key={i} fill={SLICES[i % SLICES.length]} />)}
+                </Pie>
+                <Tooltip formatter={(v: number) => money(v)} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
+              <div><p className="text-base font-bold tabular-nums text-slate-900">{short(costs(pl))}</p><p className="text-[11px] text-slate-500">Total expenses</p></div>
+            </div>
+          </div>
+          <ul className="min-w-[10rem] flex-1 space-y-2 text-sm">
+            {f.slices.map((s, i) => (
+              <li key={s.name} className="flex items-center gap-2">
+                <i className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: SLICES[i % SLICES.length] }} />
+                <span className="min-w-0 flex-1 truncate text-slate-700" title={s.name}>{s.name}</span>
+                <span className="font-semibold tabular-nums text-slate-900">{Math.round((s.v / costs(pl)) * 100)}%</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : <Empty>No expenses in {rangeLabel(cur)}.</Empty>}
+    </Panel>
+  )
+
+  const branchPanel = showSales && !own && (
+    <Panel key="br" title="Branch Performance" className={showMoney ? 'lg:col-span-3' : 'lg:col-span-12'}
+      action={f.perOutlet.length > 0 && <button onClick={csv} aria-label="Download outlet sales" title="Download as a spreadsheet" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><Download size={16} /></button>}>
+      {f.perOutlet.some((x) => x.v) ? (
+        <ul className="space-y-2.5">
+          {f.perOutlet.slice(0, 5).map(({ b, v, was }) => (
+            <li key={b.id} className="flex items-center gap-2.5 text-sm">
+              <Tile icon={Store} small />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium text-slate-800" title={b.name}>{b.name}</span>
+                <span className="block tabular-nums text-slate-900">{money(v)}</span>
+              </span>
+              <Change v={pct(v, was)} />
+            </li>
+          ))}
+          <li className="pt-1"><ViewAll to="/admin/branches">{f.perOutlet.length > 5 ? `All ${f.perOutlet.length} outlets` : 'Branch dashboards'}</ViewAll></li>
+        </ul>
+      ) : <Empty>No sales in {rangeLabel(cur)}.</Empty>}
+    </Panel>
+  )
+
+  const topPanel = posOn && top && top.length > 0 && (
+    <Panel key="top" title="Top Selling Items" icon={ChefHat} action={!own && <ViewAll to="/admin/pos/food-cost">Food cost</ViewAll>}>
+      <ul className="space-y-3">
+        {top.map((t) => (
+          <li key={t.name} className="text-sm">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="min-w-0 truncate font-medium text-slate-800" title={t.name}>{t.name}</span>
+              <span className="font-semibold tabular-nums text-slate-900">{money(t.value)}</span>
+            </div>
+            <div className="mt-1 flex items-center gap-2">
+              <span className="h-1.5 flex-1 rounded-full bg-brand-50"><span className="block h-full rounded-full bg-brand-400" style={{ width: `${Math.max(3, (t.value / maxItem) * 100)}%` }} /></span>
+              <span className="w-20 text-right text-xs text-slate-500">{t.qty.toLocaleString('en-IN')} sold</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs text-slate-400">From bills made on PRISIM POS.</p>
+    </Panel>
+  )
+
+  const foodPanel = showMoney && (
+    <Panel key="food" title="Food Cost Trend" icon={UtensilsCrossed}
+      action={<span className="text-2xl font-bold tabular-nums text-slate-900">{pl.foodPct != null ? pl.foodPct.toFixed(1) + '%' : '—'}</span>}>
+      {f.weeks.filter((w) => w.food != null).length >= 2 ? (
+        <div className="h-52">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={f.weeks} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={C.faint} vertical={false} />
+              <XAxis dataKey="label" tick={axis} axisLine={false} tickLine={false} minTickGap={12} />
+              <YAxis tickFormatter={(v: number) => v + '%'} tick={axis} axisLine={false} tickLine={false} width={40}
+                domain={[(m: number) => Math.floor(Math.min(m, FOOD_COST_TARGET) - 2), (m: number) => Math.ceil(Math.max(m, FOOD_COST_TARGET) + 2)]} />
+              <Tooltip formatter={(v: number) => v + '%'} labelFormatter={(l: string) => `Week of ${l}`} />
+              <ReferenceLine y={FOOD_COST_TARGET} stroke="#059669" strokeDasharray="4 4" />
+              <Line type="monotone" dataKey="food" name="Food cost" stroke={C.main} strokeWidth={2.5} dot={{ r: 3.5, fill: '#fff', strokeWidth: 2 }} connectNulls />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      ) : <Empty>Needs two weeks of food sales and purchases.</Empty>}
+      <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800"><Target size={14} />Target food cost: {FOOD_COST_TARGET}% (dashed line), week by week</p>
+    </Panel>
+  )
+
+  const alertsPanel = (
+    <Panel key="alerts" title="Alerts & Actions" icon={BellRing}>
+      {alerts.length ? (
+        <ul className="space-y-2.5">
+          {alerts.map((a) => (
+            <li key={a.title} className="flex items-center gap-3 rounded-xl border border-slate-100 p-2.5">
+              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${tones[a.tone]}`}><a.icon size={18} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-slate-900">{a.title}</span>
+                <span className="block truncate text-xs text-slate-500" title={a.detail}>{a.detail}</span>
+              </span>
+              <Link to={a.to} className="shrink-0 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100">{a.action}</Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="flex h-32 flex-col items-center justify-center gap-2 text-sm text-slate-500"><CheckCircle2 size={28} className="text-emerald-600" />All clear: nothing waiting.</p>
+      )}
+    </Panel>
+  )
+
+  const ordersPanel = showSales && (
+    <Panel key="orders" title="Order Summary" icon={ShoppingBag}>
+      <div className="flex items-end justify-between gap-2">
+        <div>
+          <p className="text-3xl font-bold tabular-nums text-slate-900">{f.ordersNow.bills.toLocaleString('en-IN')}</p>
+          <p className="text-sm text-slate-500">POS bills</p>
+        </div>
+        <Change v={pct(f.ordersNow.bills, f.ordersBefore.bills)} vs={vs} />
+      </div>
+      <Spark data={f.ordersByDay} />
+      <p className="mt-2 text-xs text-slate-500">
+        {f.ordersNow.gross ? <>Online (Swiggy, Zomato, Rapido) {Math.round((f.ordersNow.online / f.ordersNow.gross) * 100)}% · counter {100 - Math.round((f.ordersNow.online / f.ordersNow.gross) * 100)}% of sales</> : 'No sales in this period.'}
+      </p>
+    </Panel>
+  )
+
+  const indentsPanel = can('indent') && hotelOpens('/admin/kitchen/indents') && (
+    <Panel key="ind" title="Indents & Procurement" icon={ClipboardList}>
+      <Link to="/admin/kitchen/indents" className="grid grid-cols-2 divide-x divide-slate-200 text-center">
+        {([['Indents Raised', raised(inCur), raised(inPrev)], ['Fulfilled', fulfilled(inCur), fulfilled(inPrev)]] as const).map(([label, now, then]) => (
+          <div key={label} className="px-2">
+            <p className="text-3xl font-bold tabular-nums text-slate-900">{now}</p>
+            <p className="text-sm text-slate-500">{label}</p>
+            <div className="mt-1 flex justify-center"><Change v={pct(now, then)} /></div>
+          </div>
+        ))}
+      </Link>
+    </Panel>
+  )
+
+  const billsPanel = can('ocr') && hotelOpens('/admin/accounting/bills') && (
+    <Panel key="bills" title="Vendor Bills" icon={FileText}>
+      <Link to="/admin/accounting/bills" className="grid grid-cols-2 divide-x divide-slate-200 text-center">
+        <div className="px-2"><p className="text-3xl font-bold tabular-nums text-slate-900">{billsNow.filter(posted).length}</p><p className="text-sm text-slate-500">Bills Posted</p></div>
+        <div className="px-2"><p className={`text-3xl font-bold tabular-nums ${billsNow.some((b) => !posted(b)) ? 'text-amber-600' : 'text-slate-900'}`}>{billsNow.filter((b) => !posted(b)).length}</p><p className="text-sm text-slate-500">Waiting</p></div>
+      </Link>
+      <p className="mt-3 text-center text-xs text-slate-500">Bills dated {rangeLabel(cur)}</p>
+    </Panel>
+  )
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5">
-      {/* Title, outlet and period */}
+      {/* Greeting, title, outlet and period */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Tile icon={ChefHat} />
+          <Tile icon={own ? Store : ChefHat} />
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">{own ? `${branchName(own)} Analytics` : 'Centre Kitchen Analytics'}</h1>
-            <p className="text-sm text-slate-500">Sales, costs and profit from the books · {rangeLabel(cur)}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Welcome back{first ? `, ${first}` : ''}</p>
+            <h1 className="text-2xl font-bold text-slate-900">{own ? `${branchName(own)} Overview` : 'Centre Kitchen Overview'}</h1>
+            <p className="text-sm text-slate-500">Sales, cost and profit {own ? 'for this outlet' : 'across all outlets'}, from the books</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700"><CalendarDays size={15} className="text-brand-600" />{rangeLabel(cur)}</span>
           {!own && (
             <select aria-label="Outlet" value={picked} onChange={(e) => setOutlet(e.target.value)}
-              className="rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-800">
+              className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-800">
               <option value="">All Outlets</option>
               {BRANCHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
@@ -286,155 +548,19 @@ export default function Overview() {
         </div>
       )}
 
-      {todos.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label="Needs attention">
-          {todos.map((t) => (
-            <li key={t.to}><Link to={t.to} className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm text-amber-900 hover:bg-amber-100">
-              <t.icon size={15} className="shrink-0" />{t.text}<ArrowRight size={14} />
-            </Link></li>
-          ))}
-        </ul>
-      )}
+      {/* How the money built up, where it went, each outlet */}
+      {(revenuePanel || branchPanel) && <div className="grid gap-4 lg:grid-cols-12">{revenuePanel}{breakdownPanel}{branchPanel}</div>}
 
-      {/* Money over time */}
-      {showMoney && (
-        <div className="grid gap-4 lg:grid-cols-12">
-          <Panel title="Revenue vs Expenses" className="lg:col-span-5"
-            action={<span className="flex gap-3 text-xs text-slate-600"><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-zinc-900" />Revenue</span><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-zinc-400" />Expenses</span></span>}>
-            {f.months.some((m) => m.revenue || m.expenses) ? (
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={f.months} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                    <defs><linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#18181b" stopOpacity={0.15} /><stop offset="100%" stopColor="#18181b" stopOpacity={0} /></linearGradient></defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" vertical={false} />
-                    <XAxis dataKey="m" tick={{ fontSize: 12, fill: '#52525b' }} axisLine={false} tickLine={false} />
-                    <YAxis tickFormatter={short} tick={{ fontSize: 11, fill: '#71717a' }} axisLine={false} tickLine={false} width={52} />
-                    <Tooltip formatter={(v: number) => money(v)} />
-                    <Area type="monotone" dataKey="revenue" name="Revenue" stroke="#18181b" strokeWidth={2.5} fill="url(#rev)" dot={{ r: 3.5, fill: '#fff', strokeWidth: 2 }} />
-                    <Area type="monotone" dataKey="expenses" name="Expenses" stroke="#a1a1aa" strokeWidth={2} fill="none" dot={{ r: 3, fill: '#fff', strokeWidth: 2 }} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            ) : <Empty>No sales or expenses in the last six months.</Empty>}
-          </Panel>
+      {/* Best sellers, food cost by week, what needs doing */}
+      <Row>{[topPanel, foodPanel, alertsPanel]}</Row>
 
-          <Panel title="Expense Breakdown" className="lg:col-span-4">
-            {costs(pl) > 0 ? (
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="relative h-44 w-44 shrink-0">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={f.slices} dataKey="v" nameKey="name" innerRadius="62%" outerRadius="100%" stroke="#fff" strokeWidth={2} isAnimationActive={false}>
-                        {f.slices.map((_, i) => <Cell key={i} fill={GREYS[i % GREYS.length]} />)}
-                      </Pie>
-                      <Tooltip formatter={(v: number) => money(v)} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
-                    <div><p className="text-base font-bold tabular-nums text-slate-900">{short(costs(pl))}</p><p className="text-[11px] text-slate-500">Total expenses</p></div>
-                  </div>
-                </div>
-                <ul className="min-w-[10rem] flex-1 space-y-2 text-sm">
-                  {f.slices.map((s, i) => (
-                    <li key={s.name} className="flex items-center gap-2">
-                      <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: GREYS[i % GREYS.length] }} />
-                      <span className="min-w-0 flex-1 truncate text-slate-700" title={s.name}>{s.name}</span>
-                      <span className="font-semibold tabular-nums text-slate-900">{Math.round((s.v / costs(pl)) * 100)}%</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : <Empty>No expenses in {rangeLabel(cur)}.</Empty>}
-          </Panel>
-
-          <Panel title="Food Cost Trend" className="lg:col-span-3">
-            <div className="flex items-baseline gap-2">
-              <p className="text-2xl font-bold tabular-nums text-slate-900">{pl.foodPct != null ? pl.foodPct.toFixed(1) + '%' : '—'}</p>
-              <span className="text-xs text-slate-500">target {FOOD_COST_TARGET}%</span>
-            </div>
-            {f.months.filter((m) => m.food != null).length >= 2 ? (
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={f.months} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" vertical={false} />
-                    <XAxis dataKey="m" tick={{ fontSize: 12, fill: '#52525b' }} axisLine={false} tickLine={false} />
-                    <YAxis tickFormatter={(v: number) => v + '%'} tick={{ fontSize: 11, fill: '#71717a' }} axisLine={false} tickLine={false} width={40} domain={['auto', 'auto']} />
-                    <Tooltip formatter={(v: number) => v + '%'} />
-                    <Line type="monotone" dataKey="food" name="Food cost" stroke="#18181b" strokeWidth={2.5} dot={{ r: 3.5, fill: '#fff', strokeWidth: 2 }} connectNulls />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            ) : <Empty>Needs two months of food sales and purchases.</Empty>}
-          </Panel>
-        </div>
-      )}
-
-      {/* Outlets, orders, indents, bills */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {showSales && (
-          <Panel title={own ? 'Outlet Sales' : 'Outlet Performance'} className="xl:col-span-1"
-            action={!own && f.perOutlet.length > 0 && <button onClick={csv} aria-label="Download outlet sales" title="Download as a spreadsheet" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><Download size={16} /></button>}>
-            {f.perOutlet.some((x) => x.v) ? (
-              <ul className="space-y-2.5">
-                {f.perOutlet.slice(0, 6).map(({ b, v }) => (
-                  <li key={b.id} className="grid grid-cols-[6.5rem_1fr_auto] items-center gap-2 text-sm">
-                    <span className="truncate text-slate-700" title={b.name}>{b.name}</span>
-                    <span className="h-2.5 rounded-full bg-zinc-100"><span className="block h-full rounded-full bg-zinc-900" style={{ width: `${Math.max(2, (v / maxOutlet) * 100)}%` }} /></span>
-                    <span className="tabular-nums text-slate-900">{short(v)}</span>
-                  </li>
-                ))}
-                {!own && f.perOutlet.length > 6 && <li><Link to="/admin/branches" className="text-sm font-medium text-zinc-900 hover:underline">All {f.perOutlet.length} outlets →</Link></li>}
-              </ul>
-            ) : <Empty>No sales in {rangeLabel(cur)}.</Empty>}
-          </Panel>
-        )}
-
-        {showSales && (
-          <Panel title="Order Summary" icon={ShoppingBag}>
-            <div className="flex items-end justify-between gap-2">
-              <div>
-                <p className="text-3xl font-bold tabular-nums text-slate-900">{f.ordersNow.bills.toLocaleString('en-IN')}</p>
-                <p className="text-sm text-slate-500">POS bills</p>
-              </div>
-              <Change v={pct(f.ordersNow.bills, f.ordersBefore.bills)} vs="" />
-            </div>
-            <Spark data={f.ordersByDay} />
-            <p className="mt-2 text-xs text-slate-500">
-              {f.ordersNow.gross ? <>Online (Swiggy, Zomato, Rapido) {Math.round((f.ordersNow.online / f.ordersNow.gross) * 100)}% · counter {100 - Math.round((f.ordersNow.online / f.ordersNow.gross) * 100)}% of sales</> : 'No sales in this period.'}
-            </p>
-          </Panel>
-        )}
-
-        {can('indent') && hotelOpens('/admin/kitchen/indents') && (
-          <Panel title="Indents & Procurement" icon={ClipboardList}>
-            <Link to="/admin/kitchen/indents" className="grid grid-cols-2 divide-x divide-slate-200 text-center">
-              {[['Indents Raised', raised(inCur), raised(inPrev)], ['Fulfilled', fulfilled(inCur), fulfilled(inPrev)]].map(([label, now, then]) => (
-                <div key={label as string} className="px-2">
-                  <p className="text-3xl font-bold tabular-nums text-slate-900">{now as number}</p>
-                  <p className="text-sm text-slate-500">{label as string}</p>
-                  <div className="flex justify-center"><Change v={pct(now as number, then as number)} vs="" /></div>
-                </div>
-              ))}
-            </Link>
-          </Panel>
-        )}
-
-        {can('ocr') && hotelOpens('/admin/accounting/bills') && (
-          <Panel title="Vendor Bills" icon={FileText}>
-            <Link to="/admin/accounting/bills" className="grid grid-cols-2 divide-x divide-slate-200 text-center">
-              <div className="px-2"><p className="text-3xl font-bold tabular-nums text-slate-900">{billsNow.filter(posted).length}</p><p className="text-sm text-slate-500">Bills Posted</p></div>
-              <div className="px-2"><p className={`text-3xl font-bold tabular-nums ${billsNow.some((b) => !posted(b)) ? 'text-amber-600' : 'text-slate-900'}`}>{billsNow.filter((b) => !posted(b)).length}</p><p className="text-sm text-slate-500">Waiting</p></div>
-            </Link>
-            <p className="mt-3 text-center text-xs text-slate-500">Bills dated {rangeLabel(cur)}</p>
-          </Panel>
-        )}
-      </div>
+      {/* Orders, indents, bills */}
+      <Row>{[ordersPanel, indentsPanel, billsPanel]}</Row>
 
       {/* Latest bills and shortcuts */}
       <div className="grid gap-4 lg:grid-cols-12">
         {can('ocr') && hotelOpens('/admin/accounting/bills') && (
-          <Panel title="Recent Bills" icon={ReceiptText} className="lg:col-span-7"
-            action={<Link to="/admin/accounting/bills" className="text-sm font-medium text-zinc-900 hover:underline">All bills →</Link>}>
+          <Panel title="Recent Bills" icon={ReceiptText} className="lg:col-span-7" action={<ViewAll to="/admin/accounting/bills">All bills</ViewAll>}>
             {latest.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -449,8 +575,8 @@ export default function Overview() {
                         <td className="py-2.5 pr-3 text-right tabular-nums text-slate-900">{money(billSums(b).total)}</td>
                         <td className="whitespace-nowrap py-2.5 pr-3 text-slate-600">{b.date ? niceDate(b.date) : '—'}</td>
                         <td className="py-2.5">{posted(b)
-                          ? <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-xs font-semibold text-white">Posted</span>
-                          : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Waiting</span>}</td>
+                          ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">Posted</span>
+                          : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">Waiting</span>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -464,7 +590,7 @@ export default function Overview() {
           <Panel title="Quick Actions" icon={Zap} className="lg:col-span-5">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
               {actions.map((a) => (
-                <Link key={a.to} to={a.to} className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-3 text-center text-sm font-medium text-slate-800 transition hover:border-zinc-400 hover:shadow-sm">
+                <Link key={a.to} to={a.to} className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-3 text-center text-sm font-medium text-slate-800 transition hover:border-brand-300 hover:bg-brand-50">
                   <Tile icon={a.icon} />{a.label}
                 </Link>
               ))}

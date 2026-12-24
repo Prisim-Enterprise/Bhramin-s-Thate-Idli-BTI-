@@ -23,13 +23,13 @@ export function DashboardsOffBanner() {
 export function DashboardsOffScreen({ message, at }: { message?: string; at?: string | null }) {
   const auth = useAuth()
   return (
-    <div className="grid min-h-screen place-items-center bg-[#0a0a0a] p-6 text-center text-white">
+    <div className="grid min-h-screen place-items-center bg-[#2f1f13] p-6 text-center text-white">
       <div className="max-w-md">
         <Logo size={80} className="mx-auto mb-6" />
-        <PowerOff className="mx-auto text-[#a1a1aa]" size={40} />
+        <PowerOff className="mx-auto text-[#cfae8a]" size={40} />
         <h1 className="mt-4 text-2xl font-semibold">The dashboard is turned off</h1>
         <p className="mt-2 text-white/80">An admin has turned off the dashboards{at ? ` on ${fmtDateTime(at)}` : ''}. Please try again later.</p>
-        {message && <p className="mt-3 rounded-lg bg-white/10 px-4 py-2 text-[#e4e4e7]">“{message}”</p>}
+        {message && <p className="mt-3 rounded-lg bg-white/10 px-4 py-2 text-[#efe2d1]">“{message}”</p>}
         <p className="mt-3 text-sm text-white/60">This page checks every 20 seconds and opens again by itself when it's turned back on.</p>
         <button onClick={() => void auth.signOut()} className="mt-6 inline-flex items-center gap-2 rounded-lg border border-white/30 px-4 py-2 text-sm hover:bg-white/10">
           <LogOut size={15} /> Sign out
@@ -43,10 +43,10 @@ export function DashboardsOffScreen({ message, at }: { message?: string; at?: st
 export function HotelBlockedScreen({ message }: { message: string }) {
   const auth = useAuth()
   return (
-    <div className="grid min-h-screen place-items-center bg-[#0a0a0a] p-6 text-center text-white">
+    <div className="grid min-h-screen place-items-center bg-[#2f1f13] p-6 text-center text-white">
       <div className="max-w-md">
         <Logo size={80} className="mx-auto mb-6" />
-        <PowerOff className="mx-auto text-[#a1a1aa]" size={40} />
+        <PowerOff className="mx-auto text-[#cfae8a]" size={40} />
         <h1 className="mt-4 text-2xl font-semibold">PRISIM isn't available right now</h1>
         <p className="mt-2 text-white/80">{message}</p>
         <p className="mt-3 text-sm text-white/60">This page checks again every minute. Your records are safe.</p>

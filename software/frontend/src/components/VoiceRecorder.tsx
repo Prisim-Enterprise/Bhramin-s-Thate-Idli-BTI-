@@ -80,7 +80,7 @@ export default function VoiceRecorder({ value, onChange, label = 'Voice message'
           <button type="button" onClick={() => onChange(null)} aria-label="Remove the voice message" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-rose-600"><Trash2 size={15} /></button>
         </div>
       ) : (
-        <button type="button" onClick={() => void start()} className="inline-flex items-center gap-2 rounded-lg border-2 border-[#18181b] px-3 py-2 text-sm font-semibold text-[#18181b] hover:bg-[#f4f4f5]"><Mic size={16} /> Record voice message</button>
+        <button type="button" onClick={() => void start()} className="inline-flex items-center gap-2 rounded-lg border-2 border-[#7a5232] px-3 py-2 text-sm font-semibold text-[#7a5232] hover:bg-[#f8f1e8]"><Mic size={16} /> Record voice message</button>
       )}
       {err && <p className="mt-2 text-xs text-rose-700">{err}</p>}
     </div>
@@ -102,7 +102,7 @@ export function VoiceClip({ file, seconds }: { file: ReceiptFile; seconds?: numb
   }
   return (
     <button type="button" disabled={busy} onClick={load} aria-label="Play voice message"
-      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#18181b]/10 px-3 py-1.5 text-xs font-semibold text-[#18181b] hover:bg-[#18181b]/20">
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#7a5232]/10 px-3 py-1.5 text-xs font-semibold text-[#7a5232] hover:bg-[#7a5232]/20">
       {busy ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />} {err ? 'Could not load, try again' : `Play${seconds ? ' ' + mmss(seconds) : ''}`}
     </button>
   )

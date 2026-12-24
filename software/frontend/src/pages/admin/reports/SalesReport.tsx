@@ -140,7 +140,7 @@ export default function SalesReport() {
                       <span className={`ml-2 text-xs ${ch >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{ch >= 0 ? '▲' : '▼'} {Math.abs(ch).toFixed(1)}%</span>
                     </span>
                   </div>
-                  <ShareBar value={b.sales} max={ranked[0].sales} color="#a1a1aa" />
+                  <ShareBar value={b.sales} max={ranked[0].sales} color="#cfae8a" />
                 </li>
               )
             })}
@@ -154,8 +154,8 @@ export default function SalesReport() {
                 <CartesianGrid vertical={false} stroke="#eef2f7" />
                 <XAxis dataKey="day" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} width={48} tickFormatter={(v) => '₹' + Math.round(v / 1000) + 'k'} />
-                <Tooltip cursor={{ fill: '#f4f4f5' }} formatter={(v: number) => [money(v, false), 'Sales']} labelFormatter={(d) => DAY_NAMES[d]} />
-                <Bar dataKey="total" fill="#18181b" radius={[6, 6, 0, 0]} maxBarSize={44} />
+                <Tooltip cursor={{ fill: '#f8f1e8' }} formatter={(v: number) => [money(v, false), 'Sales']} labelFormatter={(d) => DAY_NAMES[d]} />
+                <Bar dataKey="total" fill="#7a5232" radius={[6, 6, 0, 0]} maxBarSize={44} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -167,17 +167,17 @@ export default function SalesReport() {
           <ul className="space-y-4 text-sm">
             <li>
               <div className="mb-1.5 flex justify-between"><span>At the counter (dine-in & takeaway)</span><b className="tabular-nums">{money(counter)}</b></div>
-              <ShareBar value={counter} max={total} color="#18181b" />
+              <ShareBar value={counter} max={total} color="#7a5232" />
             </li>
             <li>
               <div className="mb-1.5 flex justify-between"><span>Swiggy & Zomato</span><b className="tabular-nums">{money(online)}</b></div>
-              <ShareBar value={online} max={total} color="#a1a1aa" />
+              <ShareBar value={online} max={total} color="#cfae8a" />
             </li>
           </ul>
           <p className="mb-2 mt-6 text-sm font-medium">How counter customers paid</p>
           <div className="flex h-8 overflow-hidden rounded-lg text-xs font-medium text-white">
             {PAYMENT_SPLIT.map((p, i) => (
-              <div key={p.mode} className="grid place-items-center" style={{ width: p.share * 100 + '%', background: ['#18181b', '#b5532f', '#a1a1aa'][i] }}>
+              <div key={p.mode} className="grid place-items-center" style={{ width: p.share * 100 + '%', background: ['#7a5232', '#b5532f', '#cfae8a'][i] }}>
                 {p.mode} {Math.round(p.share * 100)}%
               </div>
             ))}

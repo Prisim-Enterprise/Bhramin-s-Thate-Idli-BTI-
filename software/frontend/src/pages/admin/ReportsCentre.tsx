@@ -43,10 +43,10 @@ export default function ReportsCentre() {
   const mine = REPORTS.filter((r) => can(r.module) && (r.title + ' ' + r.desc).toLowerCase().includes(term))
 
   const Card = ({ r }: { r: Report }) => (
-    <div className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-[#a1a1aa] hover:shadow">
+    <div className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-[#cfae8a] hover:shadow">
       <Link to={r.to} className="block pr-8"><span className="block font-semibold text-slate-900">{r.title}</span><span className="mt-1 block text-sm text-slate-500">{r.desc}</span></Link>
       <button onClick={() => toggle(r.to)} aria-label={favs.includes(r.to) ? `Remove ${r.title} from favourites` : `Add ${r.title} to favourites`} className="absolute right-4 top-4">
-        <Star size={18} className={favs.includes(r.to) ? 'fill-[#a1a1aa] text-[#a1a1aa]' : 'text-slate-300 hover:text-[#a1a1aa]'} />
+        <Star size={18} className={favs.includes(r.to) ? 'fill-[#cfae8a] text-[#cfae8a]' : 'text-slate-300 hover:text-[#cfae8a]'} />
       </button>
     </div>
   )
@@ -55,7 +55,7 @@ export default function ReportsCentre() {
       <p className="text-lg font-semibold text-slate-900">{title}</p>
       <p className="mb-4 text-sm text-slate-500">{sub}</p>
       {list.length ? <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{list.map((r) => <Card key={r.to} r={r} />)}</div>
-        : <div className="flex flex-col items-center py-8 text-center"><Star size={34} className="text-[#a1a1aa]" /><p className="mt-2 font-medium">{emptyText}</p><p className="text-sm text-slate-500">Add reports to favourites with the star.</p></div>}
+        : <div className="flex flex-col items-center py-8 text-center"><Star size={34} className="text-[#cfae8a]" /><p className="mt-2 font-medium">{emptyText}</p><p className="text-sm text-slate-500">Add reports to favourites with the star.</p></div>}
     </section>
   )
 
@@ -66,7 +66,7 @@ export default function ReportsCentre() {
         <nav className="h-fit rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
           {CATS.map((c) => (
             <button key={c.id} onClick={() => { setCat(c.id); document.getElementById('reports-' + c.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
-              className={`flex w-full items-center gap-2.5 rounded-lg border-l-4 px-3 py-2.5 text-left text-sm font-medium ${cat === c.id ? 'border-[#18181b] bg-[#f4f4f5] text-[#18181b]' : 'border-transparent text-slate-600 hover:bg-slate-50'}`}>
+              className={`flex w-full items-center gap-2.5 rounded-lg border-l-4 px-3 py-2.5 text-left text-sm font-medium ${cat === c.id ? 'border-[#7a5232] bg-[#f8f1e8] text-[#7a5232]' : 'border-transparent text-slate-600 hover:bg-slate-50'}`}>
               <c.icon size={16} /> {c.label}
             </button>
           ))}

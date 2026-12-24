@@ -89,7 +89,7 @@ export default function Branches() {
             <Stat label="Stock on hand" value={inr(Math.round(stockValue))} tone={ck.low.length ? 'red' : 'brand'} hint={ck.low.length ? `${ck.low.length} item(s) low` : `${ck.stock.length} items`} />
           </div>
           <div className="mt-4 grid gap-4 xl:grid-cols-2">
-            <Card title="Indents waiting" pad={false} actions={<Link to="/admin/kitchen/centre" className="text-xs font-medium text-[#18181b]">Open Centre Kitchen →</Link>}>
+            <Card title="Indents waiting" pad={false} actions={<Link to="/admin/kitchen/centre" className="text-xs font-medium text-[#7a5232]">Open Centre Kitchen →</Link>}>
               {ckWaiting.length ? (
                 <Table head={['Needed by', 'From', 'Items', 'Status']}>
                   {ckWaiting.map((i) => (
@@ -128,7 +128,7 @@ export default function Branches() {
                       <XAxis dataKey="label" tick={{ fontSize: 12 }} />
                       <YAxis tick={{ fontSize: 11 }} width={56} tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
                       <Tooltip formatter={(v: number) => inr(v)} />
-                      <Bar dataKey="food" name="Food sales" fill="#18181b" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="food" name="Food sales" fill="#7a5232" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

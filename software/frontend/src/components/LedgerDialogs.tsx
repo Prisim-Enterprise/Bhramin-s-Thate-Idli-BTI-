@@ -162,7 +162,7 @@ export function VoucherDialog({ ledger, names, branch: startBranch, by, pickFile
       <div role="radiogroup" aria-label="Voucher type" className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
         {(['Payment', 'Receipt', 'Journal', 'Contra'] as ManualType[]).map((t) => (
           <button key={t} role="radio" aria-checked={type === t} onClick={() => changeType(t)}
-            className={`rounded-lg py-1.5 text-sm font-medium ${type === t ? 'bg-white text-[#18181b] shadow' : 'text-slate-600 hover:text-slate-900'}`}>{t}</button>
+            className={`rounded-lg py-1.5 text-sm font-medium ${type === t ? 'bg-white text-[#7a5232] shadow' : 'text-slate-600 hover:text-slate-900'}`}>{t}</button>
         ))}
       </div>
 
@@ -190,8 +190,8 @@ export function VoucherDialog({ ledger, names, branch: startBranch, by, pickFile
       </div>
 
       <button type="button" onClick={() => input.current?.click()}
-        className="flex w-full items-center gap-3 rounded-xl border-2 border-dashed border-slate-300 px-4 py-3 text-left hover:border-[#18181b] hover:bg-[#f4f4f5]">
-        {reading ? <Loader2 className="shrink-0 animate-spin text-[#18181b]" size={20} /> : <FileUp className="shrink-0 text-[#18181b]" size={20} />}
+        className="flex w-full items-center gap-3 rounded-xl border-2 border-dashed border-slate-300 px-4 py-3 text-left hover:border-[#7a5232] hover:bg-[#f8f1e8]">
+        {reading ? <Loader2 className="shrink-0 animate-spin text-[#7a5232]" size={20} /> : <FileUp className="shrink-0 text-[#7a5232]" size={20} />}
         <span>
           <span className="block text-sm font-medium text-slate-800">{file ? file.name : 'Attach receipt (optional)'}</span>
           <span className="block text-xs text-slate-500">{reading ? 'Reading…' : 'PDF or photo. The amount is read automatically from PDFs.'}</span>

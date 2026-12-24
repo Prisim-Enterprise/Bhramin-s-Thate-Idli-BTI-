@@ -51,7 +51,7 @@ export function PoApproval() {
                 const t = poTotal(p)
                 return (
                   <tr key={p.id}>
-                    <td className="px-5 py-3 font-medium"><Link className="text-[#18181b] hover:underline" to="/admin/kitchen/purchase-orders">{p.id}</Link></td>
+                    <td className="px-5 py-3 font-medium"><Link className="text-[#7a5232] hover:underline" to="/admin/kitchen/purchase-orders">{p.id}</Link></td>
                     <td>{branchName(p.branch)}</td><td>{p.vendor}</td><td>{niceDate(p.date)}</td><td>{p.lines.length}</td>
                     <td className="px-5 text-right tabular-nums">{inr(t)}</td>
                     <td className="px-5">{mayApprove(role, t, rules)
@@ -62,7 +62,7 @@ export function PoApproval() {
               })}
             </tbody>
           </table>
-        ) : empty(ClipboardCheck, 'No purchase orders waiting', <>Orders raised in <Link className="text-[#18181b] underline" to="/admin/kitchen/purchase-orders">Kitchen Manager → Purchase Orders</Link> show here once they are sent for approval.</>)}
+        ) : empty(ClipboardCheck, 'No purchase orders waiting', <>Orders raised in <Link className="text-[#7a5232] underline" to="/admin/kitchen/purchase-orders">Kitchen Manager → Purchase Orders</Link> show here once they are sent for approval.</>)}
       </div>
     </div>
   )
@@ -92,7 +92,7 @@ export function PendingPurchases() {
               {pending.map((b) => (
                 <tr key={b.id}><td className="px-5 py-3 font-medium">{b.id}</td><td>{b.vendor || '—'}</td><td>{branchName(b.branch)}</td><td>{b.date ? niceDate(b.date) : '—'}</td>
                   <td className="px-3 text-right tabular-nums">{inr(billSums(b).total)}</td>
-                  <td className="px-5 text-right"><Link className="font-medium text-[#18181b] hover:underline" to={`/admin/accounting/bills?id=${b.id}`}>Check &amp; post</Link></td></tr>
+                  <td className="px-5 text-right"><Link className="font-medium text-[#7a5232] hover:underline" to={`/admin/accounting/bills?id=${b.id}`}>Check &amp; post</Link></td></tr>
               ))}
               <tr className="bg-slate-50 font-semibold"><td className="px-5 py-2.5" colSpan={4}>{pending.length} bill(s)</td><td className="px-3 text-right tabular-nums">{inr(total)}</td><td /></tr>
             </tbody>
