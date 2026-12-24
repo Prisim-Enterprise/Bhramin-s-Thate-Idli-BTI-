@@ -57,7 +57,7 @@ export default function Vendors() {
   const sum = (f: (r: VendorRow) => number) => shown.reduce((t, r) => t + f(r), 0)
   const period = allTime ? 'All time' : R.label
 
-  const csv = () => downloadCsv(`BTI-Vendors-${allTime ? 'all-time' : R.month}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Vendors-${allTime ? 'all-time' : R.month}.csv`, [
     ['Vendor', 'Bills', 'Purchase without GST', 'Purchase with GST', 'On credit', 'Paid in cash', 'Still to pay', 'Last bill', 'Branches'],
     ...shown.map((r) => [r.name, r.bills.length, Math.round(r.base), Math.round(r.total), Math.round(r.credit), Math.round(r.cash), Math.round(r.owed), r.last, r.branches.map(branchName).join(' / ')]),
   ])

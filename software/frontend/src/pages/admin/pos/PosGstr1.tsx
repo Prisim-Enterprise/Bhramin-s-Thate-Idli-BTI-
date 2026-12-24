@@ -50,7 +50,7 @@ export default function PosGstr1() {
   const series = data?.series ?? []
   const outletOnlyRates = !!outlet && !myOutlet // rates come for every outlet the login sees; say so when one outlet is picked
 
-  const csv = () => downloadCsv(`BTI-GSTR1-POS-${month}${outlet ? '-' + branchName(outlet) : ''}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-GSTR1-POS-${month}${outlet ? '-' + branchName(outlet) : ''}.csv`, [
     ['Table 7: B2C (others)'], ['Place of supply', 'Rate %', 'Taxable value', 'CGST', 'SGST', 'Cess'],
     ...b2c.map((r) => [pos, r.rate / 100, rs(r.taxable), rs(r.tax / 2), rs(r.tax / 2), 0]),
     [], ['Table 14: through e-commerce operators (sec 9(5))'], ['App', 'Rate %', 'Orders', 'Taxable value', 'GST worked out'],

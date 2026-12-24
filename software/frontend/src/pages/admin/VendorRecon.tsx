@@ -21,7 +21,7 @@ export default function VendorRecon() {
   const [open, setOpen] = useState<string | null>(null)
   const [theirs, setTheirs] = useState<Record<string, string>>({})
   const sum = (f: (s: VendorStatement) => number) => r2(rows.reduce((t, s) => t + f(s), 0))
-  const csv = () => downloadCsv(`BTI-Vendor-Reconciliation-${asOn}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Vendor-Reconciliation-${asOn}.csv`, [
     ['Vendor', 'Billed', 'Paid', 'Balance owed', '0-30 days', '31-60 days', '61-90 days', 'Over 90 days', 'Vendor statement balance', 'Difference'],
     ...rows.map((s) => { const t = Number(theirs[s.ledger]); const has = theirs[s.ledger] !== undefined && theirs[s.ledger] !== ''; return [s.ledger, s.billed, s.paid, s.balance, s.ageing.d30, s.ageing.d60, s.ageing.d90, s.ageing.over90, has ? t : '', has ? r2(s.balance - t) : ''] }),
   ])

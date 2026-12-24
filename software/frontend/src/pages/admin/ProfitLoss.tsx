@@ -65,7 +65,7 @@ export default function ProfitLoss() {
     { label: 'Net profit', v: p.net, kind: 'grand' },
   ]
 
-  const csv = () => downloadCsv(`BTI-Profit-Loss-${R.month || 'all'}${R.branch ? '-' + branchName(R.branch) : ''}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Profit-Loss-${R.month || 'all'}${R.branch ? '-' + branchName(R.branch) : ''}.csv`, [
     ['Particulars', 'Amount', '% of food sales'],
     ...rows.map((r) => [r.label, r.v !== undefined ? r.v : '', r.v !== undefined ? pct(r.v, p.sales.food) : '']),
   ])
@@ -89,7 +89,7 @@ export default function ProfitLoss() {
         : tab === 'tb' ? <TrialBalance d={R.d} scope={R.scope} />
         : (<>
       <Summary points={[
-        <>BTI {R.branch ? `(${branchName(R.branch)}) ` : ''}sold <Big>{money(p.sales.food)}</Big> of food (without GST) and made a <Big>{p.net >= 0 ? 'profit' : 'loss'} of {money(Math.abs(p.net))}</Big>.</>,
+        <>{R.branch ? branchName(R.branch) : 'All outlets'} sold <Big>{money(p.sales.food)}</Big> of food (without GST) and made a <Big>{p.net >= 0 ? 'profit' : 'loss'} of {money(Math.abs(p.net))}</Big>.</>,
         p.foodPct != null
           ? <>Ingredients cost <Big>{per100(p.food, p.sales.food)}</Big> of every ₹100 of food sold. The aim is ₹{FOOD_COST_TARGET} or less: {p.foodPct <= FOOD_COST_TARGET ? <Big>within target ✓</Big> : <Big>above target</Big>}.</>
           : <>No food sales yet in this period, so food cost can't be worked out.</>,

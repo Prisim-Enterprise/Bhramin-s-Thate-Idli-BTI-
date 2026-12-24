@@ -138,7 +138,7 @@ export function ConnectionStatus(props: { activity?: Activity | null; logins?: L
   return (
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
       <StatusPill ok={!!auth.session || !auth.enabled ? (auth.enabled ? true : null) : false} label="Supabase (logins)" detail={auth.enabled ? (logins ? `${logins.length} logins` : 'Signed in') : 'Demo mode'} />
-      <StatusPill ok={API_ON ? h.api : null} label="BTI API (Cloudflare)" detail={!API_ON ? 'Off' : h.api == null ? 'Checking…' : h.api ? 'Reachable · checks every request' : 'Not reachable'} />
+      <StatusPill ok={API_ON ? h.api : null} label="PRISIM server (Cloudflare)" detail={!API_ON ? 'Off' : h.api == null ? 'Checking…' : h.api ? 'Reachable · checks every request' : 'Not reachable'} />
       <StatusPill ok={API_ON ? h.ctl : null} label="Control Panel API" detail={!API_ON ? 'Off' : h.ctl == null ? 'Checking…' : h.ctl ? 'Reachable · logins, permissions, activity' : 'Not reachable'} />
       <StatusPill ok={activity ? true : API_ON ? null : null} label="D1 database" detail={activity ? `${stored} records stored` : 'Waiting for API'} />
       <StatusPill ok={activity ? true : null} label="R2 file storage" detail={activity ? `${uploads} file uploads in ${activity.days} days` : 'Waiting for API'} />
@@ -283,7 +283,7 @@ export default function DataFlow() {
           </div>
         </div>
         <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
-          <Server size={13} /> Every arrow into the cloud goes through the BTI API, which checks the login, the role's permissions and the branch before saving anything.
+          <Server size={13} /> Every arrow into the cloud goes through the PRISIM server, which checks the login, the role's permissions and the branch before saving anything.
           <Cloud size={13} className="ml-1" /> Counts are for the last 30 days.
         </p>
       </Card>

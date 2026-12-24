@@ -121,7 +121,7 @@ export default function PettyExpenses() {
     return { by, branches: [...new Set(mine.map((l) => l.branch))], n: mine.length, total: mine.reduce((t, l) => t + l.amount, 0), last: mine.map((l) => l.at).sort().pop() ?? '' }
   }).filter((m) => m.n).sort((a, b) => b.total - a.total)
 
-  const csv = () => downloadCsv(`BTI-Petty-Expenses-${R.month || 'all'}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Petty-Expenses-${R.month || 'all'}.csv`, [
     ['Date', 'Branch', 'Ledger', 'Amount', 'Note', 'Entered by', 'Entered at', 'From'],
     ...lines.map((l) => [l.date, branchName(l.branch), l.ledger, l.amount, l.note, nameOf(l.by), l.at ? fmtDateTime(l.at) : '', l.from]),
   ])

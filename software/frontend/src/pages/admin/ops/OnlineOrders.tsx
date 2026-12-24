@@ -38,7 +38,7 @@ export default function OnlineOrders() {
   const grand = sums.reduce((s, v) => s + v, 0)
   const noDayTotals = app !== 'all' && !APPS.find((a) => a.id === app)?.field
 
-  const csv = () => downloadCsv('BTI-Online-Orders-Day-Totals.csv', [
+  const csv = () => downloadCsv('PRISIM-Online-Orders-Day-Totals.csv', [
     ['Date', 'Outlet', ...withApps.map((a) => a.name), 'Total'],
     ...rows.map((r) => [r.e.date, branchName(r.e.branch), ...r.by, r.total]),
   ])

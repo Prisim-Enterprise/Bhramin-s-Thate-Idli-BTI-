@@ -52,7 +52,7 @@ export default function CentreKitchenControl() {
   const levels = draft ?? ck.levels
   const admin = role === 'admin'
 
-  const csv = () => downloadCsv(`BTI-Centre-Kitchen-${m || 'all'}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Centre-Kitchen-${m || 'all'}.csv`, [
     ['Date', 'In/Out', 'From/To', 'Item', 'Qty', 'Unit', 'Rate', 'Value', 'Entered by', 'Entered at'],
     ...flows.flatMap((f) => f.lines.map((l) => [f.date, f.kind, f.kind === 'out' ? branchName(f.party) : f.party, l.item, l.qty, l.unit, l.rate, Math.round(l.qty * l.rate), f.by, f.at])),
   ])

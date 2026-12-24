@@ -45,7 +45,7 @@ export default function StockSummary() {
   const rows = all.filter((r) => r.item.toLowerCase().includes(q.trim().toLowerCase()) && (!cat || r.ledger === cat))
     .sort((a, b) => (asc ? 1 : -1) * a.item.localeCompare(b.item))
 
-  const csv = () => downloadCsv(`BTI-Stock-Summary-${applied.from}-to-${applied.to}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Stock-Summary-${applied.from}-to-${applied.to}.csv`, [
     ['Raw material', 'Unit', 'Category', 'Opening (A)', 'Bought (B)', 'Total (A+B)', 'Closing stock', 'Used', 'On hand now', 'Bought value', 'Last rate'],
     ...rows.map((r) => [r.item, r.unit, r.ledger, r.opening ?? '', r.bought, r.total, r.closing ?? '', r.used ?? '', now.get(itemKey(r.item, r.unit))?.onHand ?? '', r.boughtValue, r.lastRate ?? '']),
   ])

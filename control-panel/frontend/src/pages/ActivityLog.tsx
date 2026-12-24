@@ -166,7 +166,7 @@ export default function ActivityLog() {
           })}
         </Table>
       </Card>
-      <p className="mt-3 text-xs text-slate-500">Recorded by the BTI API for every change; it can't be edited from the dashboards. Sign-in times are on the Users &amp; Login page.</p>
+      <p className="mt-3 text-xs text-slate-500">Recorded by the PRISIM server for every change; it can't be edited from the dashboards. Sign-in times are on the Users &amp; Login page.</p>
     </>
   )
 }

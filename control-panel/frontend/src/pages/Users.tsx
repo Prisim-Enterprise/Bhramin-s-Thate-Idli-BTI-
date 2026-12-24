@@ -64,7 +64,7 @@ export default function Users() {
 
   const add = async () => {
     const ok = await run('add', () => createLogin(nu), (l) =>
-      `Login created for ${l.email}. Give them this temporary password: ${nu.password} (they sign in at the BTI dashboard with their email).`)
+      `Login created for ${l.email}. Give them this temporary password: ${nu.password} (they sign in at the PRISIM dashboard with their email).`)
     if (ok) { setNu(blank); setAdding(false) }
   }
 

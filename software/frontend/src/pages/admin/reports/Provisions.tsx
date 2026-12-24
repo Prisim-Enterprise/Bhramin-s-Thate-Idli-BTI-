@@ -64,7 +64,7 @@ export default function Provisions() {
     const vs = open.filter((v) => provisionNature(v.provision!.head) === g.nature)
     return { ...g, amount: r2(vs.reduce((t, v) => t + v.amount, 0)), count: vs.length }
   }), [open])
-  const csv = () => downloadCsv('BTI-Provisions.csv', [['Month end', 'Outlet', 'Group', 'Expense', 'Provision ledger', 'Amount', 'Status', 'Paid on', 'Note'],
+  const csv = () => downloadCsv('PRISIM-Provisions.csv', [['Month end', 'Outlet', 'Group', 'Expense', 'Provision ledger', 'Amount', 'Status', 'Paid on', 'Note'],
     ...all.map((v) => [v.date, branchName(v.branch), natureLabel(provisionNature(v.provision!.head)), v.provision!.head, provisionLedger(v.provision!.head), v.amount, v.provision!.status, v.provision!.paidAt ?? '', v.narration])])
   const chip = (id: typeof show, label: string) => <button key={id} onClick={() => setShow(id)} className={`rounded-full px-3 py-1 text-xs font-medium ${show === id ? 'bg-[#7a2228] text-white' : 'bg-white text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50'}`}>{label}</button>
 

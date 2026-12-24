@@ -58,7 +58,7 @@ export default function WholeApp() {
 
   return (
     <>
-      <PageHeader title="Whole app" subtitle="Every page of the BTI dashboards: who can open it, what it holds, and the settings that change how it works" />
+      <PageHeader title="Whole app" subtitle="Every page of the PRISIM dashboards: who can open it, what it holds, and the settings that change how it works" />
 
       <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Tile label="Pages in the app" value={String(new Set(pages.map((p) => p.to)).size)} note={`${sections.length} sections`} />

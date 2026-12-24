@@ -237,7 +237,7 @@ export default function MisReport({ d, scope }: { d: Data; scope: Scope }) {
   ]
   const rows = view === 'nature' ? natureRows : misRows
 
-  const csv = () => downloadCsv(`BTI-${view === 'nature' ? 'PnL-by-nature' : 'MIS'}-${scope.month || 'all'}${scope.branch ? '-' + branchName(scope.branch) : ''}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-${view === 'nature' ? 'PnL-by-nature' : 'MIS'}-${scope.month || 'all'}${scope.branch ? '-' + branchName(scope.branch) : ''}.csv`, [
     ['Particulars', 'Total', '% of sales', ...cols.map((c) => c.b.name)],
     ...rows.map((r) => [r.label, r.kind === 'head' ? '' : r.get(all), r.kind === 'head' ? '' : pct(r.get(all), all.sales), ...cols.map((c) => (r.kind === 'head' ? '' : r.get(c.m)))]),
   ])

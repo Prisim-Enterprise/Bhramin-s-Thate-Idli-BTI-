@@ -177,7 +177,7 @@ export default function WeekDetail({ w, R, by, canEdit, canApprove, onClose }: {
             <dt>Expected payable (statement)</dt><dd className="text-right">{inrU(c.statementPayout.amount)}</dd>
             <dt>Received in the bank</dt><dd className="text-right">{inrU(w.received)}</dd>
             <dt className="font-semibold">Difference</dt><dd className={`text-right font-semibold ${Math.abs(w.difference) > 10000 ? 'text-rose-700' : 'text-emerald-700'}`}>{inrU(w.difference)}</dd>
-            {c.recoverable > 0 && <><dt>Recoverable under BTI terms</dt><dd className="text-right text-rose-700">{inrU(c.recoverable)}</dd></>}
+            {c.recoverable > 0 && <><dt>Recoverable under the agreed terms</dt><dd className="text-right text-rose-700">{inrU(c.recoverable)}</dd></>}
           </dl>
         </Section>
 

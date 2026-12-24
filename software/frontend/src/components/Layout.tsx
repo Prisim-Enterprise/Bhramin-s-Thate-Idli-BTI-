@@ -12,7 +12,7 @@ import { useAuth } from '../context/AuthContext'
 import { usePos, usePosSync } from '../data/posStore'
 import { usePosBooksSync } from '../data/posBooks'
 import { IS_DEMO } from '../config'
-import Logo, { RESTO_NAME } from './Logo'
+import Logo, { BRAND_NAME } from './Logo'
 import { branchName, type ModuleId } from '../data/mock'
 
 export type NavItem = {
@@ -77,7 +77,7 @@ export const ADMIN_NAV: NavGroup[] = [{ section: '', get items() { return allSid
 // The Centre Kitchen Dashboard's look. (The Control Panel is a separate app with its own look: control-panel/frontend.)
 const PORTALS = {
   admin: {
-    name: 'Centre Kitchen Dashboard', sub: RESTO_NAME, home: '/admin', nav: ADMIN_NAV,
+    name: 'Centre Kitchen Dashboard', sub: BRAND_NAME, home: '/admin', nav: ADMIN_NAV,
     aside: 'bg-[#2a0f12]', logo: 'bg-[#7a2228]', active: 'bg-[#d9a441]/20 text-[#f6e3b8]', chip: 'bg-[#fbf3e4] text-[#7a2228]',
   },
 
@@ -113,7 +113,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           </Link>
         ) : null}
         <div className={slim ? 'lg:hidden' : ''}>
-          {/* Big centred restaurant logo for the Centre Kitchen Dashboard. */}
+          {/* Big centred PRISIM logo for the Centre Kitchen Dashboard. */}
           <div className="relative mb-6 border-b border-white/10 pb-5">
             <button className="absolute right-0 top-0 text-slate-400 lg:hidden" onClick={close} aria-label="Close menu"><X size={18} /></button>
             <Link to={p.home} className="flex flex-col items-center text-center">

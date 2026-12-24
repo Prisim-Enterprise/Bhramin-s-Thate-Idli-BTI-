@@ -74,7 +74,7 @@ export default function CentreKitchen({ initial = 'indents' }: { initial?: CkTab
   const stockValue = ck.stock.reduce((t, s) => t + s.value, 0)
   const done = (msg: string) => { setDialog(null); setNotice(msg) }
 
-  const csv = () => downloadCsv('BTI-Centre-Kitchen-Stock.csv', [['Item', 'Unit', 'Last count', 'Counted on', 'In since', 'Out since', 'On hand', 'Rate', 'Value'],
+  const csv = () => downloadCsv('PRISIM-Centre-Kitchen-Stock.csv', [['Item', 'Unit', 'Last count', 'Counted on', 'In since', 'Out since', 'On hand', 'Rate', 'Value'],
     ...ck.stock.map((s) => [s.item, s.unit, s.counted ?? '', s.countedOn ?? '', s.inQty, s.outQty, s.onHand, s.rate, s.value])])
 
   return (

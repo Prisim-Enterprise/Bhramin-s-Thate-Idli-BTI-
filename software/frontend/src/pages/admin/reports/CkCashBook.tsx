@@ -80,7 +80,7 @@ export default function CkCashBook() {
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }) }
   }
 
-  const csv = () => downloadCsv(`BTI-CK-Cash-Book-${month}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-CK-Cash-Book-${month}.csv`, [
     ['Date', 'Particulars', 'Payments', 'Receipts', 'Balance', 'Outlet', 'Head', 'Remark'],
     ['', 'Opening balance', '', '', reg.opening, '', '', ''],
     ...lines.map((l) => [l.date, l.particulars, l.payment || '', l.receipt || '', l.balance, branchName(l.branch), l.head, l.remark]),

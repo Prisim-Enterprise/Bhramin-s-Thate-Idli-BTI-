@@ -9,10 +9,11 @@ import { useAuth } from '@bti/context/AuthContext'
 import { IS_DEMO } from '@bti/config'
 import { CONTROL_GROUPS } from './pages/controlNav'
 import { APP_URL } from './config'
+import Logo from '@bti/components/Logo'
 
 // The Control Panel's frame: its own purple sidebar (Setup / Money / Access & System) and top bar,
 // so it is never mistaken for the BTI app. The way back to the app is a link to the app's own address.
-const NAME = 'Prisim Control Panel'
+const NAME = 'PRISIM Control Panel'
 const BACK = { label: 'Centre Kitchen Dashboard', href: APP_URL + '/admin' }
 
 export default function ControlLayout({ children }: { children: ReactNode }) {
@@ -35,12 +36,12 @@ export default function ControlLayout({ children }: { children: ReactNode }) {
         </button>
         {slim && (
           <Link to="/control" className="mb-5 hidden justify-center border-b border-white/10 pb-4 lg:flex" title={NAME}>
-            <div className="grid h-9 w-9 place-items-center rounded-lg bg-violet-500 font-bold text-white">P</div>
+            <Logo size={36} />
           </Link>
         )}
         <div className={`mb-6 flex items-center justify-between px-2 ${hide}`}>
           <Link to="/control" className="flex items-center gap-2">
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-violet-500 font-bold text-white">P</div>
+            <Logo size={32} />
             <div>
               <p className="text-sm font-semibold text-white">{NAME}</p>
               <p className="text-[11px] text-slate-400">Settings, money & access</p>

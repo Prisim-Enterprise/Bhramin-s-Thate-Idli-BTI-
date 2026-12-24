@@ -6,7 +6,7 @@ import { ACCOUNTING_HOME, ALL_BRANCHES, ROLES, accountingOnly, type ModuleId, ty
 import { Field, inputCls } from '../components/ui'
 import { allSideLinks, canOpen } from '../components/AdminNav'
 import { actionsFor, outletOf } from '../data/access'
-import Logo, { RESTO_NAME } from '../components/Logo'
+import Logo, { BRAND_NAME } from '../components/Logo'
 
 // Sign-in page. After sign-in the Centre Kitchen Dashboard opens directly.
 // Uses Supabase when its keys are set; otherwise a demo role picker.
@@ -53,7 +53,7 @@ export default function Login() {
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl sm:p-8">
         <div className="mb-6 flex flex-col items-center text-center">
           <Logo size={112} />
-          <h1 className="mt-3 text-lg font-semibold text-slate-900">{RESTO_NAME}</h1>
+          <h1 className="mt-3 text-lg font-semibold text-slate-900">{BRAND_NAME}</h1>
           <p className="text-sm text-slate-500">Sign in to your dashboard</p>
         </div>
 

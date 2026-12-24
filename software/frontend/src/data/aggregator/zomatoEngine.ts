@@ -79,7 +79,7 @@ export type ZCalc = {
   commission: { charged: Units; expected: Units | null; over: Units | null; ratePct: number | null; rule: string }
   ads: { charged: Units; approved: Units | null; unapproved: Units | null }
   recoverable: Units // commission above the agreed rule + ads not approved
-  payablePerTerms: Line // the statement payout plus what is recoverable: what Zomato owes under BTI's terms
+  payablePerTerms: Line // the statement payout plus what is recoverable: what Zomato owes under the agreed terms
   issues: string[]
 }
 
@@ -154,7 +154,7 @@ export function calcZomato(s: ZStatement, rules: ZRules, commission: CommissionR
 
   const recoverable = (over && over > tol ? over : 0) + (unapproved > tol ? unapproved : 0)
   const payablePerTerms: Line = {
-    key: 'per-terms', label: 'Payable under BTI terms', formula: 'Statement payout + commission above the agreed rule + advertisement not approved',
+    key: 'per-terms', label: 'Payable under the agreed terms', formula: 'Statement payout + commission above the agreed rule + advertisement not approved',
     amount: statementPayout.amount + recoverable,
     sources: [
       { item: 'payout', label: 'Statement payout (worked out)', col: 'total', sign: 1, amount: statementPayout.amount },

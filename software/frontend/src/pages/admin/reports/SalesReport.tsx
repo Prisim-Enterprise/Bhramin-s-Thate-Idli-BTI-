@@ -78,7 +78,7 @@ export default function SalesReport() {
 
   const dishes = [...RECIPES].map((r) => ({ ...r, earned: r.price * r.sold })).sort((a, b) => b.earned - a.earned)
 
-  const csv = () => downloadCsv('BTI-Sales-Report-Oct-2026.csv', [
+  const csv = () => downloadCsv('PRISIM-Sales-Report-Oct-2026.csv', [
     ['Outlet', 'Sales this month', 'Sales last month', 'Change %'],
     ...ranked.map((b) => [b.name, b.sales, (LAST_MONTH[b.id]?.sales ?? 0), (((b.sales - (LAST_MONTH[b.id]?.sales ?? 0)) / (LAST_MONTH[b.id]?.sales ?? 0)) * 100).toFixed(1)]),
     ['Total', total, last, change.toFixed(1)],
@@ -111,7 +111,7 @@ export default function SalesReport() {
       <ReportHeader title="Sales Report" period={`October 2026 · 1st to 26th (${DAYS_SO_FAR} days) · amounts exclude GST`} onCsv={csv} actions={<AddEntryButtons disabled={!can('accounts', 'create')} />} />
 
       <Summary points={[
-        <>BTI sold <Big>{money(total)}</Big> so far this month, which is about <Big>{money(total / DAYS_SO_FAR)}</Big> every day.</>,
+        <>All outlets sold <Big>{money(total)}</Big> so far this month, which is about <Big>{money(total / DAYS_SO_FAR)}</Big> every day.</>,
         <>That is <Big>{Math.abs(change).toFixed(1)}% {change >= 0 ? 'more' : 'less'}</Big> than last month ({money(last)}).</>,
         <><Big>{ranked[0].name}</Big> sold the most ({money(ranked[0].sales)}). <Big>{ranked[ranked.length - 1].name}</Big> sold the least ({money(ranked[ranked.length - 1].sales)}).</>,
         <><Big>{Math.round(AGGREGATOR_SHARE * 100)}%</Big> of sales came through Swiggy & Zomato. They kept about <Big>{money(commission)}</Big> as their fee.</>,

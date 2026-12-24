@@ -44,7 +44,7 @@ export default function FoodCostReport() {
       text="Upload Imprest Books (food sales) and post ingredient bills (groceries, vegetables, milk). The food cost is then worked out automatically for every branch." />
   }
 
-  const csv = () => downloadCsv(`BTI-Food-Cost-${R.month || 'all'}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Food-Cost-${R.month || 'all'}.csv`, [
     ['Branch', 'Item Amount (excl)', 'Ingredients bought', 'Food cost %', 'Verdict'],
     ...(R.branch ? [{ b: { name: branchName(R.branch) }, p }] : branches).map(({ b, p: q }) => [b.name, q.sales.food, q.food, q.foodPct?.toFixed(1) ?? '', verdict(q.foodPct)[0]]),
     ['Total', p.sales.food, p.food, p.foodPct?.toFixed(1) ?? '', label],

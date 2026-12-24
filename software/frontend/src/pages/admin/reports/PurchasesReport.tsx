@@ -25,7 +25,7 @@ export default function PurchasesReport() {
     </EmptyReport>
   }
 
-  const csv = () => downloadCsv(`BTI-Purchases-${R.month || 'all'}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Purchases-${R.month || 'all'}.csv`, [
     ['Date', 'Branch', 'Ledger', 'Vendor', 'From', 'Amount (without GST)'],
     ...p.lines.map((l) => [l.date, branchName(l.branch), l.ledger, l.vendor ?? '', l.from, l.amount]),
   ])
@@ -36,7 +36,7 @@ export default function PurchasesReport() {
         actions={picker} onCsv={csv} />
 
       <Summary points={[
-        <>BTI bought <Big>{money(p.total)}</Big> of ingredients and supplies (without GST): {money(p.fromBills)} from posted bills and {money(p.fromEntries)} paid from branch cash.</>,
+        <>Purchases came to <Big>{money(p.total)}</Big> of ingredients and supplies (without GST): {money(p.fromBills)} from posted bills and {money(p.fromEntries)} paid from branch cash.</>,
         p.byLedger[0] && <>Most went on <Big>{p.byLedger[0].k}</Big> ({money(p.byLedger[0].v)}).</>,
         p.vendors[0] ? <>The biggest vendor is <Big>{p.vendors[0].vendor}</Big> ({money(p.vendors[0].bought)} across {p.vendors[0].bills} bill(s)).</> : <>No vendor bills posted yet; these purchases were paid from branch cash.</>,
         p.owedTotal > 0 ? <>We still owe vendors <Big>{money(p.owedTotal)}</Big>{p.owedList[0] ? <>, most of it to <Big>{p.owedList[0].vendor}</Big> ({money(p.owedList[0].v)})</> : null}.</> : <>Nothing is owed to vendors.</>,

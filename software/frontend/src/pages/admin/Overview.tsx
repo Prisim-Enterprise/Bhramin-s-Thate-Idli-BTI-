@@ -93,7 +93,7 @@ export default function Overview() {
     allPur.owedTotal > 0 && can('purchase') && { icon: Wallet, to: '/admin/accounting/purchases', title: `${money(allPur.owedTotal)} owed to vendors`, text: allPur.owedList.slice(0, 3).map((o) => `${o.vendor} ${money(o.v)}`).join(' · ') },
   ].filter(Boolean) as { icon: LucideIcon; to: string; title: string; text: string }[]
 
-  const csv = () => downloadCsv(`BTI-Outlets-${mode === 'day' ? day : month}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Outlets-${mode === 'day' ? day : month}.csv`, [
     ['Outlet', 'Days', 'Gross sales', 'Net sales', 'Online sales', 'Offline sales', 'Cash collected'],
     ...reporting.map(({ b, s: x }) => [b.name, x.days, x.gross, x.net, x.online, x.offline, x.cash]),
     [own ? 'Total' : 'All outlets', s.days, s.gross, s.net, s.online, s.offline, s.cash],

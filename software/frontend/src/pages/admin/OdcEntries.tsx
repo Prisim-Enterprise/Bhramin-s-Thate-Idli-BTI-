@@ -90,7 +90,7 @@ export default function OdcEntries() {
   }
   const remove = (v: ManualVoucher) => { if (confirm(`Delete this ODC entry (${v.odc!.party}, ${inr(v.amount)})? Its voucher is taken out of the books.`)) deleteOdc(v.id) }
 
-  const csv = () => downloadCsv(`BTI-ODC-${month || 'all'}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-ODC-${month || 'all'}.csv`, [
     ['Date', 'Outlet', 'Type', 'Party', 'Items', 'Persons', 'Amount (before GST)', 'GST', 'GST %', 'Total', 'Paid / received via', 'Ref no.', 'Voucher'],
     ...list.map((v) => { const o = v.odc!, x = odcFigures(v); return [v.date, branchName(v.branch), KIND[o.kind].short, o.party, o.items, o.persons ?? '', x.base, x.gst, o.withGst ? ODC_GST : 0, x.total, o.via === 'bank' ? o.bank ?? 'bank' : o.via, v.refNo ?? '', v.type] }),
   ])

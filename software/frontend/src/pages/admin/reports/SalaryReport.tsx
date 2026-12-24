@@ -55,7 +55,7 @@ export default function SalaryReport() {
   }
   const picker = <input type="month" aria-label="Salary month" className={inputCls + ' !w-auto'} value={month} onChange={(e) => setMonth(e.target.value || thisMonth())} />
 
-  const csv = () => downloadCsv(`BTI-Salary-Report-${month}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Salary-Report-${month}.csv`, [
     ['Name', 'Job', 'Works at', 'Salary', 'Cut', 'Take-home'],
     ...staff.map(({ e, p }) => [e.name, ROLES.find((r) => r.id === e.role)?.name ?? '', branchName(e.branch), p.gross, p.deductions, p.net]),
     ['Total', '', '', gross, cut, net],

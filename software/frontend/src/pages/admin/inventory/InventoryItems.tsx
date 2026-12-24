@@ -66,7 +66,7 @@ export default function InventoryItems() {
   const list = lists[tab]
   const value = mine.reduce((s, r) => s + r.value, 0)
 
-  const csv = () => downloadCsv(`BTI-Inventory-Items-${tab}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Inventory-Items-${tab}.csv`, [
     ['Item', 'Unit', 'Location', 'Category', 'On hand', 'Status', 'Bought (all bills)', 'Bought value', 'Last bought', 'Last vendor', 'Last rate', 'Stock value'],
     ...list.map((r) => [r.item, r.unit, branchName(r.branch), r.bought?.ledger ?? '', r.onHand, status(r), r.bought?.qty ?? '', r.bought ? Math.round(r.bought.value) : '', r.bought?.lastDate ?? '', r.bought?.lastVendor ?? '', r.rate || '', Math.round(r.value)]),
   ])

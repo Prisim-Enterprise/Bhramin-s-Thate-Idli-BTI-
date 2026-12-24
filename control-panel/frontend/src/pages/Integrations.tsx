@@ -20,9 +20,9 @@ const CONNECTIONS = [
 ]
 const MODELS = [
   { id: 'ocr', name: 'Bill OCR', model: 'Sarvam', note: 'Reads handwritten and scanned vendor bills (10 a day)' },
-  { id: 'forecast', name: 'Demand forecast', model: 'Prisim Forecast', note: 'Suggests tomorrow’s indent per branch' },
-  { id: 'costwatch', name: 'Food cost anomaly', model: 'Prisim Watch', note: 'Flags dishes whose cost jumps suddenly' },
-  { id: 'askai', name: 'Ask Prisim (chat)', model: 'Claude', note: 'Ask questions about sales and costs in plain English' },
+  { id: 'forecast', name: 'Demand forecast', model: 'PRISIM Forecast', note: 'Suggests tomorrow’s indent per branch' },
+  { id: 'costwatch', name: 'Food cost anomaly', model: 'PRISIM Watch', note: 'Flags dishes whose cost jumps suddenly' },
+  { id: 'askai', name: 'Ask PRISIM (chat)', model: 'Claude', note: 'Ask questions about sales and costs in plain English' },
 ]
 
 // Connections and AI switches are saved for every admin (controlSettings "connections" and "ai-models").

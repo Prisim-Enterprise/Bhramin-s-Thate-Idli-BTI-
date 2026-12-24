@@ -243,7 +243,7 @@ export const INTEGRATIONS: { id: IntegrationId; name: string; group: 'Online ord
   { id: 'pos', name: 'POS (Petpooja)', group: 'Billing', desc: 'Counter bills and item sales every 5 min', outletOnly: true, needsId: 'POS outlet code' },
   { id: 'forecast', name: 'AI demand forecast', group: 'AI', desc: "Suggests tomorrow's indent quantities" },
   { id: 'costwatch', name: 'AI food cost watch', group: 'AI', desc: 'Flags dishes whose cost jumps suddenly' },
-  { id: 'askai', name: 'Ask Prisim (AI chat)', group: 'AI', desc: 'Ask about sales and costs in plain English' },
+  { id: 'askai', name: 'Ask PRISIM (AI chat)', group: 'AI', desc: 'Ask about sales and costs in plain English' },
   { id: 'whatsapp', name: 'WhatsApp alerts', group: 'Alerts', desc: 'Low stock and approval alerts to the manager' },
 ]
 

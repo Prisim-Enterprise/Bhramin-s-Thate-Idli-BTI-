@@ -59,7 +59,7 @@ export default function ExpensesReport() {
     </EmptyReport>
   }
 
-  const csv = () => downloadCsv(`BTI-Expenses-${R.month || 'all'}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Expenses-${R.month || 'all'}.csv`, [
     ['Date', 'Branch', 'Ledger', 'Kind', 'From', 'Amount'],
     ...lines.map((l) => [l.date, branchName(l.branch), l.ledger, l.type === 'salary' ? 'Staff' : 'Running cost', l.from, l.amount]),
   ])

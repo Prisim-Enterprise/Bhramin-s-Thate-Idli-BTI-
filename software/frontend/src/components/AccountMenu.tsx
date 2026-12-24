@@ -16,7 +16,7 @@ export default function AccountMenu({ switchTo }: { switchTo?: { label: string; 
   const { role, can, outlet } = useApp()
   const auth = useAuth()
   const navigate = useNavigate()
-  const other = switchTo !== undefined ? switchTo : controlUrl('/control') ? { label: 'Prisim Control Panel', href: controlUrl('/control')! } : null
+  const other = switchTo !== undefined ? switchTo : controlUrl('/control') ? { label: 'PRISIM Control Panel', href: controlUrl('/control')! } : null
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 

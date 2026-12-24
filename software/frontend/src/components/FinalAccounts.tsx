@@ -38,7 +38,7 @@ export function IncomeReport({ d, scope }: { d: Data; scope: Scope }) {
   ].filter((x) => x.v)
   const billed = how.reduce((t, x) => t + x.v, 0)
   const outlets = scope.branch ? [] : byBranch(d, scope).filter((x) => x.p.income).sort((a, b) => b.p.income - a.p.income)
-  const csv = () => downloadCsv(`BTI-Income-${scope.month || 'all'}.csv`, [['Income', 'Amount'], ...lines.map((l) => [l.label, l.v]), ['Net income', p.income]])
+  const csv = () => downloadCsv(`PRISIM-Income-${scope.month || 'all'}.csv`, [['Income', 'Amount'], ...lines.map((l) => [l.label, l.v]), ['Net income', p.income]])
 
   return (
     <>
@@ -104,7 +104,7 @@ export function ExpensesTab({ d, scope }: { d: Data; scope: Scope }) {
   ]
   const max = Math.max(1, ...sections.flatMap((s) => s.items.map((i) => i.v)))
   const outlets = scope.branch ? [] : byBranch(d, scope).map(({ b, p: q }) => ({ b, food: q.food, run: q.running, staff: q.staff, all: q.food + q.running + q.staff, sold: q.sales.food })).filter((x) => x.all).sort((a, b) => b.all - a.all)
-  const csv = () => downloadCsv(`BTI-Expenses-${scope.month || 'all'}.csv`, [['Section', 'Ledger', 'Amount'], ...sections.flatMap((s) => s.items.map((i) => [s.title, i.k, i.v])), ['', 'Total expenses', total]])
+  const csv = () => downloadCsv(`PRISIM-Expenses-${scope.month || 'all'}.csv`, [['Section', 'Ledger', 'Amount'], ...sections.flatMap((s) => s.items.map((i) => [s.title, i.k, i.v])), ['', 'Total expenses', total]])
 
   return (
     <>
@@ -181,7 +181,7 @@ export function TrialBalance({ d, scope }: { d: Data; scope: Scope }) {
   const dr = rows.reduce((t, r) => t + Math.max(0, r.bal), 0)
   const cr = rows.reduce((t, r) => t + Math.max(0, -r.bal), 0)
   const diff = Math.round((dr - cr) * 100) / 100
-  const csv = () => downloadCsv(`BTI-Trial-Balance-${until}.csv`, [['Group', 'Ledger', 'Debit', 'Credit'], ...groups.flatMap((x) => x.items.map((r) => [GROUPS[x.g], r.ledger, r.bal > 0 ? r.bal : '', r.bal < 0 ? -r.bal : '']))])
+  const csv = () => downloadCsv(`PRISIM-Trial-Balance-${until}.csv`, [['Group', 'Ledger', 'Debit', 'Credit'], ...groups.flatMap((x) => x.items.map((r) => [GROUPS[x.g], r.ledger, r.bal > 0 ? r.bal : '', r.bal < 0 ? -r.bal : '']))])
 
   return (
     <Card title={`Trial Balance · as on ${until === '9999-12-31' ? 'today' : new Date(until + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}${scope.branch ? ` · ${branchName(scope.branch)}` : ''}`} pad={false}
@@ -250,7 +250,7 @@ export function BalanceSheet({ d, scope }: { d: Data; scope: Scope }) {
   return (
     <>
       <Summary points={[
-        <>As on {until === '9999-12-31' ? 'today' : new Date(until + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}, BTI{scope.branch ? ` (${branchName(scope.branch)})` : ''} has <Big>{money(totA)}</Big> in assets (cash, money due from Swiggy/Zomato and others).</>,
+        <>As on {until === '9999-12-31' ? 'today' : new Date(until + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}, {scope.branch ? branchName(scope.branch) : 'the company'} has <Big>{money(totA)}</Big> in assets (cash, money due from Swiggy/Zomato and others).</>,
         <>It owes <Big>{money(totL - profit)}</Big> (vendors, GST and other dues), and the profit kept so far is <Big>{money(profit)}</Big>.</>,
       ]} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

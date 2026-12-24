@@ -70,7 +70,7 @@ export default function PosFoodCost() {
   const costed = rows.filter((r) => r.qty && r.hasRecipe)
   const costedSales = r2(costed.reduce((s, r) => s + r.sales, 0))
 
-  const csv = () => downloadCsv(`BTI-POS-Food-Cost-${from}-to-${to}${outlet ? '-' + branchName(outlet) : ''}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-POS-Food-Cost-${from}-to-${to}${outlet ? '-' + branchName(outlet) : ''}.csv`, [
     ['Item', 'Sold', 'Sales (without GST)', 'Cost per plate', 'Food cost', 'Food cost %', 'Recipe'],
     ...rows.map((r) => [r.name, r.qty, r.sales, r.plate, r.cost, r.pct ?? '', r.hasRecipe ? 'yes' : 'no']),
     [], ['Raw material', 'Unit', 'Should have used', 'Rate', 'Value'],

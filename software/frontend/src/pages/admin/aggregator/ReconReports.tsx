@@ -48,8 +48,8 @@ export default function ReconReports({ R, weeks, period }: { R: Recon; weeks: We
   const book = (which: Rep[]) => which.map((k) => ({ name: NAMES[k], rows: reportRows(k, weeks, R) }))
   return (
     <Card title="Reports" actions={<div className="flex gap-2">
-      <Button size="sm" variant="secondary" icon={Download} onClick={() => downloadXlsx(`BTI-Zomato-${NAMES[rep].replace(/\s+/g, '-')}-${period}.xlsx`, book([rep]))}>This report (Excel)</Button>
-      <Button size="sm" icon={Download} onClick={() => downloadXlsx(`BTI-Zomato-Reconciliation-${period}.xlsx`, book(Object.keys(NAMES) as Rep[]))}>All reports (Excel)</Button>
+      <Button size="sm" variant="secondary" icon={Download} onClick={() => downloadXlsx(`PRISIM-Zomato-${NAMES[rep].replace(/\s+/g, '-')}-${period}.xlsx`, book([rep]))}>This report (Excel)</Button>
+      <Button size="sm" icon={Download} onClick={() => downloadXlsx(`PRISIM-Zomato-Reconciliation-${period}.xlsx`, book(Object.keys(NAMES) as Rep[]))}>All reports (Excel)</Button>
     </div>}>
       <div className="mb-3 flex flex-wrap gap-2">
         {(Object.keys(NAMES) as Rep[]).map((k) => <button key={k} onClick={() => setRep(k)} className={`rounded-full px-3 py-1 text-xs font-medium ${rep === k ? 'bg-[#7a2228] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>{NAMES[k]}</button>)}

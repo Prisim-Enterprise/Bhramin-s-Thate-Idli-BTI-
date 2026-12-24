@@ -257,7 +257,7 @@ export default function Gateway() {
       <div className="-mx-4 -mb-4 flex min-h-[calc(100vh-8rem)] flex-col border-t border-[#c5d1de] bg-[#f6f8fb] text-[#1b2a3a] lg:-mx-6 lg:-mb-6 print:m-0">
         {/* Top bar */}
         <div className={`${T.top} flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-1.5 text-xs print:hidden`}>
-          <span className="text-sm font-bold tracking-wide">BTI Books</span>
+          <span className="text-sm font-bold tracking-wide">PRISIM Books</span>
           <button type="button" onClick={() => go({ s: 'company' })}><b>K</b>: Company</button>
           <button type="button" onClick={() => setBox('goto')}><b>G</b>: Go To</button>
           <button type="button" onClick={() => window.print()}><b>P</b>: Print</button>

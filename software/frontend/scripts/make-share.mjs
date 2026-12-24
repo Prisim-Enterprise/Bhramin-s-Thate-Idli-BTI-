@@ -8,7 +8,7 @@ const files = readdirSync(dir)
 const css = readFileSync(join(dir, files.find((f) => f.endsWith('.css'))), 'utf8')
 const js = readFileSync(join(dir, files.find((f) => f.endsWith('.js'))), 'utf8').replace(/<\/script/gi, '<\\/script')
 
-const html = `<title>BTI Centre Kitchen Dashboard</title>
+const html = `<title>PRISIM Centre Kitchen Dashboard</title>
 <style>${css}</style>
 <div id="root"></div>
 <script type="module">${js}</script>

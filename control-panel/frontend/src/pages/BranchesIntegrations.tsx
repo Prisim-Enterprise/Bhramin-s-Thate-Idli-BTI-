@@ -66,7 +66,7 @@ export default function BranchesIntegrations() {
     <div className="mx-auto max-w-7xl">
       <PageHeader
         title="Branches & Integrations"
-        subtitle="Every BTI location, where it is, and which apps and AI tools it's connected to. Saved for every admin."
+        subtitle="Every location, where it is, and which apps and AI tools it's connected to. Saved for every admin."
       />
       {msg && <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{msg}</p>}
 

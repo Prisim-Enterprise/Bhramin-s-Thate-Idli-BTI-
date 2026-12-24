@@ -150,7 +150,7 @@ export default function SalesEntry() {
   const short = sum((r) => (r.mc?.cash.diff != null && r.mc.cash.diff < -TOL ? r.mc.cash.diff : 0))
   const excess = sum((r) => (r.mc?.cash.diff != null && r.mc.cash.diff > TOL ? r.mc.cash.diff : 0))
   const canPost = !outlet && can('accounts', 'edit')
-  const csv = () => downloadCsv(`BTI-Sales-Entry-${m}${branch ? '-' + branchName(branch) : ''}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Sales-Entry-${m}${branch ? '-' + branchName(branch) : ''}.csv`, [
     ['Date', 'Outlet', 'From', 'Food (excl)', 'Container', 'CGST', 'SGST', 'Discount', 'Round off', 'Bill total', 'Mobikwik', 'Swiggy', 'Zomato', 'Rapido', 'Cash', 'Debits', 'Credits', 'Checks'],
     ...rows.map((r) => [r.date, branchName(r.branch), r.source, r.e.sales, r.e.container, r.e.cgst, r.e.sgst, r.e.discount, r.e.roundOff, r.bill, r.e.mobikwik, r.e.swiggy, r.e.zomato, r.e.rapido, r.cash, r.dr, r.cr, r.problems.join('; ') || 'ok']),
   ])
@@ -382,7 +382,7 @@ function GstMonthly({ vouchers, manual, branch, onClose }: { vouchers: Voucher[]
   const total = (x: Pick<GstMonth, 'cgst' | 'sgst' | 'igst'>) => r2(x.cgst + x.sgst + x.igst)
   const head = ['Month', 'Taxable value', 'CGST 2.5%', 'SGST 2.5%', 'Total output GST', 'from Imprest Book', 'from POS', 'from ODC catering', 'from other vouchers', 'Sales without GST', 'GST paid by Swiggy / Zomato (9(5))', 'Input GST (purchases)']
   const line = (x: GstMonth) => [x.taxable, x.cgst, x.sgst, total(x), x.imprest, x.pos, x.odc, x.other, x.noGst, x.by95, x.input]
-  const csv = () => downloadCsv(`BTI-GST-month-wise${branch ? '-' + branchName(branch) : ''}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-GST-month-wise${branch ? '-' + branchName(branch) : ''}.csv`, [
     head, ...rows.map((x) => [monthName(x.m), ...line(x)]),
     ['Total', t('taxable'), t('cgst'), t('sgst'), r2(t('cgst') + t('sgst') + t('igst')), t('imprest'), t('pos'), t('odc'), t('other'), t('noGst'), t('by95'), t('input')],
   ])

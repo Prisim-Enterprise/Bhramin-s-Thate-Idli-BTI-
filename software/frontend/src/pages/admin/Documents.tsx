@@ -120,7 +120,7 @@ export default function Documents() {
     return out
   }, [mode, range, branch, entries])
 
-  const csv = () => downloadCsv(`BTI-Documents-${range.from}-${range.to}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Documents-${range.from}-${range.to}.csv`, [
     ['Date', 'From', 'Type', 'Outlet', 'Document', 'Details', 'Amount', 'Status', 'Uploaded by', 'Uploaded at', 'File'],
     ...rows.map((r) => [r.date, r.from ?? '', typeOf(r.type).label, r.branch ? branchName(r.branch) : '', r.title, r.detail, r.amount ?? '', r.status?.text ?? '', r.by ?? '', (r.at ?? '').slice(0, 16).replace('T', ' '), r.file?.name ?? '']),
   ])

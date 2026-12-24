@@ -95,7 +95,7 @@ export default function PartnerPayouts({ partner }: { partner: Exclude<PartnerId
   const paidWeek = (id: string) => mine.find((s) => s.bankLineId === id)
   const unmatched = monthCredits.filter((l) => !paidWeek(l.id))
 
-  const csv = () => downloadCsv(`BTI-${P}-${month}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-${P}-${month}.csv`, [
     ['Week', 'Outlet', 'Sales in books', 'Statement gross', 'Restaurant discount (Dr)', 'Commission', 'Ads', 'Other charges', 'Net receipts', 'Received', 'Received on', 'Difference', 'Status'],
     ...rows.map((r) => [r.week, branchName(r.branch), r.books, r.gross ?? '', r.discount ?? '', r.commission, r.ads, r.charges, r.net ?? '', r.received ?? '', r.s?.receivedOn ?? '', r.receiptDiff ?? '', STATUS[r.status].text]),
   ])

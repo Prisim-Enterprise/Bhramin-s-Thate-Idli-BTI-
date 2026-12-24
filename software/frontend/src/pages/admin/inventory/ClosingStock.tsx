@@ -72,7 +72,7 @@ export default function ClosingStock() {
   const updates = BRANCHES.reduce((s, b) => s + days.filter((d) => done(b.id, d)).length, 0)
   const canCount = can('indent', 'create') || can('indent', 'edit') || can('purchase', 'create')
 
-  const csv = () => downloadCsv(`BTI-Closing-Stock-Tracker-${days[0]}-to-${today}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Closing-Stock-Tracker-${days[0]}-to-${today}.csv`, [
     ['Outlet', ...days, 'Updated (7d)'],
     ...BRANCHES.map((b) => [b.name, ...days.map((d) => (done(b.id, d) ? 'Updated' : 'Pending')), `${days.filter((d) => done(b.id, d)).length}/7`]),
   ])

@@ -78,7 +78,7 @@ export default function DeductionsReport() {
     { key: 'meal' as const, title: 'Staff meals', text: r.mealPerDay ? `${money(r.mealPerDay, false)} per working day for staff meals.` : 'Staff meals are free, so nothing is cut.' },
   ].sort((a, b) => t(b.key) - t(a.key))
 
-  const csv = () => downloadCsv('BTI-Deductions-Report-Oct-2026.csv', [
+  const csv = () => downloadCsv('PRISIM-Deductions-Report-Oct-2026.csv', [
     ['Name', 'PF', 'ESI', 'Professional Tax', 'TDS', 'Advance', 'Meals', 'Total cut'],
     ...staff.map(({ e, p }) => [e.name, p.pf, p.esi, p.pt, p.tds, p.advance, p.meal, p.deductions]),
   ])

@@ -129,7 +129,7 @@ export default function MobikwikPayments() {
   const off = days.filter((d) => (d.split && Math.abs((d.upi ?? 0) + (d.card ?? 0) - d.mobikwik) > 1) || posOff(d))
   const pct = (v: number) => (total ? Math.round((v / total) * 100) + '%' : '—')
 
-  const csv = () => downloadCsv(`BTI-Mobikwik-Payments-${R.month || 'all'}.csv`, [
+  const csv = () => downloadCsv(`PRISIM-Mobikwik-Payments-${R.month || 'all'}.csv`, [
     ['Date', 'Outlet', 'Cash', 'UPI', 'Card', 'Mobikwik (Imprest Book / POS)', 'Mobikwik report', 'Total collected'],
     ...days.map((d) => [d.date, branchName(d.branch), d.cash, d.upi ?? 'N/A', d.card ?? 'N/A', d.mobikwik, d.report ?? '', d.total]),
   ])
