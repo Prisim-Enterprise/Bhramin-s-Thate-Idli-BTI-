@@ -1,3 +1,4 @@
+import { runBackup } from './backup'
 import { readBillWithSarvam, readStatementWithSarvam } from './sarvam'
 import { DEFAULT_PO_RULES, FILE_RULE, KIND_RULES, READ_BILL_RULE, OUTLET_READS_SHARED, OUTLET_WRITES_SHARED, allowed, canRead, outletOf, poChangeRefused, settlementChangeRefused, type PoRules } from './permissions'
 import { posRoute } from './pos'
@@ -289,6 +290,17 @@ export default {
       return res
     } catch (e) {
       return json({ error: 'Server error', detail: String(e) }, 500, c)
+    }
+  },
+
+  // Daily backup (cron in wrangler.toml). A failure is written to the activity log so it can be seen in the Control Panel.
+  // Awaited, not passed to waitUntil: a cron run may take up to 15 minutes, waitUntil only ~30 seconds after the handler returns.
+  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
+    try {
+      await runBackup(env)
+    } catch (e) {
+      await audit(env, 'system', 'backup-failed', 'backup', String(e).slice(0, 500))
+      throw e
     }
   },
 }

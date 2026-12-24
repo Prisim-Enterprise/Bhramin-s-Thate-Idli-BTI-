@@ -20,3 +20,13 @@ migrations_dir = "migrations"
 [[r2_buckets]]
 binding = "FILES"
 bucket_name = "bhraminsthateidli"
+
+# Daily backups (src/backup.ts): the database as SQL and a copy of every bill file.
+# Its own bucket, so the app's file download (which serves FILES) can never hand out a backup.
+[[r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "bti-backups"
+
+# 20:30 UTC = 02:00 India time, every day.
+[triggers]
+crons = ["30 20 * * *"]

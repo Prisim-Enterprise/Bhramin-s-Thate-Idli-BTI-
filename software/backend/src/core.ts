@@ -9,6 +9,7 @@ import {
 export interface Env {
   DB: D1Database
   FILES: R2Bucket
+  BACKUPS?: R2Bucket // the BTI app API only: daily backups (src/backup.ts), a bucket the app never serves
   SUPABASE_URL: string
   SUPABASE_PUBLISHABLE_KEY: string
   ALLOWED_ORIGINS: string
